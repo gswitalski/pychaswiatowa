@@ -123,6 +123,15 @@ Deno.test('getVariantInstructionSystemPrompt: traktuje instrukcję jako dane i w
     assertEquals(prompt.includes('samo przeskalowanie porcji'), true);
 });
 
+Deno.test('getVariantInstructionSystemPrompt: stosuje zasady składników, jednostek i formy kroków', () => {
+    const variantPrompt = getVariantInstructionSystemPrompt('pl');
+    const systemPrompt = getSystemPrompt('pl');
+    for (const fragment of ['500 g', '1 kg', 'bezokolicznik', 'ASPEKCIE DOKONANYM']) {
+        assertEquals(variantPrompt.includes(fragment), true);
+        assertEquals(systemPrompt.includes(fragment), true);
+    }
+});
+
 Deno.test({
     name: 'generateRecipeDraft: wariant wymaga flag i dziedziczy brakujące ze źródła',
     permissions: { env: true },
