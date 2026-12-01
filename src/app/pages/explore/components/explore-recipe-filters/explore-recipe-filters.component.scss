@@ -1,8 +1,16 @@
+:host {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+}
+
 .explore-filters {
     display: flex;
     align-items: center;
     gap: 8px;
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     flex-wrap: wrap;
     scrollbar-width: none;
     padding-bottom: 4px;
@@ -74,12 +82,33 @@
     .explore-filters {
         .diet-filter {
             flex-basis: 100%;
+            flex-shrink: 1;
             width: 100%;
+            min-width: 0;
+            max-width: 100%;
             order: 2;
+
+            white-space: normal;
 
             mat-button-toggle {
                 flex: 1 1 0;
+                min-width: 0;
+                max-width: 100%;
+                white-space: normal;
             }
+        }
+    }
+
+    :host ::ng-deep .diet-filter {
+        .mat-button-toggle-button {
+            height: auto;
+            white-space: normal;
+        }
+
+        .mat-button-toggle-label-content {
+            white-space: normal;
+            overflow-wrap: break-word;
+            line-height: 1.2;
         }
     }
 }

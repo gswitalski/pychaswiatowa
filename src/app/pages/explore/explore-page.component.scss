@@ -1,5 +1,13 @@
 @use '@angular/material' as mat;
 
+:host {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;
@@ -13,6 +21,9 @@
 }
 
 .explore-page {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
     max-width: 1400px;
     margin: 0 auto;
     padding: 2rem 1.5rem;
@@ -49,13 +60,26 @@
 
 // Sekcja wyszukiwarki - pełna szerokość (kontener formularza jest wewnątrz komponentu)
 .search-section {
+    box-sizing: border-box;
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
 
     .search-field {
         display: block;
+        box-sizing: border-box;
         width: min(100%, 900px);
+        min-width: 0;
+        max-width: 100%;
         margin: 0 auto 1rem;
     }
+}
+
+// Długa etykieta nie może poszerzać pola (infix jest wewnątrz mat-form-field).
+:host ::ng-deep .search-field .mat-mdc-form-field-infix {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
 }
 
 .explore-empty-state {
