@@ -88,7 +88,10 @@ function generateImageDraft(images: Array<{ bytes: Uint8Array; mimeType: string 
     });
 }
 
-function generateVariantDraft(instruction = 'wersja bez cebuli') {
+function generateVariantDraft(
+    instruction = 'wersja bez cebuli',
+    sourceFlags: { isTermorobot?: boolean; isGrill?: boolean } = {},
+) {
     return generateRecipeDraft({
         userId: '5fb3646f-8980-4afb-aeb1-8a4e5fa58212',
         source: 'variant_instruction',
@@ -107,8 +110,8 @@ function generateVariantDraft(instruction = 'wersja bez cebuli') {
             dietType: 'VEGETARIAN',
             cuisine: 'POLISH',
             difficulty: 'EASY',
-            isTermorobot: false,
-            isGrill: false,
+            isTermorobot: sourceFlags.isTermorobot ?? false,
+            isGrill: sourceFlags.isGrill ?? false,
         },
         language: 'pl',
     });
@@ -118,6 +121,56 @@ Deno.test('getVariantInstructionSystemPrompt: traktuje instrukcję jako dane i w
     const prompt = getVariantInstructionSystemPrompt('pl');
     assertEquals(prompt.includes('danymi opisującymi zmianę'), true);
     assertEquals(prompt.includes('samo przeskalowanie porcji'), true);
+});
+
+Deno.test({
+    name: 'generateRecipeDraft: wariant wymaga flag i dziedziczy brakujące ze źródła',
+    permissions: { env: true },
+    fn: async () => {
+        const prompt = getVariantInstructionSystemPrompt('pl');
+        assertEquals(
+            prompt.includes('draft.is_termorobot i draft.is_grill zwracaj zawsze jako boolean'),
+            true,
+        );
+        assertEquals(prompt.includes('PO zmianie'), true);
+        assertEquals(prompt.includes('zachowuje wartości zapisanego przepisu'), true);
+
+        const explicit = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ is_termorobot: true, is_grill: false }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => generateVariantDraft('przepisz na termorobot'));
+        assertEquals(explicit.success, true);
+        if (!explicit.success) {
+            return;
+        }
+        assertEquals(explicit.data.draft.is_termorobot, true);
+
+        const draftWithoutFlags = createDraft();
+        delete draftWithoutFlags.is_termorobot;
+        delete draftWithoutFlags.is_grill;
+        const inherited = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: draftWithoutFlags,
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => generateVariantDraft('wersja bez cebuli', {
+            isTermorobot: true,
+            isGrill: true,
+        }));
+
+        assertEquals(inherited.success, true);
+        if (!inherited.success) {
+            return;
+        }
+        assertEquals(inherited.data.draft.is_termorobot, true);
+        assertEquals(inherited.data.draft.is_grill, true);
+        assertEquals(
+            inherited.data.meta.warnings.some((warning) =>
+                warning.includes('is_termorobot') || warning.includes('is_grill')
+            ),
+            false,
+        );
+    },
 });
 
 Deno.test({

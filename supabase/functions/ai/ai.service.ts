@@ -626,6 +626,16 @@ draft.name ma być krótką nazwą wariantu. Nie kopiuj okładki. Odpowiedź ma 
 pełny draft, meta.confidence, meta.warnings oraz opcjonalne meta.changes_summary
 (od 0 do 5 krótkich punktów po polsku). Przy odrzuceniu zwróć:
 {"is_valid_recipe":false,"reasons":["..."]}.
+
+draft.is_termorobot i draft.is_grill zwracaj zawsze jako boolean. Ustaw je
+według stanu przepisu PO zmianie, a nie przez kopiowanie linii Termorobot/Grill.
+is_termorobot jest true, gdy przepis po zmianie używa urządzenia Thermomix,
+Termorobot, Bimby lub Cookeo albo zawiera kroki tego urządzenia; w przeciwnym
+razie false. is_grill jest true przy grillu, grillowaniu, barbecue, rożnie lub
+ruszcie; sama funkcja grilla w piekarniku nie wystarcza. Instrukcja, która
+urządzenia ani tej techniki nie dotyczy, zachowuje wartości zapisanego przepisu.
+Jawne true albo false ma pierwszeństwo, także gdy wyłącza flagę.
+
 Język odpowiedzi: ${language}.`;
 }
 
@@ -1165,6 +1175,22 @@ function extractRawMetadata(llmResponse: unknown): Record<string, unknown> {
 }
 
 /**
+ * Fills only omitted variant flags from the saved recipe.
+ * A present key, including null or an invalid value, stays for normalization.
+ */
+function inheritMissingVariantFlags(
+    rawMetadata: Record<string, unknown>,
+    sourceRecipe: NonNullable<GenerateRecipeDraftParams["sourceRecipe"]>,
+): void {
+    if (!Object.prototype.hasOwnProperty.call(rawMetadata, "is_termorobot")) {
+        rawMetadata.is_termorobot = sourceRecipe.isTermorobot;
+    }
+    if (!Object.prototype.hasOwnProperty.call(rawMetadata, "is_grill")) {
+        rawMetadata.is_grill = sourceRecipe.isGrill;
+    }
+}
+
+/**
  * Adapts the compatible v1 response shape without changing the public DTO.
  * Invalid alternative fields are left untouched so the existing schema
  * validation continues to reject incomplete or malformed responses.
@@ -1463,6 +1489,9 @@ export async function generateRecipeDraft(
     // Normalize content and untrusted metadata independently.
     const normalizedContent = normalizeDraft(successResponse.draft);
     const rawMetadata = extractRawMetadata(normalizedLlmResponse);
+    if (source === "variant_instruction" && sourceRecipe) {
+        inheritMissingVariantFlags(rawMetadata, sourceRecipe);
+    }
     const {
         metadata,
         warnings: metadataWarnings,
