@@ -165,6 +165,42 @@ Deno.test({
 });
 
 Deno.test({
+    name: 'generateRecipeDraft: normalizuje alternatywny format v1 wariantu',
+    permissions: { env: true },
+    fn: async () => {
+        const result = await withMockedOpenAI({
+            format: 'pycha_recipe_draft_v1',
+            is_valid_recipe: true,
+            draft: {
+                name: 'Wiśnie z grilla',
+                description: 'Wiśniowy dodatek.',
+                category: 'Dodatek',
+                tags: ['wegetariańskie'],
+                servings: 4,
+                prep_time: 10,
+                total_time: 10,
+                diet: 'VEGETARIAN',
+                cuisine: '',
+                difficulty: 'EASY',
+                thermorobot: true,
+                grill: false,
+                ingredients: [{ name: 'wiśnie', quantity: 100, unit: 'g' }],
+                steps: ['Umyć wiśnie.'],
+                tips: ['Podawać na ciepło.'],
+            },
+            meta: { confidence: 0.97, warnings: [], changes_summary: ['Zmieniono dodatek.'] },
+        }, generateVariantDraft);
+
+        assertEquals(result.success, true);
+        if (result.success) {
+            assertEquals(result.data.draft.ingredients_raw, '100 g wiśnie');
+            assertEquals(result.data.draft.steps_raw, 'Umyć wiśnie.');
+            assertEquals(result.data.draft.tips_raw, 'Podawać na ciepło.');
+        }
+    },
+});
+
+Deno.test({
     name: 'getSystemPrompt: zawiera wymagane instrukcje stylu opisu (PS-34)',
     fn: () => {
         const prompt = getSystemPrompt('pl');

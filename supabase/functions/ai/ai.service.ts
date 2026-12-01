@@ -1165,6 +1165,78 @@ function extractRawMetadata(llmResponse: unknown): Record<string, unknown> {
 }
 
 /**
+ * Adapts the compatible v1 response shape without changing the public DTO.
+ * Invalid alternative fields are left untouched so the existing schema
+ * validation continues to reject incomplete or malformed responses.
+ */
+function normalizeCompatibleDraftResponse(llmResponse: unknown): unknown {
+    if (typeof llmResponse !== "object" || llmResponse === null) {
+        return llmResponse;
+    }
+
+    const response = llmResponse as Record<string, unknown>;
+    if (typeof response.draft !== "object" || response.draft === null) {
+        return llmResponse;
+    }
+
+    const draft = { ...(response.draft as Record<string, unknown>) };
+    const hasCanonicalField = (key: string): boolean =>
+        Object.prototype.hasOwnProperty.call(draft, key);
+
+    if (!hasCanonicalField("ingredients_raw") && Array.isArray(draft.ingredients)) {
+        const ingredients = draft.ingredients;
+        if (ingredients.length > 0 && ingredients.every((item) => {
+            if (typeof item !== "object" || item === null) return false;
+            const ingredient = item as Record<string, unknown>;
+            return typeof ingredient.name === "string"
+                && ingredient.name.trim().length > 0
+                && (ingredient.quantity === undefined
+                    || typeof ingredient.quantity === "number"
+                    || typeof ingredient.quantity === "string")
+                && (ingredient.unit === undefined || typeof ingredient.unit === "string");
+        })) {
+            draft.ingredients_raw = ingredients.map((item) => {
+                const ingredient = item as Record<string, unknown>;
+                const quantity = ingredient.quantity === undefined ? "" : `${ingredient.quantity} `;
+                const unit = typeof ingredient.unit === "string" && ingredient.unit.trim()
+                    ? `${ingredient.unit.trim()} `
+                    : "";
+                return `${quantity}${unit}${(ingredient.name as string).trim()}`.trim();
+            }).join("\n");
+        }
+    }
+
+    for (const [alternativeKey, canonicalKey] of [
+        ["steps", "steps_raw"],
+        ["tips", "tips_raw"],
+    ] as const) {
+        if (hasCanonicalField(canonicalKey) || !Array.isArray(draft[alternativeKey])) {
+            continue;
+        }
+        const values = draft[alternativeKey];
+        if (values.every((value) => typeof value === "string" && value.trim().length > 0)) {
+            draft[canonicalKey] = values.map((value) => value.trim()).join("\n");
+        }
+    }
+
+    for (const [alternativeKey, canonicalKey, isValid] of [
+        ["prep_time", "prep_time_minutes", (value: unknown) => typeof value === "number"],
+        ["total_time", "total_time_minutes", (value: unknown) => typeof value === "number"],
+        ["diet", "diet_type", (value: unknown) => typeof value === "string"],
+        ["thermorobot", "is_termorobot", (value: unknown) => typeof value === "boolean"],
+        ["grill", "is_grill", (value: unknown) => typeof value === "boolean"],
+    ] as const) {
+        if (!hasCanonicalField(canonicalKey)
+            && Object.prototype.hasOwnProperty.call(draft, alternativeKey)
+            && isValid(draft[alternativeKey])) {
+            draft[canonicalKey] = draft[alternativeKey];
+        }
+    }
+
+    return { ...response, draft };
+}
+
+/**
  * Combines model and backend warnings in a stable order.
  * Limits prevent untrusted model output from growing the API response without bound.
  */
@@ -1360,7 +1432,8 @@ export async function generateRecipeDraft(
     }
 
     // Validate successful response schema
-    const successParseResult = AiRecipeDraftLlmResponseSchema.safeParse(llmResponse);
+    const normalizedLlmResponse = normalizeCompatibleDraftResponse(llmResponse);
+    const successParseResult = AiRecipeDraftLlmResponseSchema.safeParse(normalizedLlmResponse);
     if (!successParseResult.success) {
         logger.error("Invalid success response from LLM", {
             llmResponse,
@@ -1389,7 +1462,7 @@ export async function generateRecipeDraft(
 
     // Normalize content and untrusted metadata independently.
     const normalizedContent = normalizeDraft(successResponse.draft);
-    const rawMetadata = extractRawMetadata(llmResponse);
+    const rawMetadata = extractRawMetadata(normalizedLlmResponse);
     const {
         metadata,
         warnings: metadataWarnings,
