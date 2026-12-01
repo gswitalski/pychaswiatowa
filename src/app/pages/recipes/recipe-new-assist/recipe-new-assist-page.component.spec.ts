@@ -19,6 +19,8 @@ import { ClipboardImageService } from '../../../shared/services/clipboard-image.
 import { CLIPBOARD_IMAGE_UI_MESSAGES } from '../../../shared/services/clipboard-image.messages';
 import { CameraCaptureButtonComponent } from '../../../shared/components/camera-capture-button/camera-capture-button.component';
 import { ImageCompressionService } from '../../../shared/services/image-compression.service';
+import { RecipesService } from '../services/recipes.service';
+import { of } from 'rxjs';
 
 function assistPageProviders(
     readImageFile: ReturnType<typeof vi.fn>,
@@ -71,6 +73,12 @@ function assistPageProviders(
             provide: ImageCompressionService,
             useValue: {
                 compressForAiDraft: vi.fn(async (file: File) => file),
+            },
+        },
+        {
+            provide: RecipesService,
+            useValue: {
+                getRecipeVariants: vi.fn(() => of([])),
             },
         },
     ];
@@ -151,6 +159,99 @@ describe('RecipeNewAssistPageComponent (PS-92 schowek)', () => {
 
         expect(component.hasAiInput()).toBe(true);
         expect(component.isNextDisabled()).toBe(false);
+    });
+});
+
+describe('RecipeNewAssistPageComponent (PS-119 opis AI wariantu)', () => {
+    beforeAll(() => {
+        TestBed.resetTestEnvironment();
+        TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
+    });
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: assistPageProviders(vi.fn()),
+        });
+        TestBed.overrideProvider(ActivatedRoute, {
+            useValue: {
+                snapshot: {
+                    paramMap: { get: (key: string) => (key === 'id' ? '42' : null) },
+                    queryParamMap: { get: () => null },
+                },
+            },
+        });
+    });
+
+    function createVariantComponent(): RecipeNewAssistPageComponent {
+        return TestBed.runInInjectionContext(() => new RecipeNewAssistPageComponent());
+    }
+
+    it('wybiera Opis AI tylko domyślnie dla asysty wariantu', () => {
+        const component = createVariantComponent();
+
+        expect(component.isVariantAssist()).toBe(true);
+        expect(component.source()).toBe('variant_instruction');
+
+        component.onSourceChange('text');
+        expect(component.source()).toBe('text');
+        component.onSourceChange('variant_instruction');
+        expect(component.source()).toBe('variant_instruction');
+    });
+
+    it('waliduje instrukcję, licznik i zachowuje ją po zmianie źródła', () => {
+        const component = createVariantComponent();
+
+        component.onInstructionChange('  123  ');
+        expect(component.instructionCounterLabel()).toBe('7/500');
+        expect(component.instructionIsValid()).toBe(false);
+
+        component.onInstructionChange('  bez glutenu  ');
+        expect(component.instructionIsValid()).toBe(true);
+        component.onSourceChange('text');
+        component.onSourceChange('variant_instruction');
+        expect(component.instruction()).toBe('  bez glutenu  ');
+        expect(component.isNextDisabled()).toBe(false);
+    });
+
+    it('wysyła tylko recipe_id i przyciętą instrukcję, a szkic zapisuje w kontekście wariantu', async () => {
+        const component = createVariantComponent();
+        const draftService = TestBed.inject(AiRecipeDraftService);
+        const draftState = TestBed.inject(RecipeDraftStateService);
+        const response = {
+            draft: { name: 'Bezglutenowa' },
+            meta: { confidence: 0.9, warnings: [] },
+        };
+        vi.mocked(draftService.generateDraft).mockResolvedValue(response as never);
+        component.onInstructionChange('  bez glutenu  ');
+
+        await component.onNext();
+
+        expect(draftService.generateDraft).toHaveBeenCalledWith({
+            source: 'variant_instruction',
+            recipe_id: 42,
+            instruction: 'bez glutenu',
+            output_format: 'pycha_recipe_draft_v1',
+            language: 'pl',
+        });
+        expect(draftState.setDraft).toHaveBeenCalledWith(
+            response.draft,
+            response.meta,
+            expect.objectContaining({ sourceRecipeId: 42, source: 'variant_instruction' }),
+        );
+    });
+
+    it('pozostawia instrukcję po błędzie walidacji 422 i nie uruchamia drugiego żądania podczas ładowania', async () => {
+        const component = createVariantComponent();
+        const draftService = TestBed.inject(AiRecipeDraftService);
+        const request = vi.mocked(draftService.generateDraft);
+        request.mockRejectedValueOnce(new Error('Nieprawidłowa instrukcja'));
+        component.onInstructionChange('bez cebuli');
+
+        await component.onNext();
+
+        expect(component.instruction()).toBe('bez cebuli');
+        expect(component.errorMessage()).toBe('Nieprawidłowa instrukcja');
+        expect(request).toHaveBeenCalledOnce();
     });
 });
 

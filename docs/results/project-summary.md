@@ -43,6 +43,7 @@ summary bez ponownej weryfikacji);
 | PS-115 | Nazwy wariantów w jednym wierszu karty (bez licznika) i krótszy stan na szczegółach (bez „w planie” i „ocena N”) | zaimplementowane, niezweryfikowane | smoke z kontami, `deno lint` (istniejące problemy poza tą zmianą) |
 | PS-116 | RLS przepisów: odczyt własnych i publicznych dla zalogowanych, zapis tylko rolą serwisową, `security_invoker` na `recipe_details` | zaimplementowane, niezweryfikowane | smoke z kontami, `deno lint` (istniejące problemy repozytorium) |
 | PS-118 | Wariant przepisu utworzony przez AI („Dodaj z AI”, ekran „Dodaj wariant przepisu (AI)”, zapis `POST /recipes/{id}/variants/ai`) | zaimplementowane, niezweryfikowane | smoke z kontami, współbieżny zapis, test w przeglądarce |
+| PS-119 | Wariant przepisu generowany przez AI z krótkiego opisu („Opis AI” w asyście wariantu, `source=variant_instruction` w `POST /ai/recipes/draft`, baner „Co zmieniło AI”) | zaimplementowane, niezweryfikowane | smoke z kontami, test promptu na realnym modelu (odrzucenia, `changes_summary`), test jednostkowy banera w `recipe-form`, test w przeglądarce (UX/mobile/dostępność) |
 
 Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tylko dla
 `service_role`; inne funkcje admin/RPC z niepełnym `revoke` nie zostały zinwentaryzowane

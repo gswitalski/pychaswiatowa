@@ -87,6 +87,7 @@ import {
     RecipeCuisine,
     RecipeDifficulty,
     AiRecipeDraftImageMimeType,
+    AiRecipeDraftSource,
     RecipeVariantSummaryDto,
 } from '../../../../../shared/contracts/types';
 import { formatUnreadableImagesMessage } from './draft-image-warnings.messages';
@@ -205,6 +206,14 @@ export class RecipeFormPageComponent implements OnInit {
     /** Wartość pola „Wariant” — live sync z listą wariantów na dole. */
     readonly liveVariantName = signal<string>('');
     private readonly variantDraftContext = signal<RecipeVariantDraftContext | null>(null);
+    private readonly draftChangesSummary = signal<string[]>([]);
+    private readonly draftChangesSummaryDismissed = signal(false);
+    readonly visibleDraftChangesSummary = computed(() => {
+        if (this.draftChangesSummaryDismissed()) {
+            return [];
+        }
+        return this.draftChangesSummary();
+    });
     private readonly loadedVariants = signal<RecipeVariantSummaryDto[]>([]);
     readonly isVariantReview = computed(() => this.variantDraftContext() !== null);
 
@@ -603,11 +612,31 @@ export class RecipeFormPageComponent implements OnInit {
         this.populateFormFromDraft(draftData.draft);
         this.applyVariantNameFieldState();
         this.setDraftImageWarnings(draftData.meta);
+        this.setDraftChangesSummary(draftData.meta, draftData.variantContext?.source);
         this.isPrefilledFromDraft.set(true);
     }
 
     dismissDraftImageWarnings(): void {
         this.draftImageWarnings.set([]);
+    }
+
+    dismissDraftChangesSummary(): void {
+        this.draftChangesSummaryDismissed.set(true);
+    }
+
+    private setDraftChangesSummary(
+        meta: AiRecipeDraftMetaDto,
+        source: AiRecipeDraftSource | undefined,
+    ): void {
+        if (source !== 'variant_instruction') {
+            this.draftChangesSummary.set([]);
+            return;
+        }
+        const summary = (meta.changes_summary ?? [])
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .slice(0, 5);
+        this.draftChangesSummary.set(summary);
+        this.draftChangesSummaryDismissed.set(false);
     }
 
     private setDraftImageWarnings(meta: AiRecipeDraftMetaDto): void {

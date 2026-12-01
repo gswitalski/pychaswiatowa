@@ -186,6 +186,16 @@ function createForbiddenPremiumResponse(): Response {
     );
 }
 
+function createForbiddenVariantsResponse(): Response {
+    return new Response(
+        JSON.stringify({
+            code: 'FORBIDDEN',
+            message: 'Recipe variants feature is disabled',
+        }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } },
+    );
+}
+
 /**
  * Creates a 404 Not Found response.
  */
@@ -221,6 +231,92 @@ function createTooManyRequestsResponse(message: string, retryAfterSeconds?: numb
             headers,
         }
     );
+}
+
+function recipeContentToPrompt(value: unknown): Array<{ type: 'header' | 'item'; content: string }> {
+    if (!Array.isArray(value)) return [];
+    return value
+        .filter((item): item is { type?: string; content?: unknown } =>
+            typeof item === 'object' && item !== null && 'content' in item)
+        .map((item) => ({
+            type: item.type === 'header' ? 'header' as const : 'item' as const,
+            content: String(item.content),
+        }));
+}
+
+async function loadVariantSourceRecipe(
+    recipeId: number,
+    userId: string,
+    appRole: string,
+) {
+    const client = createServiceRoleClient();
+    const { data: feature, error: featureError } = await client
+        .from('feature_flags')
+        .select('mode')
+        .eq('name', 'recipe_variants')
+        .maybeSingle();
+    if (featureError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch feature flags');
+    }
+    const enabled = feature?.mode === 'all' || (feature?.mode === 'admin' && appRole === 'admin');
+    if (!enabled) {
+        return { response: createForbiddenVariantsResponse() };
+    }
+
+    const { data: recipe, error: recipeError } = await client
+        .from('recipe_details')
+        .select('id, user_id, deleted_at, recipe_family_id, name, description, ingredients, steps, tips, category_name, tags, servings, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_termorobot, is_grill')
+        .eq('id', recipeId)
+        .eq('user_id', userId)
+        .is('deleted_at', null)
+        .maybeSingle();
+    if (recipeError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch source recipe');
+    }
+    if (!recipe || !recipe.recipe_family_id) {
+        return { response: createNotFoundResponse('Recipe not found or you do not have access to it') };
+    }
+
+    const { count, error: countError } = await client
+        .from('recipes')
+        .select('id', { count: 'exact', head: true })
+        .eq('recipe_family_id', recipe.recipe_family_id)
+        .is('deleted_at', null);
+    if (countError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch recipe variants');
+    }
+    if ((count ?? 0) >= 10) {
+        return { response: createUnprocessableEntityResponse({
+            message: 'Nie można utworzyć kolejnego wariantu przepisu.',
+            reasons: ['Osiągnięto limit 10 aktywnych wariantów.'],
+        }) };
+    }
+
+    const tags = Array.isArray(recipe.tags)
+        ? (recipe.tags as unknown[])
+            .filter((tag): tag is Record<string, unknown> => typeof tag === 'object' && tag !== null)
+            .map((tag) => String(tag.name ?? '').trim())
+            .filter(Boolean)
+        : [];
+    return {
+        recipe: {
+            name: recipe.name ?? '',
+            description: recipe.description ?? null,
+            ingredients: recipeContentToPrompt(recipe.ingredients),
+            steps: recipeContentToPrompt(recipe.steps),
+            tips: recipeContentToPrompt(recipe.tips),
+            categoryName: recipe.category_name ?? null,
+            tags,
+            servings: recipe.servings ?? null,
+            prepTimeMinutes: recipe.prep_time_minutes ?? null,
+            totalTimeMinutes: recipe.total_time_minutes ?? null,
+            dietType: recipe.diet_type ?? null,
+            cuisine: recipe.cuisine ?? null,
+            difficulty: recipe.difficulty ?? null,
+            isTermorobot: Boolean(recipe.is_termorobot),
+            isGrill: Boolean(recipe.is_grill),
+        },
+    };
 }
 
 // #endregion
@@ -333,6 +429,16 @@ async function handlePostAiRecipesDraft(req: Request): Promise<Response> {
         }
 
         const requestData = validationResult.data;
+        let variantSourceRecipe: Awaited<ReturnType<typeof loadVariantSourceRecipe>>['recipe'];
+        if (requestData.source === 'variant_instruction') {
+            const access = await loadVariantSourceRecipe(
+                requestData.recipe_id,
+                user.id,
+                jwtPayload.app_role,
+            );
+            if (access.response) return access.response;
+            variantSourceRecipe = access.recipe;
+        }
 
         // Process based on source type
         let inputText: string | undefined;
@@ -398,6 +504,12 @@ async function handlePostAiRecipesDraft(req: Request): Promise<Response> {
                 userId: user.id,
                 urlPrefix: inputUrl.substring(0, 50),
             });
+        } else if (requestData.source === 'variant_instruction') {
+            logger.info('Processing saved recipe variant instruction', {
+                userId: user.id,
+                recipeId: requestData.recipe_id,
+                instructionLength: requestData.instruction.length,
+            });
         }
 
         const supabaseAdmin = createServiceRoleClient();
@@ -417,6 +529,10 @@ async function handlePostAiRecipesDraft(req: Request): Promise<Response> {
                 images,
                 imageDetail,
                 url: inputUrl,
+                variantInstruction: requestData.source === 'variant_instruction'
+                    ? requestData.instruction
+                    : undefined,
+                sourceRecipe: variantSourceRecipe,
                 language: requestData.language,
             });
         } catch (error) {

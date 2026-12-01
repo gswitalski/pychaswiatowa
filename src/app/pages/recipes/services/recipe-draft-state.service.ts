@@ -2,12 +2,14 @@ import { Injectable, signal, computed } from '@angular/core';
 import {
     AiRecipeDraftDto,
     AiRecipeDraftMetaDto,
+    AiRecipeDraftSource,
 } from '../../../../../shared/contracts/types';
 
 export interface RecipeVariantDraftContext {
     sourceRecipeId: number;
     familyName: string | null;
     visibility: 'PRIVATE' | 'SHARED' | 'PUBLIC';
+    source?: AiRecipeDraftSource;
 }
 
 /** Time-to-live for draft in milliseconds (10 minutes) */

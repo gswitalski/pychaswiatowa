@@ -1253,7 +1253,7 @@ export interface DeleteRecipeItemsGroupResponseDto {
 /**
  * Source type for AI recipe draft generation.
  */
-export type AiRecipeDraftSource = 'text' | 'image' | 'url';
+export type AiRecipeDraftSource = 'text' | 'image' | 'url' | 'variant_instruction';
 
 /**
  * Allowed MIME types for image source.
@@ -1298,6 +1298,13 @@ export type AiRecipeDraftRequestDto =
     | {
           source: 'url';
           url: string;
+          output_format: 'pycha_recipe_draft_v1';
+          language?: string;
+      }
+    | {
+          source: 'variant_instruction';
+          recipe_id: number;
+          instruction: string;
           output_format: 'pycha_recipe_draft_v1';
           language?: string;
       };
@@ -1349,6 +1356,8 @@ export interface AiRecipeDraftMetaDto {
     warnings: string[];
     /** Pomijane, gdy żadne przesłane zdjęcie nie było nieczytelne. */
     image_warnings?: AiRecipeDraftImageWarningDto[];
+    /** Informacyjne podsumowanie zmian, wyłącznie dla source=variant_instruction. */
+    changes_summary?: string[];
 }
 
 export interface AiRecipeDraftImageWarningDto {

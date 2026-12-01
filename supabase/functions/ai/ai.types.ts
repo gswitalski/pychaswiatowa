@@ -32,6 +32,7 @@ export const MAX_URL_CONTENT_BYTES = 500_000;
 
 /** Maximum extracted source text length before AI processing */
 export const MAX_URL_EXTRACTED_TEXT_LENGTH = 50_000;
+export const MAX_VARIANT_INSTRUCTION_LENGTH = 500;
 
 /** Maximum number of tags in response */
 export const MAX_TAGS_COUNT = 20;
@@ -172,6 +173,16 @@ const UrlSourceSchema = BaseRequestSchema.extend({
     images: z.undefined().optional(),
 });
 
+const VariantInstructionSourceSchema = BaseRequestSchema.extend({
+    source: z.literal('variant_instruction'),
+    recipe_id: z.number().int('Recipe ID must be an integer').positive('Recipe ID must be positive'),
+    instruction: z.string()
+        .max(MAX_VARIANT_INSTRUCTION_LENGTH, `Instruction cannot exceed ${MAX_VARIANT_INSTRUCTION_LENGTH} characters`)
+        .refine((value) => value.trim().length >= 3, 'Instruction must contain at least 3 characters')
+        .refine((value) => /[^\W\d_]/u.test(value), 'Instruction must contain at least one letter')
+        .transform((value) => value.trim()),
+});
+
 /**
  * Main request schema - discriminated union of text, image, and URL sources.
  */
@@ -179,6 +190,7 @@ export const AiRecipeDraftRequestSchema = z.discriminatedUnion('source', [
     TextSourceSchema,
     ImageSourceSchema,
     UrlSourceSchema,
+    VariantInstructionSourceSchema,
 ]).superRefine((data, ctx) => {
     if (data.source !== 'image') {
         return;
@@ -236,6 +248,7 @@ export const AiRecipeDraftOutputSchema = AiRecipeDraftContentSchema.extend({
 export const AiRecipeDraftMetaSchema = z.object({
     confidence: z.number().min(0).max(1),
     warnings: z.array(z.string()).default([]),
+    changes_summary: z.array(z.string()).optional(),
 });
 
 /**
@@ -270,6 +283,7 @@ export type AiImageSourceRequest = z.infer<typeof ImageSourceSchema>;
 
 /** Type for URL source request */
 export type AiUrlSourceRequest = z.infer<typeof UrlSourceSchema>;
+export type AiVariantInstructionSourceRequest = z.infer<typeof VariantInstructionSourceSchema>;
 
 /** Strictly validated content fields returned for a recipe draft */
 export type AiRecipeDraftContentDto = z.infer<typeof AiRecipeDraftContentSchema>;
@@ -309,11 +323,29 @@ export type AiRecipeDraftLlmErrorResponse = z.infer<typeof AiRecipeDraftErrorRes
  */
 export interface GenerateRecipeDraftParams {
     userId: string;
-    source: 'text' | 'image' | 'url';
+    source: 'text' | 'image' | 'url' | 'variant_instruction';
     text?: string;
     images?: DecodedDraftImage[];
     imageDetail?: 'high';
     url?: string;
+    variantInstruction?: string;
+    sourceRecipe?: {
+        name: string;
+        description: string | null;
+        ingredients: Array<{ type: 'header' | 'item'; content: string }>;
+        steps: Array<{ type: 'header' | 'item'; content: string }>;
+        tips: Array<{ type: 'header' | 'item'; content: string }>;
+        categoryName: string | null;
+        tags: string[];
+        servings: number | null;
+        prepTimeMinutes: number | null;
+        totalTimeMinutes: number | null;
+        dietType: string | null;
+        cuisine: string | null;
+        difficulty: string | null;
+        isTermorobot: boolean;
+        isGrill: boolean;
+    };
     language: string;
 }
 

@@ -54,7 +54,7 @@ import {
 import { AI_DRAFT_IMAGES_UI_MESSAGES } from './ai-draft-images.messages';
 
 /** Source type for AI input */
-type AiInputSource = 'text' | 'image' | 'url';
+type AiInputSource = 'text' | 'image' | 'url' | 'variant_instruction';
 
 /** Allowed MIME types for image paste */
 const ALLOWED_IMAGE_TYPES: AiRecipeDraftImageMimeType[] = [...CLIPBOARD_IMAGE_ACCEPTED_MIME_TYPES];
@@ -119,13 +119,27 @@ export class RecipeNewAssistPageComponent {
 
     /** Current input source mode */
     readonly source = signal<AiInputSource>(this.resolveInitialSource());
+    readonly instruction = signal('');
+    readonly instructionHasLetter = computed(() => /[^\W\d_]/u.test(this.instruction()));
+    readonly instructionIsValid = computed(() => {
+        const trimmedLength = this.instruction().trim().length;
+        return (
+            this.isVariantAssist() &&
+            trimmedLength >= 3 &&
+            trimmedLength <= 500 &&
+            this.instructionHasLetter()
+        );
+    });
+    readonly instructionCounterLabel = computed(() => `${this.instruction().length}/500`);
 
     private resolveInitialSource(): AiInputSource {
         const fromQuery = this.route.snapshot.queryParamMap.get('source');
         if (fromQuery === 'text' || fromQuery === 'image' || fromQuery === 'url') {
             return fromQuery;
         }
-        return 'text';
+        return this.route.snapshot.paramMap?.get('id') != null
+            ? 'variant_instruction'
+            : 'text';
     }
 
     /** Text input value */
@@ -174,7 +188,8 @@ export class RecipeNewAssistPageComponent {
         () =>
             (this.source() === 'text' && this.text().trim().length > 0) ||
             (this.source() === 'image' && this.readyImages().length > 0) ||
-            (this.source() === 'url' && this.urlValue() !== null),
+            (this.source() === 'url' && this.urlValue() !== null) ||
+            (this.source() === 'variant_instruction' && this.instructionIsValid()),
     );
 
     readonly isCreditsExhausted = computed(() => this.creditsService.isExhausted('draft'));
@@ -182,6 +197,7 @@ export class RecipeNewAssistPageComponent {
     readonly isNextDisabled = computed(
         () =>
             this.isLoading() ||
+            (this.source() === 'variant_instruction' && !this.instructionIsValid()) ||
             (this.source() === 'url' && this.urlValue() === null) ||
             this.isProcessingImages() ||
             (this.source() === 'image' && this.readyImages().length === 0) ||
@@ -227,11 +243,17 @@ export class RecipeNewAssistPageComponent {
      * Clears opposite input when switching modes.
      */
     onSourceChange(newSource: AiInputSource): void {
+        if (this.isLoading()) {
+            return;
+        }
         this.source.set(newSource);
         this.clearError();
         this.urlValue.set(null);
 
-        if (newSource === 'text') {
+        if (newSource === 'variant_instruction') {
+            this.text.set('');
+            this.clearAllImages();
+        } else if (newSource === 'text') {
             // Clear image when switching to text mode
             this.clearAllImages();
         } else if (newSource === 'image') {
@@ -253,6 +275,11 @@ export class RecipeNewAssistPageComponent {
      */
     onTextChange(value: string): void {
         this.text.set(value);
+        this.clearError();
+    }
+
+    onInstructionChange(value: string): void {
+        this.instruction.set(value.slice(0, 500));
         this.clearError();
     }
 
@@ -502,6 +529,9 @@ export class RecipeNewAssistPageComponent {
      * If input is provided, calls AI API and navigates with draft.
      */
     async onNext(): Promise<void> {
+        if (this.isLoading()) {
+            return;
+        }
         if (this.isVariantAssist() && (!this.variantCountKnown() || (this.variantCount() ?? 0) >= 10)) {
             if (this.variantCount() !== null && this.variantCount()! >= 10) {
                 this.errorMessage.set('Osiągnięto maksymalną liczbę wariantów (10).');
@@ -509,15 +539,22 @@ export class RecipeNewAssistPageComponent {
             return;
         }
         const currentSource = this.source();
+        if (currentSource === 'variant_instruction' && !this.instructionIsValid()) {
+            this.errorMessage.set(
+                'Instrukcja musi mieć od 3 do 500 znaków i zawierać co najmniej jedną literę.',
+            );
+            return;
+        }
         const hasText = currentSource === 'text' && this.text().trim().length > 0;
         const hasImage = currentSource === 'image' && this.readyImages().length > 0;
         const hasUrl = currentSource === 'url' && this.urlValue() !== null;
+        const hasInstruction = currentSource === 'variant_instruction' && this.instructionIsValid();
 
         if (currentSource === 'image' && (!hasImage || this.isProcessingImages())) {
             return;
         }
 
-        if (!hasText && !hasImage && !hasUrl) {
+        if (!hasText && !hasImage && !hasUrl && !hasInstruction) {
             this.draftStateService.clearDraft();
             this.router.navigate(['/recipes/new']);
             return;
@@ -548,6 +585,7 @@ export class RecipeNewAssistPageComponent {
                       sourceRecipeId,
                       familyName: null,
                       visibility: 'PRIVATE' as const,
+                      source: currentSource,
                   }
                 : null;
             this.draftStateService.setDraft(response.draft, response.meta, variantContext);
@@ -567,6 +605,21 @@ export class RecipeNewAssistPageComponent {
      * Build API request based on current source
      */
     private async buildRequest(): Promise<AiRecipeDraftRequestDto> {
+        if (this.source() === 'variant_instruction') {
+            const recipeId = Number(this.route.snapshot.paramMap?.get('id'));
+            if (!Number.isInteger(recipeId) || !this.instructionIsValid()) {
+                throw new Error(
+                    'Instrukcja musi mieć od 3 do 500 znaków i zawierać co najmniej jedną literę.',
+                );
+            }
+            return {
+                source: 'variant_instruction',
+                recipe_id: recipeId,
+                instruction: this.instruction().trim(),
+                output_format: 'pycha_recipe_draft_v1',
+                language: 'pl',
+            };
+        }
         if (this.source() === 'text') {
             return {
                 source: 'text',

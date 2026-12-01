@@ -61,6 +61,12 @@
                     (change)="onSourceChange($event.value)"
                     [disabled]="isLoading()"
                 >
+                    @if (isVariantAssist()) {
+                        <mat-button-toggle value="variant_instruction">
+                            <mat-icon>auto_awesome</mat-icon>
+                            Opis AI
+                        </mat-button-toggle>
+                    }
                     <mat-button-toggle value="text">
                         <mat-icon>text_fields</mat-icon>
                         Tekst
@@ -75,6 +81,30 @@
                     </mat-button-toggle>
                 </mat-button-toggle-group>
             </div>
+
+            @if (source() === 'variant_instruction') {
+                <div class="instruction-input-container">
+                    <mat-form-field appearance="outline" class="full-width">
+                        <mat-label>Opisz, jaki wariant chcesz uzyskać</mat-label>
+                        <textarea
+                            matInput
+                            [value]="instruction()"
+                            (input)="onInstructionChange($any($event.target).value)"
+                            [disabled]="isLoading()"
+                            maxlength="500"
+                            aria-describedby="variant-instruction-hint variant-instruction-counter"
+                            placeholder="Np. wersja wegetariańska, bez glutenu lub na termorobot"
+                            rows="5"
+                        ></textarea>
+                        <mat-hint id="variant-instruction-hint">
+                            Przykłady: wersja wegetariańska · na termorobot · bez glutenu · bez cebuli
+                        </mat-hint>
+                        <mat-hint id="variant-instruction-counter" align="end">
+                            {{ instructionCounterLabel() }}
+                        </mat-hint>
+                    </mat-form-field>
+                </div>
+            }
 
             <!-- Text input -->
             @if (source() === 'text') {

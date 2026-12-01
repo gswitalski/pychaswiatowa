@@ -116,6 +116,36 @@ Deno.test('AiRecipeDraftRequestSchema: akceptuje źródło URL', () => {
     assertEquals(result.success, true);
 });
 
+Deno.test('AiRecipeDraftRequestSchema: waliduje instrukcję wariantu po trimie', () => {
+    const result = AiRecipeDraftRequestSchema.safeParse({
+        source: 'variant_instruction',
+        recipe_id: 42,
+        instruction: '  wersja bez cebuli  ',
+        output_format: 'pycha_recipe_draft_v1',
+    });
+    assertEquals(result.success, true);
+    if (result.success && result.data.source === 'variant_instruction') {
+        assertEquals(result.data.instruction, 'wersja bez cebuli');
+    }
+});
+
+Deno.test('AiRecipeDraftRequestSchema: odrzuca niepoprawne instrukcje i recipe_id', () => {
+    for (const instruction of ['', '  ab ', '123', '!@#', 'a'.repeat(501)]) {
+        assertEquals(AiRecipeDraftRequestSchema.safeParse({
+            source: 'variant_instruction',
+            recipe_id: 1,
+            instruction,
+            output_format: 'pycha_recipe_draft_v1',
+        }).success, false);
+    }
+    assertEquals(AiRecipeDraftRequestSchema.safeParse({
+        source: 'variant_instruction',
+        recipe_id: 0,
+        instruction: 'bez cebuli',
+        output_format: 'pycha_recipe_draft_v1',
+    }).success, false);
+});
+
 Deno.test('AiRecipeDraftRequestSchema: odrzuca niedozwolony schemat URL', () => {
     const result = AiRecipeDraftRequestSchema.safeParse({
         source: 'url',

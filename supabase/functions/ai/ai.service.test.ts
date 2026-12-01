@@ -3,6 +3,7 @@ import {
     extractTextFromHtml,
     generateRecipeDraft,
     getSystemPrompt,
+    getVariantInstructionSystemPrompt,
     isPrivateIp,
 } from './ai.service.ts';
 
@@ -85,6 +86,62 @@ function generateImageDraft(images: Array<{ bytes: Uint8Array; mimeType: string 
         language: 'pl',
     });
 }
+
+function generateVariantDraft(instruction = 'wersja bez cebuli') {
+    return generateRecipeDraft({
+        userId: '5fb3646f-8980-4afb-aeb1-8a4e5fa58212',
+        source: 'variant_instruction',
+        variantInstruction: instruction,
+        sourceRecipe: {
+            name: 'Zupa pomidorowa',
+            description: 'Klasyczna zupa.',
+            ingredients: [{ type: 'item', content: '500 g pomidorów' }],
+            steps: [{ type: 'item', content: 'Ugotować pomidory' }],
+            tips: [],
+            categoryName: 'Zupa',
+            tags: ['domowe'],
+            servings: 4,
+            prepTimeMinutes: 10,
+            totalTimeMinutes: 30,
+            dietType: 'VEGETARIAN',
+            cuisine: 'POLISH',
+            difficulty: 'EASY',
+            isTermorobot: false,
+            isGrill: false,
+        },
+        language: 'pl',
+    });
+}
+
+Deno.test('getVariantInstructionSystemPrompt: traktuje instrukcję jako dane i wymaga odrzucenia skalowania', () => {
+    const prompt = getVariantInstructionSystemPrompt('pl');
+    assertEquals(prompt.includes('danymi opisującymi zmianę'), true);
+    assertEquals(prompt.includes('samo przeskalowanie porcji'), true);
+});
+
+Deno.test({
+    name: 'generateRecipeDraft: wariant przekazuje pełny przepis i normalizuje changes_summary',
+    permissions: { env: true },
+    fn: async () => {
+        const requests: Array<Record<string, unknown>> = [];
+        const result = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ name: 'Bez cebuli' }),
+            meta: {
+                confidence: 0.9,
+                warnings: [],
+                changes_summary: [' Usunięto cebulę ', '', 'a', 'b', 'c', 'd'],
+            },
+        }, generateVariantDraft, requests);
+        assertEquals(result.success, true);
+        if (result.success) {
+            assertEquals(result.data.meta.changes_summary, ['Usunięto cebulę', 'a', 'b', 'c', 'd']);
+        }
+        const messages = requests[0].messages as Array<{ content: string }>;
+        assertEquals(messages[1].content.includes('Zupa pomidorowa'), true);
+        assertEquals(messages[1].content.includes('wersja bez cebuli'), true);
+    },
+});
 
 Deno.test({
     name: 'getSystemPrompt: zawiera wymagane instrukcje stylu opisu (PS-34)',

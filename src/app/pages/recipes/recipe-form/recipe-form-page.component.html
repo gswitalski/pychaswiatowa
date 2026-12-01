@@ -18,6 +18,30 @@
 </pych-page-header>
 
 <div class="recipe-form-page">
+    @if (visibleDraftChangesSummary().length > 0) {
+        <div class="draft-changes-banner" role="status" aria-live="polite">
+            <div class="draft-changes-content">
+                <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+                <div>
+                    <strong>Co zmieniło AI</strong>
+                    <ul>
+                        @for (change of visibleDraftChangesSummary(); track change) {
+                            <li>{{ change }}</li>
+                        }
+                    </ul>
+                    <p>To pomoc AI, a nie gwarancja poprawności.</p>
+                </div>
+            </div>
+            <button
+                mat-icon-button
+                type="button"
+                aria-label="Zamknij podsumowanie zmian AI"
+                (click)="dismissDraftChangesSummary()"
+            >
+                <mat-icon>close</mat-icon>
+            </button>
+        </div>
+    }
     @if (!isEditMode() && draftImageWarnings().length > 0) {
         <div class="draft-image-warning" role="status">
             <mat-icon>warning_amber</mat-icon>
