@@ -543,10 +543,10 @@ isOneToOne: false
             }[]
                            },
 "billing_activate_premium":
-{ Args: { "p_auto_renew": boolean,"p_payment": Json,"p_payment_method": string,"p_period_end": string,"p_period_start": string,"p_plan_id": string,"p_provider_subscription_id": string,"p_user_id": string }; Returns: Json
+{ Args: { "p_auto_renew": boolean,"p_payment": Json,"p_payment_method": string,"p_period_end": string,"p_period_start": string,"p_plan_id": string,"p_provider_subscription_id": string | null,"p_user_id": string }; Returns: Json
                            },
 "billing_attach_invoice_document":
-{ Args: { "p_number": string,"p_pdf_url": string,"p_provider_invoice_id": string,"p_url": string }; Returns: number
+{ Args: { "p_number": string | null,"p_pdf_url": string | null,"p_provider_invoice_id": string,"p_url": string | null }; Returns: number
                            },
 "billing_claim_webhook_event":
 { Args: { "p_event_id": string,"p_livemode": boolean,"p_type": string }; Returns: string

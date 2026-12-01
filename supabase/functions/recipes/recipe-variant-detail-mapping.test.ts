@@ -12,6 +12,7 @@ const rows = [{
         diet_type: 'MEAT',
         is_termorobot: false,
         is_grill: false,
+        is_air_fryer: false,
         difficulty: 'EASY',
         servings: 4,
     },
