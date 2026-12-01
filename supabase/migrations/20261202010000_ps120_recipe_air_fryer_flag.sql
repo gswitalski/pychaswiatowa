@@ -112,16 +112,6 @@ grant execute on function public.create_recipe_with_tags(
     uuid,text,text,bigint,text,text,text[],public.recipe_visibility,smallint,boolean,smallint,smallint,
     public.recipe_diet_type,public.recipe_cuisine,public.recipe_difficulty,boolean,text,boolean
 ) to service_role;
-revoke all on function public.update_recipe_with_tags(
-    bigint,uuid,text,text,bigint,text,text,text[],boolean,public.recipe_visibility,text,boolean,smallint,
-    boolean,boolean,boolean,smallint,boolean,smallint,boolean,public.recipe_diet_type,boolean,
-    public.recipe_cuisine,boolean,public.recipe_difficulty,boolean,boolean,boolean,text,boolean,boolean,boolean
-) from public,anon,authenticated;
-grant execute on function public.update_recipe_with_tags(
-    bigint,uuid,text,text,bigint,text,text,text[],boolean,public.recipe_visibility,text,boolean,smallint,
-    boolean,boolean,boolean,smallint,boolean,smallint,boolean,public.recipe_diet_type,boolean,
-    public.recipe_cuisine,boolean,public.recipe_difficulty,boolean,boolean,boolean,text,boolean,boolean,boolean
-) to service_role;
 
 -- New update overload preserves the partial-update semantics of the established RPC.
 create or replace function public.update_recipe_with_tags(
@@ -159,6 +149,17 @@ begin
     return v_recipe_id;
 end;
 $$;
+
+revoke all on function public.update_recipe_with_tags(
+    bigint,uuid,text,text,bigint,text,text,text[],boolean,public.recipe_visibility,text,boolean,smallint,
+    boolean,boolean,boolean,smallint,boolean,smallint,boolean,public.recipe_diet_type,boolean,
+    public.recipe_cuisine,boolean,public.recipe_difficulty,boolean,boolean,boolean,text,boolean,boolean,boolean
+) from public,anon,authenticated;
+grant execute on function public.update_recipe_with_tags(
+    bigint,uuid,text,text,bigint,text,text,text[],boolean,public.recipe_visibility,text,boolean,smallint,
+    boolean,boolean,boolean,smallint,boolean,smallint,boolean,public.recipe_diet_type,boolean,
+    public.recipe_cuisine,boolean,public.recipe_difficulty,boolean,boolean,boolean,text,boolean,boolean,boolean
+) to service_role;
 
 -- AI variant overload: the existing function creates the row, then this additive
 -- parameter applies the form state without changing the model contract.
