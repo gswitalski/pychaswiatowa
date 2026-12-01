@@ -134,34 +134,18 @@ export async function createRecipeVariant(
     });
     if (error) mapRpcError(error);
     const result = data as CreateVariantResult;
+    const recipeIdCreated = Number(result.recipe_id);
     if (!result.source_image_path) {
-        return { recipe_id: Number(result.recipe_id), image_warning: result.image_warning ?? null };
+        return { recipe_id: recipeIdCreated, image_warning: result.image_warning ?? null };
     }
 
-    const destination = `${userId}/${result.recipe_id}/cover_${Date.now()}${getImageExtension(result.source_image_path)}`;
-    const storage = (_client ?? createServiceRoleClient()).storage.from('recipe-images');
-    const { error: copyError } = await storage.copy(result.source_image_path, destination);
-    if (copyError) {
-        return {
-            recipe_id: Number(result.recipe_id),
-            image_warning: 'Nie udało się skopiować zdjęcia wariantu.',
-        };
-    }
-
-    const { error: updateError } = await (_client ?? createServiceRoleClient())
-        .from('recipes')
-        .update({ image_path: destination })
-        .eq('id', result.recipe_id)
-        .eq('user_id', userId);
-    if (updateError) {
-        await storage.remove([destination]);
-        return {
-            recipe_id: Number(result.recipe_id),
-            image_warning: 'Nie udało się przypisać skopiowanego zdjęcia.',
-        };
-    }
-
-    return { recipe_id: Number(result.recipe_id), image_warning: null };
+    const imageWarning = await copyVariantCoverImage(
+        _client ?? createServiceRoleClient(),
+        userId,
+        recipeIdCreated,
+        result.source_image_path,
+    );
+    return { recipe_id: recipeIdCreated, image_warning: imageWarning };
 }
 
 export async function createAiRecipeVariant(
@@ -198,12 +182,95 @@ export async function createAiRecipeVariant(
     if (!result?.recipe_id) {
         throw new ApplicationError('INTERNAL_ERROR', 'Recipe variant RPC returned no recipe ID');
     }
-    return Number(result.recipe_id);
+    const newRecipeId = Number(result.recipe_id);
+    await attachSourceImageToAiVariant(client, recipeId, userId, newRecipeId);
+    return newRecipeId;
 }
 
 function getImageExtension(path: string): string {
     const match = path.match(/(\.[a-z0-9]+)$/i);
     return match ? match[1] : '.jpg';
+}
+
+async function copyVariantCoverImage(
+    client: TypedSupabaseClient,
+    userId: string,
+    recipeId: number,
+    sourceImagePath: string,
+): Promise<string | null> {
+    const destination = `${userId}/${recipeId}/cover_${Date.now()}${getImageExtension(sourceImagePath)}`;
+    const storage = client.storage.from('recipe-images');
+    const { error: copyError } = await storage.copy(sourceImagePath, destination);
+    if (copyError) {
+        return 'Nie udało się skopiować zdjęcia wariantu.';
+    }
+
+    const { error: updateError } = await client
+        .from('recipes')
+        .update({ image_path: destination })
+        .eq('id', recipeId)
+        .eq('user_id', userId);
+    if (updateError) {
+        await storage.remove([destination]);
+        return 'Nie udało się przypisać skopiowanego zdjęcia.';
+    }
+
+    return null;
+}
+
+async function readSourceRecipeImagePath(
+    client: TypedSupabaseClient,
+    recipeId: number,
+    userId: string,
+): Promise<string | null> {
+    const { data, error } = await client
+        .from('recipes')
+        .select('image_path')
+        .eq('id', recipeId)
+        .eq('user_id', userId)
+        .is('deleted_at', null)
+        .maybeSingle();
+    if (error) {
+        logger.warn('Failed to read source image for AI recipe variant', {
+            sourceRecipeId: recipeId,
+            userId,
+            errorCode: error.code,
+            errorMessage: error.message,
+        });
+        return null;
+    }
+
+    return data?.image_path ?? null;
+}
+
+async function attachSourceImageToAiVariant(
+    client: TypedSupabaseClient,
+    sourceRecipeId: number,
+    userId: string,
+    newRecipeId: number,
+): Promise<void> {
+    try {
+        const serviceClient = client ?? createServiceRoleClient();
+        const sourceImagePath = await readSourceRecipeImagePath(serviceClient, sourceRecipeId, userId);
+        if (!sourceImagePath) return;
+
+        const imageWarning = await copyVariantCoverImage(serviceClient, userId, newRecipeId, sourceImagePath);
+        if (!imageWarning) return;
+
+        logger.warn('Failed to copy source image for AI recipe variant', {
+            sourceRecipeId,
+            recipeId: newRecipeId,
+            userId,
+            imageWarning,
+        });
+    } catch (imageError) {
+        logger.warn('Failed to copy source image for AI recipe variant', {
+            sourceRecipeId,
+            recipeId: newRecipeId,
+            userId,
+            errorMessage: imageError instanceof Error ? imageError.message : String(imageError),
+        });
+    }
 }
 
 export async function renameRecipeVariant(_client: TypedSupabaseClient, recipeId: number, userId: string, name: string, isAdmin: boolean) {

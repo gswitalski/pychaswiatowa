@@ -16,9 +16,12 @@ const USER_ID = '5fb3646f-8980-4afb-aeb1-8a4e5fa58212';
 function mockClient(
     rpcResponse: { data: unknown; error: { code: string; message: string } | null },
     storageResponse?: { copyError?: { message: string } | null; removeError?: { message: string } | null },
+    sourceImagePath: string | null = null,
 ) {
     const calls: Array<{ name: string; args: unknown }> = [];
     const updates: unknown[] = [];
+    const copies: Array<{ from: string; to: string }> = [];
+    const selectFilters: Array<{ column: string; value: unknown }> = [];
     const client = {
         rpc: (name: string, args: unknown) => {
             calls.push({ name, args });
@@ -26,7 +29,10 @@ function mockClient(
         },
         storage: {
             from: () => ({
-                copy: () => Promise.resolve({ error: storageResponse?.copyError ?? null }),
+                copy: (from: string, to: string) => {
+                    copies.push({ from, to });
+                    return Promise.resolve({ error: storageResponse?.copyError ?? null });
+                },
                 remove: () => Promise.resolve({ error: storageResponse?.removeError ?? null }),
             }),
         },
@@ -39,10 +45,51 @@ function mockClient(
                     }),
                 };
             },
+            select: () => ({
+                eq: (column: string, value: unknown) => {
+                    selectFilters.push({ column, value });
+                    return {
+                        eq: (column2: string, value2: unknown) => {
+                            selectFilters.push({ column: column2, value: value2 });
+                            return {
+                                is: (column3: string, value3: unknown) => {
+                                    selectFilters.push({ column: column3, value: value3 });
+                                    return {
+                                        maybeSingle: () => Promise.resolve({
+                                            data: { image_path: sourceImagePath },
+                                            error: null,
+                                        }),
+                                    };
+                                },
+                            };
+                        },
+                    };
+                },
+            }),
         }),
     } as unknown as TypedSupabaseClient;
-    return { client, calls, updates };
+    return { client, calls, updates, copies, selectFilters };
 }
+
+const AI_VARIANT_INPUT = {
+    variantName: 'AI',
+    familyName: 'Rodzina',
+    visibility: 'PRIVATE' as const,
+    description: null,
+    ingredientsRaw: 'mąka',
+    stepsRaw: 'mieszaj',
+    tags: ['szybkie'],
+    tipsRaw: null,
+    categoryId: null,
+    servings: null,
+    prepTimeMinutes: null,
+    totalTimeMinutes: null,
+    dietType: null,
+    cuisine: null,
+    difficulty: null,
+    isTermorobot: false,
+    isGrill: false,
+};
 
 Deno.test('warianty: przekazują user_id z kontekstu JWT', async () => {
     const { client, calls } = mockClient({
@@ -98,31 +145,36 @@ Deno.test('warianty: błąd Storage nie wycofuje utworzonego wariantu', async ()
 });
 
 Deno.test('PS-118: zapis AI przekazuje dane formularza do RPC', async () => {
-    const { client, calls } = mockClient({
+    const { client, calls, copies, updates } = mockClient({
         data: { recipe_id: 12 },
         error: null,
     });
-    const recipeId = await createAiRecipeVariant(client, 7, USER_ID, {
-        variantName: 'AI',
-        familyName: 'Rodzina',
-        visibility: 'PRIVATE',
-        description: null,
-        ingredientsRaw: 'mąka',
-        stepsRaw: 'mieszaj',
-        tags: ['szybkie'],
-        tipsRaw: null,
-        categoryId: null,
-        servings: null,
-        prepTimeMinutes: null,
-        totalTimeMinutes: null,
-        dietType: null,
-        cuisine: null,
-        difficulty: null,
-        isTermorobot: false,
-        isGrill: false,
-    }, false);
+    const recipeId = await createAiRecipeVariant(client, 7, USER_ID, AI_VARIANT_INPUT, false);
     assertEquals(recipeId, 12);
     assertEquals(calls[0].name, 'create_recipe_variant_from_ai');
     assertEquals((calls[0].args as Record<string, unknown>).p_user_id, USER_ID);
     assertEquals((calls[0].args as Record<string, unknown>).p_tag_names, ['szybkie']);
+    assertEquals(copies, []);
+    assertEquals(updates, []);
+});
+
+Deno.test('warianty: wariant AI kopiuje zdjęcie przepisu źródłowego', async () => {
+    const sourcePath = `${USER_ID}/7/cover_1.webp`;
+    const { client, updates, copies, selectFilters } = mockClient(
+        { data: { recipe_id: 12 }, error: null },
+        undefined,
+        sourcePath,
+    );
+    const recipeId = await createAiRecipeVariant(client, 7, USER_ID, AI_VARIANT_INPUT, false);
+    assertEquals(recipeId, 12);
+    assertEquals(selectFilters, [
+        { column: 'id', value: 7 },
+        { column: 'user_id', value: USER_ID },
+        { column: 'deleted_at', value: null },
+    ]);
+    assertEquals(copies.length, 1);
+    assertEquals(copies[0].from, sourcePath);
+    assertEquals(copies[0].to.startsWith(`${USER_ID}/12/cover_`), true);
+    assertEquals(copies[0].to.endsWith('.webp'), true);
+    assertEquals(updates, [{ image_path: copies[0].to }]);
 });
