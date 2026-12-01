@@ -38,6 +38,7 @@ function makeRecipe(overrides: Partial<RecipeDetailDto> = {}): RecipeDetailDto {
         cuisine: null,
         difficulty: null,
         is_grill: false,
+        is_air_fryer: false,
         in_my_plan: false,
         collection_ids: [],
         normalized_ingredients_status: 'PENDING',
@@ -78,6 +79,7 @@ function makePublicRecipe(overrides: Partial<PublicRecipeDetailDto> = {}): Publi
         cuisine: null,
         difficulty: null,
         is_grill: false,
+        is_air_fryer: false,
         average_rating: null,
         ratings_count: 0,
         ...overrides,
@@ -96,6 +98,13 @@ describe('RecipeHeaderComponent — sekcja autora', () => {
     beforeAll(() => {
         TestBed.resetTestEnvironment();
         TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
+    });
+
+    it('pokazuje chip Air fryer tylko dla aktywnej flagi', async () => {
+        const { container } = await setupHeader(makeRecipe({ is_air_fryer: true }));
+
+        expect(container.textContent).toContain('Air fryer');
+        expect(container.textContent).toContain('mode_fan');
     });
 
     it('T1: wyświetla "Autor: jan.kowalski" gdy author.username jest ustawiony', async () => {

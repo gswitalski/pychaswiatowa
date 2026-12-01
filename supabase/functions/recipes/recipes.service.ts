@@ -11,7 +11,7 @@ import type { Database, Json } from '../_shared/database.types.ts';
 
 type CreateRecipeWithTagsRpcArgs = Extract<
     Database['public']['Functions']['create_recipe_with_tags'],
-    { Args: { p_tips_raw?: string; p_is_grill?: boolean } }
+    { Args: { p_tips_raw?: string; p_is_grill?: boolean; p_is_air_fryer?: boolean } }
 >['Args'];
 
 type UpdateRecipeWithTagsRpcArgs = Extract<
@@ -115,6 +115,7 @@ export interface RecipeListItemDto {
     cuisine: RecipeCuisine | null;
     difficulty: RecipeDifficulty | null;
     is_grill: boolean;
+    is_air_fryer: boolean;
     is_favorite?: boolean;
     variant_name?: string | null;
     active_variant_count?: number;
@@ -220,6 +221,7 @@ export interface RecipeDetailDto {
     cuisine: RecipeCuisine | null;
     difficulty: RecipeDifficulty | null;
     is_grill: boolean;
+    is_air_fryer: boolean;
     /** Array of collection IDs (owned by authenticated user) that contain this recipe. */
     collection_ids: number[];
     /** Current status of normalized ingredients generation. */
@@ -264,6 +266,7 @@ export interface GetRecipesOptions {
     cuisine?: RecipeCuisine;
     difficulty?: RecipeDifficulty;
     grill?: boolean;
+    airFryer?: boolean;
     isAdmin?: boolean;
 }
 
@@ -285,15 +288,16 @@ export interface GetRecipesFeedOptions {
     cuisine?: RecipeCuisine;
     difficulty?: RecipeDifficulty;
     grill?: boolean;
+    airFryer?: boolean;
     isAdmin?: boolean;
 }
 
 /** Columns to select for recipe list queries. */
-const RECIPE_LIST_SELECT_COLUMNS = 'id, name, image_path, created_at, visibility, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill';
+const RECIPE_LIST_SELECT_COLUMNS = 'id, name, image_path, created_at, visibility, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer';
 
 /** Columns to select for recipe detail queries. */
 const RECIPE_DETAIL_SELECT_COLUMNS =
-    'id, user_id, category_id, name, description, image_path, created_at, updated_at, category_name, visibility, ingredients, steps, tips, tags, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, normalized_ingredients_status, normalized_ingredients_updated_at, ratings_count, average_rating';
+    'id, user_id, category_id, name, description, image_path, created_at, updated_at, category_name, visibility, ingredients, steps, tips, tags, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer, normalized_ingredients_status, normalized_ingredients_updated_at, ratings_count, average_rating';
 
 /** Allowed sort fields to prevent SQL injection. */
 const ALLOWED_SORT_FIELDS = ['name', 'created_at', 'updated_at'];
@@ -517,6 +521,7 @@ export async function getRecipes(
         cuisine,
         difficulty,
         grill,
+        airFryer,
         isAdmin = false,
     } = options;
 
@@ -586,6 +591,7 @@ export async function getRecipes(
         p_cuisine: cuisine ?? undefined,
         p_difficulty: difficulty ?? undefined,
         p_grill: grill ?? undefined,
+        p_air_fryer: airFryer ?? undefined,
         p_group_variants: Boolean(groupingAllowed),
     });
 
@@ -653,6 +659,7 @@ export async function getRecipes(
         cuisine: (recipe.cuisine as RecipeCuisine) ?? null,
         difficulty: (recipe.difficulty as RecipeDifficulty) ?? null,
         is_grill: Boolean(recipe.is_grill),
+        is_air_fryer: Boolean(recipe.is_air_fryer),
         is_favorite: flagsMap.get(Number(recipe.id))?.is_favorite ?? false,
         ...(groupingAllowed && {
             variant_name: recipe.variant_name ?? null,
@@ -705,6 +712,7 @@ export async function getRecipesFeed(
         cuisine,
         difficulty,
         grill,
+        airFryer,
         isAdmin = false,
     } = options;
 
@@ -723,6 +731,7 @@ export async function getRecipesFeed(
         cuisine,
         difficulty,
         grill,
+        airFryer,
     });
 
     // Validate sort field to prevent injection
@@ -828,6 +837,7 @@ export async function getRecipesFeed(
         p_cuisine: cuisine ?? undefined,
         p_difficulty: difficulty ?? undefined,
         p_grill: grill ?? undefined,
+        p_air_fryer: airFryer ?? undefined,
         p_group_variants: Boolean(groupingAllowed),
     });
 
@@ -899,6 +909,7 @@ export async function getRecipesFeed(
         cuisine: (recipe.cuisine as RecipeCuisine) ?? null,
         difficulty: (recipe.difficulty as RecipeDifficulty) ?? null,
         is_grill: Boolean(recipe.is_grill),
+        is_air_fryer: Boolean(recipe.is_air_fryer),
         is_favorite: flagsMap.get(Number(recipe.id))?.is_favorite ?? false,
         ...(groupingAllowed && {
             variant_name: recipe.variant_name ?? null,
@@ -1227,6 +1238,7 @@ export function mapToRecipeDetailDto(
         cuisine: (data.cuisine as RecipeCuisine) ?? null,
         difficulty: (data.difficulty as RecipeDifficulty) ?? null,
         is_grill: Boolean(data.is_grill),
+        is_air_fryer: Boolean(data.is_air_fryer),
         is_favorite: flags?.is_favorite ?? false,
         is_want_to_try: flags?.is_want_to_try ?? false,
         collection_ids: collectionIds,
@@ -1264,6 +1276,7 @@ export interface CreateRecipeInput {
     cuisine: RecipeCuisine | null;
     difficulty: RecipeDifficulty | null;
     is_grill: boolean;
+    is_air_fryer: boolean;
 }
 
 /**
@@ -1288,6 +1301,7 @@ export interface UpdateRecipeInput {
     cuisine?: RecipeCuisine | null;
     difficulty?: RecipeDifficulty | null;
     is_grill?: boolean;
+    is_air_fryer?: boolean;
 }
 
 /**
@@ -1512,6 +1526,7 @@ export async function createRecipe(
         cuisine: input.cuisine,
         difficulty: input.difficulty,
         is_grill: input.is_grill,
+        is_air_fryer: input.is_air_fryer,
     });
 
     // Call the RPC function to create the recipe with tags atomically
@@ -1534,6 +1549,7 @@ export async function createRecipe(
             p_cuisine: input.cuisine ?? undefined,
             p_difficulty: input.difficulty ?? undefined,
             p_is_grill: input.is_grill,
+            p_is_air_fryer: input.is_air_fryer,
             p_tips_raw: input.tips_raw ?? undefined,
         } as CreateRecipeWithTagsRpcArgs,
     );
@@ -1614,6 +1630,7 @@ export async function updateRecipe(
         updatingCuisine: input.cuisine !== undefined,
         updatingDifficulty: input.difficulty !== undefined,
         updatingIsGrill: input.is_grill !== undefined,
+        updatingIsAirFryer: input.is_air_fryer !== undefined,
     });
 
     // Determine if tags should be updated
@@ -1645,6 +1662,7 @@ export async function updateRecipe(
 
     // Determine if grill flag should be updated
     const updateIsGrill = input.is_grill !== undefined;
+    const updateIsAirFryer = input.is_air_fryer !== undefined;
 
     // Determine if tips should be updated
     const updateTips = input.tips_raw !== undefined;
@@ -1683,6 +1701,8 @@ export async function updateRecipe(
             p_update_is_grill: updateIsGrill,
             p_tips_raw: input.tips_raw ?? null,
             p_update_tips: updateTips,
+            p_is_air_fryer: input.is_air_fryer ?? null,
+            p_update_is_air_fryer: updateIsAirFryer,
         } as UpdateRecipeWithTagsRpcArgs,
     );
 
@@ -1924,6 +1944,7 @@ export async function importRecipeFromText(
         difficulty: null, // No classification from import
         tips_raw: null,
         is_grill: false,
+        is_air_fryer: false,
     };
 
     logger.info('Creating recipe from parsed text', { name });

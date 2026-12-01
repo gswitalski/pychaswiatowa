@@ -291,6 +291,7 @@ export class RecipeVariantsSectionComponent implements OnInit {
                     servings: null,
                     is_termorobot: false,
                     is_grill: false,
+                    is_air_fryer: false,
                 },
             } satisfies RecipeVariantSummaryDto);
         this.editVariantRequest.emit(created);

@@ -105,6 +105,7 @@ export interface RecipeFormViewModel {
     servings: FormControl<number | null>;
     isTermorobot: FormControl<boolean>;
     isGrill: FormControl<boolean>;
+    isAirFryer: FormControl<boolean>;
     prepTimeMinutes: FormControl<number | null>;
     totalTimeMinutes: FormControl<number | null>;
     dietType: FormControl<RecipeDietType | null>;
@@ -333,6 +334,11 @@ export class RecipeFormPageComponent implements OnInit {
         return this.form.controls.isGrill;
     }
 
+    /** Quick access to isAirFryer FormControl */
+    get isAirFryerControl(): FormControl<boolean> {
+        return this.form.controls.isAirFryer;
+    }
+
     /** Quick access to prepTimeMinutes FormControl */
     get prepTimeMinutesControl(): FormControl<number | null> {
         return this.form.controls.prepTimeMinutes;
@@ -414,6 +420,7 @@ export class RecipeFormPageComponent implements OnInit {
                 }),
                 isTermorobot: this.fb.control<boolean>(false, { nonNullable: true }),
                 isGrill: this.fb.control<boolean>(false, { nonNullable: true }),
+                isAirFryer: this.fb.control<boolean>(false, { nonNullable: true }),
                 prepTimeMinutes: this.fb.control<number | null>(null, {
                     validators: [Validators.min(0), Validators.max(999), this.integerValidator()],
                 }),
@@ -669,6 +676,7 @@ export class RecipeFormPageComponent implements OnInit {
             difficulty: draft.difficulty ?? null,
             isTermorobot: draft.is_termorobot === true,
             isGrill: draft.is_grill === true,
+            isAirFryer: draft.is_air_fryer === true,
         });
 
         // Parse and populate ingredients (split by newline)
@@ -848,6 +856,7 @@ export class RecipeFormPageComponent implements OnInit {
             servings: recipe.servings ?? null,
             isTermorobot: recipe.is_termorobot ?? false,
             isGrill: recipe.is_grill ?? false,
+            isAirFryer: recipe.is_air_fryer ?? false,
             prepTimeMinutes: recipe.prep_time_minutes ?? null,
             totalTimeMinutes: recipe.total_time_minutes ?? null,
             dietType: recipe.diet_type ?? null,
@@ -990,6 +999,7 @@ export class RecipeFormPageComponent implements OnInit {
             servings: servings,
             is_termorobot: formValue.isTermorobot,
             is_grill: formValue.isGrill,
+            is_air_fryer: formValue.isAirFryer,
             prep_time_minutes: prepTimeMinutes,
             total_time_minutes: totalTimeMinutes,
             diet_type: formValue.dietType ?? null,
@@ -1027,6 +1037,7 @@ export class RecipeFormPageComponent implements OnInit {
             difficulty: command.difficulty ?? null,
             is_termorobot: command.is_termorobot ?? false,
             is_grill: command.is_grill ?? false,
+            is_air_fryer: command.is_air_fryer ?? false,
         }).subscribe({
             next: (result) => {
                 this.saving.set(false);
@@ -1249,6 +1260,7 @@ export class RecipeFormPageComponent implements OnInit {
                 servings: formValue.servings ?? null,
                 is_termorobot: formValue.isTermorobot,
                 is_grill: formValue.isGrill,
+                is_air_fryer: formValue.isAirFryer,
                 diet_type: formValue.dietType ?? null,
                 cuisine: formValue.cuisine ?? null,
                 difficulty: formValue.difficulty ?? null,

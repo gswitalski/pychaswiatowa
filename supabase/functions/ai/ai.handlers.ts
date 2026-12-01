@@ -265,7 +265,7 @@ async function loadVariantSourceRecipe(
 
     const { data: recipe, error: recipeError } = await client
         .from('recipe_details')
-        .select('id, user_id, deleted_at, recipe_family_id, name, description, ingredients, steps, tips, category_name, tags, servings, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_termorobot, is_grill')
+        .select('id, user_id, deleted_at, recipe_family_id, name, description, ingredients, steps, tips, category_name, tags, servings, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_termorobot, is_grill, is_air_fryer')
         .eq('id', recipeId)
         .eq('user_id', userId)
         .is('deleted_at', null)
@@ -315,6 +315,7 @@ async function loadVariantSourceRecipe(
             difficulty: recipe.difficulty ?? null,
             isTermorobot: Boolean(recipe.is_termorobot),
             isGrill: Boolean(recipe.is_grill),
+            isAirFryer: Boolean(recipe.is_air_fryer),
         },
     };
 }

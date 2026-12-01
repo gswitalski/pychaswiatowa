@@ -9,6 +9,7 @@ describe('recipe card mapper', () => {
         category_name: null,
         is_termorobot: false,
         is_grill: false,
+        is_air_fryer: false,
         is_favorite: false,
         variant_name: 'Klasyczna',
         active_variant_count: 3,
@@ -29,5 +30,10 @@ describe('recipe card mapper', () => {
 
     it('wyznacza liczbę zapisanych wariantów dla kolekcji', () => {
         expect(mapRecipeListItemToCardData(item, null, false, 2).savedVariantCount).toBe(2);
+    });
+
+    it('przekazuje flagę air fryera do karty', () => {
+        expect(mapRecipeListItemToCardData({ ...item, is_air_fryer: true }).isAirFryer).toBe(true);
+        expect(mapRecipeListItemToCardData(item).isAirFryer).toBe(false);
     });
 });

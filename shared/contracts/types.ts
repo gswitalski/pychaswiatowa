@@ -170,6 +170,7 @@ export type RecipeListItemDto = Pick<
     cuisine: RecipeCuisine | null;
     difficulty: RecipeDifficulty | null;
     is_grill: boolean;
+    is_air_fryer: boolean;
     /** True if recipe is marked as favorite by the authenticated user. */
     is_favorite?: boolean;
 };
@@ -219,6 +220,7 @@ export interface PublicRecipeListItemDto {
     cuisine: RecipeCuisine | null;
     difficulty: RecipeDifficulty | null;
     is_grill: boolean;
+    is_air_fryer: boolean;
     /** True if recipe is marked as favorite by the authenticated user. */
     is_favorite?: boolean;
     /** Search relevance metadata. Present when q parameter is provided and valid, null otherwise. */
@@ -262,6 +264,7 @@ export interface PublicRecipeDetailDto {
     cuisine: RecipeCuisine | null;
     difficulty: RecipeDifficulty | null;
     is_grill: boolean;
+    is_air_fryer: boolean;
     /** True if recipe is marked as favorite by the authenticated user. */
     is_favorite?: boolean;
     /** True if recipe is marked as wanting to try by the authenticated user. */
@@ -331,6 +334,8 @@ export type RecipeDetailDto = Omit<
     difficulty: RecipeDifficulty | null;
     /** Flag indicating recipe is designed for grill/barbecue cooking. */
     is_grill: boolean;
+    /** Flag indicating recipe is designed for an air fryer. */
+    is_air_fryer: boolean;
     /** Array of collection IDs (owned by authenticated user) that contain this recipe. */
     collection_ids: number[];
     /** Current status of normalized ingredients generation. */
@@ -432,6 +437,7 @@ export type CreateRecipeCommand = Pick<
     difficulty?: RecipeDifficulty | null;
     /** Flag indicating recipe is designed for grill/barbecue cooking. Defaults to false if not provided. */
     is_grill?: boolean;
+    is_air_fryer?: boolean;
 };
 
 /**
@@ -453,6 +459,7 @@ export interface RecipeVariantSummaryDto {
         diet_type: RecipeDietType | null;
         is_termorobot: boolean;
         is_grill: boolean;
+        is_air_fryer: boolean;
         difficulty: RecipeDifficulty | null;
         servings: number | null;
     };
@@ -491,6 +498,7 @@ export interface CreateAiRecipeVariantCommand {
     difficulty: RecipeDifficulty | null;
     is_termorobot: boolean;
     is_grill: boolean;
+    is_air_fryer: boolean;
 }
 export interface CreateAiRecipeVariantResponseDto {
     recipe_id: number;
@@ -952,6 +960,7 @@ export interface GetAdminRecipesQueryDto {
     ratings_count_min?: number;
     ratings_count_max?: number;
     is_grill?: boolean;
+    is_air_fryer?: boolean;
     is_termorobot?: boolean;
 }
 
@@ -1344,6 +1353,8 @@ export interface AiRecipeDraftDto {
     is_termorobot: boolean;
     /** Whether the recipe is for grill */
     is_grill: boolean;
+    /** Whether the recipe is for an air fryer */
+    is_air_fryer: boolean;
 }
 
 /**
@@ -1550,6 +1561,7 @@ export interface AiRecipeImageRecipeDto {
     servings?: number | null;
     is_termorobot?: boolean;
     is_grill?: boolean;
+    is_air_fryer?: boolean;
     diet_type?: RecipeDietType | null;
     cuisine?: RecipeCuisine | null;
     difficulty?: RecipeDifficulty | null;

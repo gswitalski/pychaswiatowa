@@ -289,7 +289,9 @@ export type AiVariantInstructionSourceRequest = z.infer<typeof VariantInstructio
 export type AiRecipeDraftContentDto = z.infer<typeof AiRecipeDraftContentSchema>;
 
 /** Complete recipe draft returned by the API after metadata normalization */
-export type AiRecipeDraftDto = AiRecipeDraftContentDto & AiRecipeDraftMetadata;
+export type AiRecipeDraftDto = AiRecipeDraftContentDto & AiRecipeDraftMetadata & {
+    is_air_fryer: boolean;
+};
 
 /** Type for response meta information */
 export type AiRecipeDraftMeta = z.infer<typeof AiRecipeDraftMetaSchema>;
@@ -345,6 +347,7 @@ export interface GenerateRecipeDraftParams {
         difficulty: string | null;
         isTermorobot: boolean;
         isGrill: boolean;
+        isAirFryer?: boolean;
     };
     language: string;
 }

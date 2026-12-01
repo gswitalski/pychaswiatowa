@@ -221,6 +221,12 @@ const createRecipeSchema = z.object({
         })
         .optional()
         .default(false),
+    is_air_fryer: z
+        .boolean({
+            invalid_type_error: 'is_air_fryer must be a boolean',
+        })
+        .optional()
+        .default(false),
 }).refine(
     (data) => {
         // Cross-field validation: total_time_minutes >= prep_time_minutes (when both are set)
@@ -380,6 +386,11 @@ const updateRecipeSchema = z
         is_grill: z
             .boolean({
                 invalid_type_error: 'is_grill must be a boolean',
+            })
+            .optional(),
+        is_air_fryer: z
+            .boolean({
+                invalid_type_error: 'is_air_fryer must be a boolean',
             })
             .optional(),
     })
@@ -975,6 +986,7 @@ export async function handleCreateRecipe(req: Request): Promise<Response> {
             cuisine: validatedData.cuisine,
             difficulty: validatedData.difficulty,
             is_grill: validatedData.is_grill,
+            is_air_fryer: validatedData.is_air_fryer,
         };
 
         // Call the service to create the recipe
@@ -1070,6 +1082,7 @@ export async function handleUpdateRecipe(
             cuisine: validatedData.cuisine,
             difficulty: validatedData.difficulty,
             is_grill: validatedData.is_grill,
+            is_air_fryer: validatedData.is_air_fryer,
         };
 
         // Call the service to update the recipe
@@ -1971,6 +1984,7 @@ export const createAiRecipeVariantSchema = z.object({
     difficulty: z.enum(['EASY', 'MEDIUM', 'HARD']).nullable(),
     is_termorobot: z.boolean(),
     is_grill: z.boolean(),
+    is_air_fryer: z.boolean().optional().default(false),
 }).strict().refine(
     (data) => data.total_time_minutes === null
         || data.prep_time_minutes === null
@@ -2037,6 +2051,7 @@ export async function handleCreateAiRecipeVariant(req: Request, recipeIdParam: s
             difficulty: parsed.data.difficulty,
             isTermorobot: parsed.data.is_termorobot,
             isGrill: parsed.data.is_grill,
+            isAirFryer: parsed.data.is_air_fryer,
         }, isAdmin);
         const recipe = await getRecipeById(client, createdRecipeId, user.id, { isAdmin });
         return createCreatedResponse({ recipe_id: createdRecipeId, recipe });

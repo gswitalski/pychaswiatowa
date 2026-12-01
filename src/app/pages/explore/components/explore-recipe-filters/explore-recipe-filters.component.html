@@ -38,6 +38,15 @@
         <mat-icon>outdoor_grill</mat-icon>
         <span class="filter-label">Grill</span>
     </mat-button-toggle>
+    <mat-button-toggle
+        class="feature-filter icon-filter"
+        [checked]="filters().airFryer"
+        matTooltip="Pokaż przepisy na air fryer"
+        (click)="toggle('airFryer')"
+    >
+        <mat-icon>mode_fan</mat-icon>
+        <span class="filter-label">Air fryer</span>
+    </mat-button-toggle>
 
     <mat-button-toggle-group
         class="diet-filter"

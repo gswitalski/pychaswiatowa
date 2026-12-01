@@ -13,6 +13,7 @@ export interface RecipeVariantSummaryDto {
         diet_type: string | null;
         is_termorobot: boolean;
         is_grill: boolean;
+        is_air_fryer: boolean;
         difficulty: string | null;
         servings: number | null;
     };
@@ -46,6 +47,7 @@ interface VariantRow {
     diet_type: string | null;
     is_termorobot: boolean | null;
     is_grill: boolean | null;
+    is_air_fryer: boolean | null;
     difficulty: string | null;
     servings: number | null;
 }
@@ -58,7 +60,7 @@ export interface VariantResolution {
 }
 
 const VARIANT_COLUMNS =
-    'id, user_id, visibility, deleted_at, recipe_family_id, variant_name, is_default, sort_order, image_path, diet_type, is_termorobot, is_grill, difficulty, servings';
+    'id, user_id, visibility, deleted_at, recipe_family_id, variant_name, is_default, sort_order, image_path, diet_type, is_termorobot, is_grill, is_air_fryer, difficulty, servings';
 
 function isAccessible(row: VariantRow, requesterUserId: string | null): boolean {
     return row.user_id === requesterUserId || row.visibility === 'PUBLIC';
@@ -89,6 +91,7 @@ function mapSummary(row: VariantRow, differing: Set<string>): RecipeVariantSumma
         diet_type: differing.has('diet_type') ? row.diet_type : null,
         is_termorobot: differing.has('is_termorobot') && Boolean(row.is_termorobot),
         is_grill: differing.has('is_grill') && Boolean(row.is_grill),
+        is_air_fryer: differing.has('is_air_fryer') && Boolean(row.is_air_fryer),
         difficulty: differing.has('difficulty') ? row.difficulty : null,
         servings: differing.has('servings') ? row.servings : null,
     };
@@ -103,7 +106,7 @@ function mapSummary(row: VariantRow, differing: Set<string>): RecipeVariantSumma
 }
 
 function getDifferingFields(rows: VariantRow[]): Set<string> {
-    const fields = ['diet_type', 'is_termorobot', 'is_grill', 'difficulty', 'servings'] as const;
+    const fields = ['diet_type', 'is_termorobot', 'is_grill', 'is_air_fryer', 'difficulty', 'servings'] as const;
     return new Set(fields.filter((field) => new Set(rows.map((row) => row[field])).size > 1));
 }
 

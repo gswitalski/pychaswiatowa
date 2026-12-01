@@ -13,6 +13,7 @@ export class ExploreFilterStateService {
         return {
             termorobot: params['termorobot'] === 'true',
             grill: params['grill'] === 'true',
+            airFryer: params['air_fryer'] === 'true',
             diet: this.parseDiet(params['diet']),
             favorite: params['favorite'] === 'true',
             wantToTry: params['want_to_try'] === 'true',
@@ -24,6 +25,7 @@ export class ExploreFilterStateService {
 
         if (filters.termorobot) params['termorobot'] = 'true';
         if (filters.grill) params['grill'] = 'true';
+        if (filters.airFryer) params['air_fryer'] = 'true';
         if (filters.diet) params['diet'] = filters.diet;
         if (filters.favorite) params['favorite'] = 'true';
         if (filters.wantToTry) params['want_to_try'] = 'true';
@@ -36,6 +38,7 @@ export class ExploreFilterStateService {
 
         if (filters.termorobot) params['termorobot'] = 'true';
         if (filters.grill) params['grill'] = 'true';
+        if (filters.airFryer) params['air_fryer'] = 'true';
         if (filters.diet) params['diet'] = filters.diet;
         if (filters.favorite) params['favorite'] = 'true';
         if (filters.wantToTry) params['want_to_try'] = 'true';
@@ -47,6 +50,7 @@ export class ExploreFilterStateService {
         return (
             filters.termorobot ||
             filters.grill ||
+            filters.airFryer ||
             filters.diet !== null ||
             filters.favorite ||
             filters.wantToTry

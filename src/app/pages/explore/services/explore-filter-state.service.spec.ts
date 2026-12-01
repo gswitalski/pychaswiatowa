@@ -16,6 +16,7 @@ describe('ExploreFilterStateService', () => {
         ).toEqual({
             termorobot: true,
             grill: false,
+            airFryer: false,
             diet: 'vege_plus',
             favorite: false,
             wantToTry: true,
@@ -34,6 +35,15 @@ describe('ExploreFilterStateService', () => {
                 diet: 'vegan',
             })
         ).toEqual({ diet: 'vegan', want_to_try: 'true' });
+    });
+
+    it('mapuje filtr air fryera do URL i API tylko dla true', () => {
+        const filters = { ...EXPLORE_FILTERS_DEFAULT, airFryer: true };
+
+        expect(service.fromQueryParams({ air_fryer: 'true' }).airFryer).toBe(true);
+        expect(service.fromQueryParams({ air_fryer: '1' }).airFryer).toBe(false);
+        expect(service.toQueryParams(filters)).toEqual({ air_fryer: 'true' });
+        expect(service.toApiParams(filters)).toEqual({ air_fryer: 'true' });
     });
 
     it('rozpoznaje aktywne filtry i toleruje nieznaną dietę', () => {

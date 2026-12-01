@@ -119,12 +119,24 @@ const GetPublicRecipesQuerySchema = z.object({
         }
         throw new Error('filter[grill] must be true, false, 1, or 0');
     }),
+    'filter[air_fryer]': z.string().optional().transform((val) => {
+        if (val === undefined) return undefined;
+        const lowerVal = val.toLowerCase().trim();
+        if (lowerVal === 'true' || lowerVal === '1') return true;
+        if (lowerVal === 'false' || lowerVal === '0') return false;
+        throw new Error('filter[air_fryer] must be true, false, 1, or 0');
+    }),
     termorobot: z.string().optional().transform((val) => {
         if (val === 'true' || val === '1') return true;
         if (val === 'false' || val === '0') return false;
         return undefined;
     }),
     grill: z.string().optional().transform((val) => {
+        if (val === 'true' || val === '1') return true;
+        if (val === 'false' || val === '0') return false;
+        return undefined;
+    }),
+    air_fryer: z.string().optional().transform((val) => {
         if (val === 'true' || val === '1') return true;
         if (val === 'false' || val === '0') return false;
         return undefined;
@@ -243,12 +255,24 @@ const GetPublicRecipesFeedQuerySchema = z.object({
         }
         throw new Error('filter[grill] must be true, false, 1, or 0');
     }),
+    'filter[air_fryer]': z.string().optional().transform((val) => {
+        if (val === undefined) return undefined;
+        const lowerVal = val.toLowerCase().trim();
+        if (lowerVal === 'true' || lowerVal === '1') return true;
+        if (lowerVal === 'false' || lowerVal === '0') return false;
+        throw new Error('filter[air_fryer] must be true, false, 1, or 0');
+    }),
     termorobot: z.string().optional().transform((val) => {
         if (val === 'true' || val === '1') return true;
         if (val === 'false' || val === '0') return false;
         return undefined;
     }),
     grill: z.string().optional().transform((val) => {
+        if (val === 'true' || val === '1') return true;
+        if (val === 'false' || val === '0') return false;
+        return undefined;
+    }),
+    air_fryer: z.string().optional().transform((val) => {
         if (val === 'true' || val === '1') return true;
         if (val === 'false' || val === '0') return false;
         return undefined;
@@ -356,8 +380,10 @@ export async function handleGetPublicRecipes(req: Request): Promise<Response> {
             'filter[cuisine]': url.searchParams.get('filter[cuisine]') || undefined,
             'filter[difficulty]': url.searchParams.get('filter[difficulty]') || undefined,
             'filter[grill]': url.searchParams.get('filter[grill]') || undefined,
+            'filter[air_fryer]': url.searchParams.get('filter[air_fryer]') || undefined,
             termorobot: url.searchParams.get('termorobot') || undefined,
             grill: url.searchParams.get('grill') || undefined,
+            air_fryer: url.searchParams.get('air_fryer') || undefined,
             favorite: url.searchParams.get('favorite') || undefined,
             want_to_try: url.searchParams.get('want_to_try') || undefined,
             diet: url.searchParams.get('diet') || undefined,
@@ -391,6 +417,7 @@ export async function handleGetPublicRecipes(req: Request): Promise<Response> {
             cuisine: validatedParams['filter[cuisine]'],
             difficulty: validatedParams['filter[difficulty]'],
             grill: validatedParams.grill ?? validatedParams['filter[grill]'],
+            air_fryer: validatedParams.air_fryer ?? validatedParams['filter[air_fryer]'],
             favorite: validatedParams.favorite,
             wantToTry: validatedParams.want_to_try,
         };
@@ -521,8 +548,10 @@ export async function handleGetPublicRecipesFeed(req: Request): Promise<Response
             'filter[cuisine]': url.searchParams.get('filter[cuisine]') || undefined,
             'filter[difficulty]': url.searchParams.get('filter[difficulty]') || undefined,
             'filter[grill]': url.searchParams.get('filter[grill]') || undefined,
+            'filter[air_fryer]': url.searchParams.get('filter[air_fryer]') || undefined,
             termorobot: url.searchParams.get('termorobot') || undefined,
             grill: url.searchParams.get('grill') || undefined,
+            air_fryer: url.searchParams.get('air_fryer') || undefined,
             favorite: url.searchParams.get('favorite') || undefined,
             want_to_try: url.searchParams.get('want_to_try') || undefined,
             diet: url.searchParams.get('diet') || undefined,
@@ -563,6 +592,7 @@ export async function handleGetPublicRecipesFeed(req: Request): Promise<Response
             cuisine: validatedParams['filter[cuisine]'],
             difficulty: validatedParams['filter[difficulty]'],
             grill: validatedParams.grill ?? validatedParams['filter[grill]'],
+            air_fryer: validatedParams.air_fryer ?? validatedParams['filter[air_fryer]'],
             favorite: validatedParams.favorite,
             wantToTry: validatedParams.want_to_try,
         };

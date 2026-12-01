@@ -81,6 +81,13 @@
             </mat-chip>
         }
 
+        @if (recipe().is_air_fryer) {
+            <mat-chip class="air-fryer-badge non-clickable">
+                <mat-icon matChipAvatar>mode_fan</mat-icon>
+                Air fryer
+            </mat-chip>
+        }
+
         @if (getCategoryName(recipe())) {
             <!-- Prywatny kontekst: kategoria jako link -->
             @if (!isPublic()) {

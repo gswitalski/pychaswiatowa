@@ -60,6 +60,16 @@ describe('ExploreRecipeFiltersComponent', () => {
         expect(emitted).toEqual({ ...EXPLORE_FILTERS_DEFAULT, termorobot: true });
     });
 
+    it('emituje włączenie filtra Air fryer', () => {
+        let emitted: ExploreFilters | undefined;
+        component.filtersChange.subscribe((filters) => (emitted = filters));
+
+        component.toggle('airFryer');
+
+        expect(emitted).toEqual({ ...EXPLORE_FILTERS_DEFAULT, airFryer: true });
+        expect(fixture.nativeElement.textContent).toContain('Air fryer');
+    });
+
     it('emituje zmianę diety', () => {
         let emitted: ExploreFilters | undefined;
         component.filtersChange.subscribe((filters) => (emitted = filters));

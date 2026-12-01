@@ -36,6 +36,7 @@ export interface GetPublicRecipesFeedParams {
     q?: string;
     termorobot?: 'true';
     grill?: 'true';
+    air_fryer?: 'true';
     diet?: 'vege_plus' | 'vegan';
     favorite?: 'true';
     want_to_try?: 'true';
@@ -144,6 +145,9 @@ export class PublicRecipesService {
         }
         if (params.grill) {
             queryParams.append('grill', params.grill);
+        }
+        if (params.air_fryer) {
+            queryParams.append('air_fryer', params.air_fryer);
         }
         if (params.diet) {
             queryParams.append('diet', params.diet);

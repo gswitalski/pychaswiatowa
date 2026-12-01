@@ -1,6 +1,6 @@
 # PychaŚwiatowa — referencja wygenerowana z kodu
 
-Wygenerowano: 2026-12-01 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
+Wygenerowano: 2026-12-02 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
 Źródła: `shared/types/database.types.ts`, `supabase/functions`, `src/app/**/*.routes.ts`,
 `src/app/core/guards`, `supabase/migrations`. Wzorce ścieżek Edge Functions są wyciągnięte
 z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
@@ -128,11 +128,11 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ## Strony (`src/app/pages`): admin, auth, checkout, collections, dashboard, explore, forbidden, landing, legal, login, pricing, recipes, register, settings, shopping
 
-## Migracje: 106 plików, ostatnie 5
+## Migracje: 107 plików, ostatnie 5
 
-- `20261121180000_ps111_grouped_recipes_list.sql`
 - `20261123210000_ps112_recipe_variant_actions_integrations.sql`
 - `20261124170000_ps115_full_variant_names.sql`
 - `20261125200000_ps116_recipe_rls_variant_group_policies.sql`
 - `20261126230000_ps118_ai_recipe_variant.sql`
+- `20261202010000_ps120_recipe_air_fryer_flag.sql`
 

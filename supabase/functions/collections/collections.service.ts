@@ -35,6 +35,8 @@ const RECIPE_SELECT_COLUMNS = `
     category_id,
     servings,
     is_termorobot,
+    is_grill,
+    is_air_fryer,
     recipe_family_id,
     variant_name,
     is_default,
@@ -293,6 +295,8 @@ export async function getCollectionById(
             category_name: categoryName,
             servings: recipe.servings,
             is_termorobot: recipe.is_termorobot,
+            is_grill: Boolean(recipe.is_grill),
+            is_air_fryer: Boolean(recipe.is_air_fryer),
             is_favorite: flagsMap.get(Number(recipe.id))?.is_favorite ?? false,
             ...(groupingMetadata.has(Number(recipe.id)) && {
                 variant_name: recipe.variant_name,

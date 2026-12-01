@@ -1624,6 +1624,9 @@ export async function generateRecipeDraft(
         draft: {
             ...normalizedContent,
             ...metadata,
+            is_air_fryer: source === 'variant_instruction'
+                ? Boolean(sourceRecipe?.isAirFryer)
+                : false,
         },
         meta: {
             confidence: successResponse.meta?.confidence ?? 0.8,

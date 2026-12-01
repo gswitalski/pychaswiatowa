@@ -64,6 +64,7 @@ export interface GetPublicRecipesQuery {
     cuisine?: RecipeCuisine;
     difficulty?: RecipeDifficulty;
     grill?: boolean;
+    air_fryer?: boolean;
     favorite?: boolean;
     wantToTry?: boolean;
 }
@@ -90,6 +91,7 @@ export interface GetPublicRecipesFeedQuery {
     cuisine?: RecipeCuisine;
     difficulty?: RecipeDifficulty;
     grill?: boolean;
+    air_fryer?: boolean;
     favorite?: boolean;
     wantToTry?: boolean;
 }

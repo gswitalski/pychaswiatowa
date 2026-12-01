@@ -12,6 +12,7 @@ type RecipeListVariantData = Pick<
     | 'category_name'
     | 'is_termorobot'
     | 'is_grill'
+    | 'is_air_fryer'
     | 'is_favorite'
     | 'variant_name'
     | 'active_variant_count'
@@ -27,6 +28,7 @@ type PublicVariantData = Pick<
     | 'image_path'
     | 'is_termorobot'
     | 'is_grill'
+    | 'is_air_fryer'
     | 'is_favorite'
     | 'variant_name'
     | 'active_variant_count'
@@ -48,6 +50,7 @@ export function mapRecipeListItemToCardData(
         categoryName,
         isTermorobot: item.is_termorobot ?? false,
         isGrill: item.is_grill ?? false,
+        isAirFryer: item.is_air_fryer ?? false,
         isFavorite: item.is_favorite ?? false,
         variantName: item.variant_name ?? null,
         activeVariantCount: item.active_variant_count,

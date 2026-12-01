@@ -41,6 +41,11 @@
                         <mat-icon>outdoor_grill</mat-icon>
                     </div>
                 }
+                @if (recipe().isAirFryer) {
+                    <div class="icon-indicator" matTooltip="Air fryer">
+                        <mat-icon>mode_fan</mat-icon>
+                    </div>
+                }
             </div>
 
             @if (shouldShowVisibilityIndicator()) {

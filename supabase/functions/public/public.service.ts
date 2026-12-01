@@ -179,6 +179,7 @@ export interface PublicRecipeListItemDto {
     cuisine: RecipeCuisine | null;
     difficulty: RecipeDifficulty | null;
     is_grill: boolean;
+    is_air_fryer: boolean;
     is_favorite?: boolean;
     /** Search relevance metadata. Present when q parameter is provided and valid, null otherwise. */
     search: RecipeSearchMeta | null;
@@ -219,6 +220,7 @@ export interface PublicRecipeDetailDto {
     cuisine: RecipeCuisine | null;
     difficulty: RecipeDifficulty | null;
     is_grill: boolean;
+    is_air_fryer: boolean;
     is_favorite?: boolean;
     is_want_to_try?: boolean;
     average_rating: number | null;
@@ -276,6 +278,7 @@ interface RecipeDetailsRow {
     cuisine: string | null;
     difficulty: string | null;
     is_grill: boolean;
+    is_air_fryer: boolean;
     recipe_family_id: string | null;
     variant_name: string | null;
     is_default: boolean;
@@ -311,6 +314,7 @@ interface RecipeDetailFullRow {
     cuisine: string | null;
     difficulty: string | null;
     is_grill: boolean;
+    is_air_fryer: boolean;
     average_rating: number | null;
     ratings_count: number | null;
 }
@@ -324,10 +328,10 @@ interface ProfileRow {
 }
 
 /** Columns to select from recipe_details view. */
-const RECIPE_SELECT_COLUMNS = 'id, user_id, name, description, image_path, visibility, category_id, category_name, tags, created_at, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, recipe_family_id, variant_name, is_default, sort_order, active_variant_count, ingredients, tips';
+const RECIPE_SELECT_COLUMNS = 'id, user_id, name, description, image_path, visibility, category_id, category_name, tags, created_at, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer, recipe_family_id, variant_name, is_default, sort_order, active_variant_count, ingredients, tips';
 
 /** Columns to select from recipe_details view for single recipe (includes JSONB and user_id). */
-const RECIPE_DETAIL_SELECT_COLUMNS = 'id, user_id, name, description, image_path, visibility, category_id, category_name, ingredients, steps, tips, tags, created_at, deleted_at, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, ratings_count, average_rating';
+const RECIPE_DETAIL_SELECT_COLUMNS = 'id, user_id, name, description, image_path, visibility, category_id, category_name, ingredients, steps, tips, tags, created_at, deleted_at, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer, ratings_count, average_rating';
 
 /** Columns to select from profiles table. */
 const PROFILE_SELECT_COLUMNS = 'id, username';
@@ -717,6 +721,9 @@ export async function getPublicRecipes(
     if (query.grill !== undefined) {
         dbQuery = dbQuery.eq('is_grill', query.grill);
     }
+    if (query.air_fryer !== undefined) {
+        dbQuery = dbQuery.eq('is_air_fryer', query.air_fryer);
+    }
 
     const matchingFlagRecipeIds = await getRecipeIdsMatchingPublicFlags(client, query, userId);
     if (matchingFlagRecipeIds !== null) {
@@ -1097,6 +1104,7 @@ async function buildRecipeListResponse(
             cuisine: (recipe.cuisine as RecipeCuisine) ?? null,
             difficulty: (recipe.difficulty as RecipeDifficulty) ?? null,
             is_grill: Boolean(recipe.is_grill),
+            is_air_fryer: Boolean(recipe.is_air_fryer),
             ...(userId !== null && {
                 is_favorite: flagsMap.get(recipe.id)?.is_favorite ?? false,
             }),
@@ -1188,7 +1196,7 @@ export async function getPublicRecipeById(
         );
     }
 
-    const recipe = recipeData as RecipeDetailFullRow;
+    const recipe = recipeData as unknown as RecipeDetailFullRow;
 
     // Fetch author profile
     const { data: profileData, error: profileError } = await client
@@ -1266,6 +1274,7 @@ export async function getPublicRecipeById(
         cuisine: (recipe.cuisine as RecipeCuisine) ?? null,
         difficulty: (recipe.difficulty as RecipeDifficulty) ?? null,
         is_grill: Boolean(recipe.is_grill),
+        is_air_fryer: Boolean(recipe.is_air_fryer),
         ...(userId !== null && {
             is_favorite: flags?.is_favorite ?? false,
             is_want_to_try: flags?.is_want_to_try ?? false,
@@ -1425,6 +1434,9 @@ export async function getPublicRecipesFeed(
     // Apply grill filter if provided
     if (query.grill !== undefined) {
         dbQuery = dbQuery.eq('is_grill', query.grill);
+    }
+    if (query.air_fryer !== undefined) {
+        dbQuery = dbQuery.eq('is_air_fryer', query.air_fryer);
     }
 
     const matchingFlagRecipeIds = await getRecipeIdsMatchingPublicFlags(client, query, userId);
@@ -1747,6 +1759,7 @@ export async function getPublicRecipesFeed(
             cuisine: (recipe.cuisine as RecipeCuisine) ?? null,
             difficulty: (recipe.difficulty as RecipeDifficulty) ?? null,
             is_grill: Boolean(recipe.is_grill),
+            is_air_fryer: Boolean(recipe.is_air_fryer),
             ...(userId !== null && {
                 is_favorite: flagsMap.get(recipe.id)?.is_favorite ?? false,
             }),

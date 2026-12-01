@@ -13,7 +13,7 @@ import {
     ExploreFilters,
 } from '../../models/explore-filters.model';
 
-type ToggleFilter = 'termorobot' | 'grill' | 'favorite' | 'wantToTry';
+type ToggleFilter = 'termorobot' | 'grill' | 'airFryer' | 'favorite' | 'wantToTry';
 
 @Component({
     selector: 'pych-explore-recipe-filters',

@@ -109,6 +109,7 @@ export interface RecipeDetailDto {
     cuisine: RecipeCuisine | null;
     difficulty: RecipeDifficulty | null;
     is_grill: boolean;
+    is_air_fryer: boolean;
     created_at: string;
     updated_at: string;
     /** True if recipe is in authenticated user's plan (false for anonymous users) */
@@ -150,6 +151,7 @@ interface RecipeDetailFullRow {
     cuisine: string | null;
     difficulty: string | null;
     is_grill: boolean | null;
+    is_air_fryer: boolean | null;
     prep_time_minutes: number | null;
     total_time_minutes: number | null;
     created_at: string;
@@ -167,7 +169,7 @@ interface RecipeDetailFullRow {
  */
 const RECIPE_DETAIL_SELECT_COLUMNS =
     'id, user_id, name, description, image_path, visibility, category_id, category_name, variant_name, active_variant_count, ' +
-    'ingredients, steps, tips, tags, servings, prep_time_minutes, total_time_minutes, is_termorobot, diet_type, cuisine, difficulty, is_grill, created_at, updated_at, deleted_at, ratings_count, average_rating';
+    'ingredients, steps, tips, tags, servings, prep_time_minutes, total_time_minutes, is_termorobot, diet_type, cuisine, difficulty, is_grill, is_air_fryer, created_at, updated_at, deleted_at, ratings_count, average_rating';
 
 /**
  * Checks which recipes from the given list are in the authenticated user's plan.
@@ -485,6 +487,7 @@ export function mapToDto(
         cuisine: (recipe.cuisine as RecipeCuisine) ?? null,
         difficulty: (recipe.difficulty as RecipeDifficulty) ?? null,
         is_grill: Boolean(recipe.is_grill),
+        is_air_fryer: Boolean(recipe.is_air_fryer),
         created_at: recipe.created_at,
         updated_at: recipe.updated_at,
         in_my_plan: inMyPlan,

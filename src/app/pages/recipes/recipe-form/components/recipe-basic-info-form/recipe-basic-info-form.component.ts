@@ -47,6 +47,7 @@ export class RecipeBasicInfoFormComponent implements OnInit {
     @Input({ required: true }) servingsControl!: FormControl<number | null>;
     @Input({ required: true }) isTermorobotControl!: FormControl<boolean>;
     @Input({ required: true }) isGrillControl!: FormControl<boolean>;
+    @Input({ required: true }) isAirFryerControl!: FormControl<boolean>;
     @Input({ required: true }) prepTimeMinutesControl!: FormControl<number | null>;
     @Input({ required: true }) totalTimeMinutesControl!: FormControl<number | null>;
     @Input({ required: true }) dietTypeControl!: FormControl<RecipeDietType | null>;
