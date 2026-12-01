@@ -254,6 +254,51 @@ Deno.test({
 });
 
 Deno.test({
+    name: 'generateRecipeDraft: normalizuje tekstowe składniki i sekcje kroków wariantu',
+    permissions: { env: true },
+    fn: async () => {
+        const result = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: {
+                name: 'Udka z grilla',
+                ingredients: ['10 małych udek kurczaka'],
+                steps: [
+                    {
+                        section: 'Przygotowanie',
+                        instructions: ['Oczyścić udka i natrzeć solą.'],
+                    },
+                    {
+                        section: 'Grillowanie',
+                        instructions: ['Grillować z obu stron do złotego koloru.'],
+                    },
+                ],
+                tips: ['Podawać na ciepło.'],
+                category: 'Przekąska',
+                prep_time: 20,
+                diet: 'MEAT',
+                is_termorobot: true,
+            },
+            meta: {
+                confidence: 0.9,
+                warnings: [],
+                changes_summary: ['Zmieniono sposób przygotowania.'],
+            },
+        }, generateVariantDraft);
+
+        assertEquals(result.success, true);
+        if (!result.success) {
+            return;
+        }
+        assertEquals(result.data.draft.ingredients_raw.includes('10 małych udek kurczaka'), true);
+        assertEquals(result.data.draft.steps_raw.includes('# Przygotowanie'), true);
+        assertEquals(result.data.draft.steps_raw.includes('Oczyścić udka i natrzeć solą.'), true);
+        assertEquals(result.data.draft.tips_raw, 'Podawać na ciepło.');
+        assertEquals(result.data.draft.category_name, 'Przekąska');
+        assertEquals(result.data.draft.prep_time_minutes, 20);
+    },
+});
+
+Deno.test({
     name: 'getSystemPrompt: zawiera wymagane instrukcje stylu opisu (PS-34)',
     fn: () => {
         const prompt = getSystemPrompt('pl');

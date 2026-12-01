@@ -627,6 +627,9 @@ pełny draft, meta.confidence, meta.warnings oraz opcjonalne meta.changes_summar
 (od 0 do 5 krótkich punktów po polsku). Przy odrzuceniu zwróć:
 {"is_valid_recipe":false,"reasons":["..."]}.
 
+draft ma mieć ingredients_raw, steps_raw, opcjonalne tips_raw i category_name
+(string albo null); nagłówki sekcji w tekście jako linie zaczynające się od „# ”.
+
 draft.is_termorobot i draft.is_grill zwracaj zawsze jako boolean. Ustaw je
 według stanu przepisu PO zmianie, a nie przez kopiowanie linii Termorobot/Grill.
 is_termorobot jest true, gdy przepis po zmianie używa urządzenia Thermomix,
@@ -1190,6 +1193,104 @@ function inheritMissingVariantFlags(
     }
 }
 
+function isStructuredIngredient(item: unknown): item is Record<string, unknown> {
+    if (typeof item !== "object" || item === null) {
+        return false;
+    }
+
+    const ingredient = item as Record<string, unknown>;
+    return typeof ingredient.name === "string"
+        && ingredient.name.trim().length > 0
+        && (ingredient.quantity === undefined
+            || typeof ingredient.quantity === "number"
+            || typeof ingredient.quantity === "string")
+        && (ingredient.unit === undefined || typeof ingredient.unit === "string");
+}
+
+function formatStructuredIngredient(ingredient: Record<string, unknown>): string {
+    const quantity = ingredient.quantity === undefined ? "" : `${ingredient.quantity} `;
+    const unit = typeof ingredient.unit === "string" && ingredient.unit.trim()
+        ? `${ingredient.unit.trim()} `
+        : "";
+    return `${quantity}${unit}${(ingredient.name as string).trim()}`.trim();
+}
+
+/**
+ * Maps a non-empty string list or the legacy {name, quantity?, unit?} list.
+ * Mixed and empty shapes stay unset.
+ */
+function normalizeAlternativeIngredients(ingredients: unknown[]): string | undefined {
+    if (ingredients.length === 0) {
+        return undefined;
+    }
+
+    if (ingredients.every((item) => typeof item === "string")) {
+        const lines = ingredients
+            .map((item) => item.trim())
+            .filter((item) => item.length > 0);
+        return lines.length > 0 ? lines.join("\n") : undefined;
+    }
+
+    if (ingredients.every((item) => isStructuredIngredient(item))) {
+        return ingredients.map((item) => formatStructuredIngredient(item)).join("\n");
+    }
+
+    return undefined;
+}
+
+function isSectionedStep(item: unknown): item is { section?: string; instructions: string[] } {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) {
+        return false;
+    }
+
+    const step = item as Record<string, unknown>;
+    if (step.section !== undefined && typeof step.section !== "string") {
+        return false;
+    }
+    if (!Array.isArray(step.instructions)) {
+        return false;
+    }
+
+    return step.instructions.every((instruction) => typeof instruction === "string");
+}
+
+/**
+ * Maps a non-empty string list or {section?, instructions} sections.
+ * A section header is emitted only together with at least one instruction.
+ * Mixed shapes and results without content stay unset.
+ */
+function normalizeAlternativeSteps(steps: unknown[]): string | undefined {
+    if (steps.length === 0) {
+        return undefined;
+    }
+
+    if (steps.every((value): value is string => typeof value === "string" && value.trim().length > 0)) {
+        return steps.map((value) => value.trim()).join("\n");
+    }
+
+    if (!steps.every((step) => isSectionedStep(step))) {
+        return undefined;
+    }
+
+    const lines: string[] = [];
+    for (const step of steps) {
+        const instructions = step.instructions
+            .map((instruction) => instruction.trim())
+            .filter((instruction) => instruction.length > 0);
+        if (instructions.length === 0) {
+            continue;
+        }
+
+        const section = typeof step.section === "string" ? step.section.trim() : "";
+        if (section.length > 0) {
+            lines.push(`# ${section}`);
+        }
+        lines.push(...instructions);
+    }
+
+    return lines.length > 0 ? lines.join("\n") : undefined;
+}
+
 /**
  * Adapts the compatible v1 response shape without changing the public DTO.
  * Invalid alternative fields are left untouched so the existing schema
@@ -1210,38 +1311,23 @@ function normalizeCompatibleDraftResponse(llmResponse: unknown): unknown {
         Object.prototype.hasOwnProperty.call(draft, key);
 
     if (!hasCanonicalField("ingredients_raw") && Array.isArray(draft.ingredients)) {
-        const ingredients = draft.ingredients;
-        if (ingredients.length > 0 && ingredients.every((item) => {
-            if (typeof item !== "object" || item === null) return false;
-            const ingredient = item as Record<string, unknown>;
-            return typeof ingredient.name === "string"
-                && ingredient.name.trim().length > 0
-                && (ingredient.quantity === undefined
-                    || typeof ingredient.quantity === "number"
-                    || typeof ingredient.quantity === "string")
-                && (ingredient.unit === undefined || typeof ingredient.unit === "string");
-        })) {
-            draft.ingredients_raw = ingredients.map((item) => {
-                const ingredient = item as Record<string, unknown>;
-                const quantity = ingredient.quantity === undefined ? "" : `${ingredient.quantity} `;
-                const unit = typeof ingredient.unit === "string" && ingredient.unit.trim()
-                    ? `${ingredient.unit.trim()} `
-                    : "";
-                return `${quantity}${unit}${(ingredient.name as string).trim()}`.trim();
-            }).join("\n");
+        const ingredientsRaw = normalizeAlternativeIngredients(draft.ingredients);
+        if (ingredientsRaw !== undefined) {
+            draft.ingredients_raw = ingredientsRaw;
         }
     }
 
-    for (const [alternativeKey, canonicalKey] of [
-        ["steps", "steps_raw"],
-        ["tips", "tips_raw"],
-    ] as const) {
-        if (hasCanonicalField(canonicalKey) || !Array.isArray(draft[alternativeKey])) {
-            continue;
+    if (!hasCanonicalField("steps_raw") && Array.isArray(draft.steps)) {
+        const stepsRaw = normalizeAlternativeSteps(draft.steps);
+        if (stepsRaw !== undefined) {
+            draft.steps_raw = stepsRaw;
         }
-        const values = draft[alternativeKey];
+    }
+
+    if (!hasCanonicalField("tips_raw") && Array.isArray(draft.tips)) {
+        const values = draft.tips;
         if (values.every((value) => typeof value === "string" && value.trim().length > 0)) {
-            draft[canonicalKey] = values.map((value) => value.trim()).join("\n");
+            draft.tips_raw = values.map((value) => value.trim()).join("\n");
         }
     }
 
@@ -1257,6 +1343,12 @@ function normalizeCompatibleDraftResponse(llmResponse: unknown): unknown {
             && isValid(draft[alternativeKey])) {
             draft[canonicalKey] = draft[alternativeKey];
         }
+    }
+
+    if (!hasCanonicalField("category_name")
+        && typeof draft.category === "string"
+        && draft.category.trim().length > 0) {
+        draft.category_name = draft.category.trim();
     }
 
     return { ...response, draft };
