@@ -1,4 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/assert_equals.ts';
+import type { TypedSupabaseClient } from './supabase-client.ts';
 import { checkAiImageRateLimit, checkAiImageRateLimitWithStorage } from './rate-limit.ts';
 
 Deno.test('checkAiImageRateLimit: blokuje drugi request w krótkim oknie', () => {
@@ -36,4 +37,59 @@ Deno.test('checkAiImageRateLimitWithStorage: fallback działa bez klienta DB', a
     assertEquals(viaStorageSecond.allowed, false);
     assertEquals(viaStorageSecond.violatedWindow, 'short');
     assertEquals(directForAnotherUser.allowed, true);
+});
+
+Deno.test('checkAiImageRateLimit: admin omija licznik, brak roli blokuje drugie wywołanie', async () => {
+    const nowMs = Date.now();
+    const adminId = 'test-admin-image-rate-limit';
+    const limitedId = 'test-no-role-image-rate-limit';
+    let rpcCalls = 0;
+    const supabaseClient = {
+        rpc: () => {
+            rpcCalls += 1;
+            return Promise.resolve({
+                data: [{
+                    allowed: false,
+                    retry_after_seconds: 30,
+                    current_count: 1,
+                    window_start: new Date(nowMs).toISOString(),
+                }],
+                error: null,
+            });
+        },
+    } as unknown as TypedSupabaseClient;
+
+    const adminStorageFirst = await checkAiImageRateLimitWithStorage({
+        userId: adminId,
+        nowMs,
+        appRole: 'admin',
+        supabaseClient,
+    });
+    const adminStorageSecond = await checkAiImageRateLimitWithStorage({
+        userId: adminId,
+        nowMs: nowMs + 1_000,
+        appRole: 'admin',
+        supabaseClient,
+    });
+    const adminMemoryFirst = checkAiImageRateLimit({
+        userId: adminId,
+        nowMs,
+        appRole: 'admin',
+    });
+    const adminMemorySecond = checkAiImageRateLimit({
+        userId: adminId,
+        nowMs: nowMs + 1_000,
+        appRole: 'admin',
+    });
+    const limitedFirst = checkAiImageRateLimit({ userId: limitedId, nowMs });
+    const limitedSecond = checkAiImageRateLimit({ userId: limitedId, nowMs: nowMs + 1_000 });
+
+    assertEquals(adminStorageFirst.allowed, true);
+    assertEquals(adminStorageSecond.allowed, true);
+    assertEquals(adminMemoryFirst.allowed, true);
+    assertEquals(adminMemorySecond.allowed, true);
+    assertEquals(rpcCalls, 0);
+    assertEquals(limitedFirst.allowed, true);
+    assertEquals(limitedSecond.allowed, false);
+    assertEquals(limitedSecond.violatedWindow, 'short');
 });

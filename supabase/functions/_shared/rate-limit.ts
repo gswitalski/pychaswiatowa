@@ -1,3 +1,4 @@
+import type { AppRole } from './auth.ts';
 import { ApplicationError } from './errors.ts';
 import type { TypedSupabaseClient } from './supabase-client.ts';
 
@@ -25,6 +26,7 @@ type CheckAiImageRateLimitParams = {
     userId: string;
     nowMs?: number;
     supabaseClient?: TypedSupabaseClient;
+    appRole?: AppRole;
 };
 
 type AiImageRateLimitResult = {
@@ -99,9 +101,28 @@ function checkFixedWindowLimit(params: CheckFixedWindowParams): FixedWindowResul
     };
 }
 
+function allowAdminImageRateLimit(
+    appRole: AppRole | undefined,
+): AiImageRateLimitResult | null {
+    if (appRole !== 'admin') {
+        return null;
+    }
+
+    return {
+        allowed: true,
+        retryAfterSeconds: 0,
+        violatedWindow: null,
+    };
+}
+
 export function checkAiImageRateLimit(
     params: CheckAiImageRateLimitParams,
 ): AiImageRateLimitResult {
+    const adminBypass = allowAdminImageRateLimit(params.appRole);
+    if (adminBypass) {
+        return adminBypass;
+    }
+
     const shortWindowLimit = getEnvNumber('AI_IMAGE_RATE_LIMIT_SHORT_LIMIT', 1);
     const shortWindowSeconds = getEnvNumber('AI_IMAGE_RATE_LIMIT_SHORT_WINDOW_SECONDS', 30);
     const dailyLimit = getEnvNumber('AI_IMAGE_RATE_LIMIT_DAILY_LIMIT', 40);
@@ -186,6 +207,11 @@ async function checkDbFixedWindowLimit(params: {
 export async function checkAiImageRateLimitWithStorage(
     params: CheckAiImageRateLimitParams,
 ): Promise<AiImageRateLimitResult> {
+    const adminBypass = allowAdminImageRateLimit(params.appRole);
+    if (adminBypass) {
+        return adminBypass;
+    }
+
     const shortWindowLimit = getEnvNumber('AI_IMAGE_RATE_LIMIT_SHORT_LIMIT', 1);
     const shortWindowSeconds = getEnvNumber('AI_IMAGE_RATE_LIMIT_SHORT_WINDOW_SECONDS', 30);
     const dailyLimit = getEnvNumber('AI_IMAGE_RATE_LIMIT_DAILY_LIMIT', 40);
@@ -194,7 +220,11 @@ export async function checkAiImageRateLimitWithStorage(
 
     // Fallback to in-memory limiter when DB client is unavailable.
     if (!params.supabaseClient) {
-        return checkAiImageRateLimit({ userId: params.userId, nowMs });
+        return checkAiImageRateLimit({
+            userId: params.userId,
+            nowMs,
+            appRole: params.appRole,
+        });
     }
 
     try {
@@ -237,7 +267,11 @@ export async function checkAiImageRateLimitWithStorage(
         };
     } catch {
         // Fail open to in-memory limiter when DB/RPC is temporarily unavailable.
-        return checkAiImageRateLimit({ userId: params.userId, nowMs });
+        return checkAiImageRateLimit({
+            userId: params.userId,
+            nowMs,
+            appRole: params.appRole,
+        });
     }
 }
 

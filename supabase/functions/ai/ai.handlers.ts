@@ -750,6 +750,7 @@ async function handlePostAiRecipesImage(req: Request): Promise<Response> {
         const rateLimitCheck = await checkAiImageRateLimitWithStorage({
             userId: user.id,
             supabaseClient: supabase,
+            appRole: jwtPayload.app_role,
         });
         if (!rateLimitCheck.allowed) {
             logger.warn('AI image rate limit exceeded', {
