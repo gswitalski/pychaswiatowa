@@ -32,6 +32,7 @@ async function withMockedOpenAI<T>(
     llmPayload: Record<string, unknown>,
     run: () => Promise<T>,
     requests: Array<Record<string, unknown>> = [],
+    responseContent = JSON.stringify(llmPayload),
 ): Promise<T> {
     const originalFetch = globalThis.fetch;
     const originalApiKey = Deno.env.get('OPENAI_API_KEY');
@@ -44,7 +45,7 @@ async function withMockedOpenAI<T>(
                 JSON.stringify({
                     choices: [{
                         message: {
-                            content: JSON.stringify(llmPayload),
+                            content: responseContent,
                         },
                     }],
                 }),
@@ -140,6 +141,26 @@ Deno.test({
         const messages = requests[0].messages as Array<{ content: string }>;
         assertEquals(messages[1].content.includes('Zupa pomidorowa'), true);
         assertEquals(messages[1].content.includes('wersja bez cebuli'), true);
+    },
+});
+
+Deno.test({
+    name: 'generateRecipeDraft: parsuje odpowiedź wariantu opakowaną w markdown fence',
+    permissions: { env: true },
+    fn: async () => {
+        const payload = {
+            is_valid_recipe: true,
+            draft: createDraft({ name: 'Bez cebuli' }),
+            meta: { confidence: 0.9, warnings: [] },
+        };
+        const result = await withMockedOpenAI(
+            payload,
+            generateVariantDraft,
+            [],
+            `\uFEFF\`\`\`json\n${JSON.stringify(payload)}\n\`\`\``,
+        );
+
+        assertEquals(result.success, true);
     },
 });
 

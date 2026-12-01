@@ -877,6 +877,73 @@ type OpenAiContentPart = {
     image_url?: { url: string; detail?: 'high' };
 };
 
+function parseOpenAiJsonContent(content: unknown): unknown {
+    if (typeof content !== "string") {
+        throw new SyntaxError("OpenAI response content is not text");
+    }
+
+    const normalizedContent = content.replace(/^\uFEFF/, "").trim();
+
+    try {
+        return JSON.parse(normalizedContent);
+    } catch {
+        const fencedJson = normalizedContent.match(
+            /^```(?:json)?\s*([\s\S]*?)\s*```$/i,
+        )?.[1];
+
+        if (fencedJson) {
+            try {
+                return JSON.parse(fencedJson.replace(/^\uFEFF/, "").trim());
+            } catch {
+                // Continue with extracting an object from the complete response.
+            }
+        }
+
+        let objectStart = -1;
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+
+        for (let index = 0; index < normalizedContent.length; index += 1) {
+            const character = normalizedContent[index];
+
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (character === "\\") {
+                    escaped = true;
+                } else if (character === '"') {
+                    inString = false;
+                }
+                continue;
+            }
+
+            if (character === '"') {
+                inString = true;
+                continue;
+            }
+
+            if (character === "{") {
+                if (objectStart === -1) {
+                    objectStart = index;
+                }
+                depth += 1;
+                continue;
+            }
+
+            if (character === "}" && objectStart !== -1) {
+                depth -= 1;
+                if (depth === 0) {
+                    const candidate = normalizedContent.slice(objectStart, index + 1);
+                    return JSON.parse(candidate);
+                }
+            }
+        }
+
+        throw new SyntaxError("OpenAI response does not contain a JSON object");
+    }
+}
+
 async function callOpenAI(
     messages: Array<
         {
@@ -952,10 +1019,10 @@ async function callOpenAI(
 
         // Parse JSON response
         try {
-            return JSON.parse(content);
+            return parseOpenAiJsonContent(content);
         } catch {
             logger.error("Failed to parse OpenAI response as JSON", {
-                content: content.substring(0, 500),
+                content: String(content).substring(0, 500),
             });
             throw new ApplicationError(
                 "INTERNAL_ERROR",
