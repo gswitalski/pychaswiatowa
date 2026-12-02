@@ -90,7 +90,7 @@ function generateImageDraft(images: Array<{ bytes: Uint8Array; mimeType: string 
 
 function generateVariantDraft(
     instruction = 'wersja bez cebuli',
-    sourceFlags: { isTermorobot?: boolean; isGrill?: boolean } = {},
+    sourceFlags: { isTermorobot?: boolean; isGrill?: boolean; isAirFryer?: boolean } = {},
 ) {
     return generateRecipeDraft({
         userId: '5fb3646f-8980-4afb-aeb1-8a4e5fa58212',
@@ -112,6 +112,7 @@ function generateVariantDraft(
             difficulty: 'EASY',
             isTermorobot: sourceFlags.isTermorobot ?? false,
             isGrill: sourceFlags.isGrill ?? false,
+            isAirFryer: sourceFlags.isAirFryer ?? false,
         },
         language: 'pl',
     });
@@ -138,26 +139,33 @@ Deno.test({
     fn: async () => {
         const prompt = getVariantInstructionSystemPrompt('pl');
         assertEquals(
-            prompt.includes('draft.is_termorobot i draft.is_grill zwracaj zawsze jako boolean'),
+            prompt.includes('draft.is_termorobot, draft.is_grill i draft.is_air_fryer zwracaj zawsze jako'),
             true,
         );
         assertEquals(prompt.includes('PO zmianie'), true);
+        assertEquals(prompt.includes('air fryerze, frytkownicy beztłuszczowej lub airfryerze'), true);
         assertEquals(prompt.includes('zachowuje wartości zapisanego przepisu'), true);
+        assertEquals(prompt.includes('Jawne true albo false ma pierwszeństwo'), true);
 
+        const explicitRequests: Array<Record<string, unknown>> = [];
         const explicit = await withMockedOpenAI({
             is_valid_recipe: true,
-            draft: createDraft({ is_termorobot: true, is_grill: false }),
+            draft: createDraft({ is_termorobot: true, is_grill: false, is_air_fryer: true }),
             meta: { confidence: 0.9, warnings: [] },
-        }, () => generateVariantDraft('przepisz na termorobot'));
+        }, () => generateVariantDraft('przepisz na termorobot'), explicitRequests);
         assertEquals(explicit.success, true);
         if (!explicit.success) {
             return;
         }
         assertEquals(explicit.data.draft.is_termorobot, true);
+        assertEquals(explicit.data.draft.is_air_fryer, true);
+        const explicitMessages = explicitRequests[0].messages as Array<{ content: string }>;
+        assertEquals(explicitMessages[1].content.includes('Air fryer: nie'), true);
 
         const draftWithoutFlags = createDraft();
         delete draftWithoutFlags.is_termorobot;
         delete draftWithoutFlags.is_grill;
+        const inheritedRequests: Array<Record<string, unknown>> = [];
         const inherited = await withMockedOpenAI({
             is_valid_recipe: true,
             draft: draftWithoutFlags,
@@ -165,7 +173,8 @@ Deno.test({
         }, () => generateVariantDraft('wersja bez cebuli', {
             isTermorobot: true,
             isGrill: true,
-        }));
+            isAirFryer: true,
+        }), inheritedRequests);
 
         assertEquals(inherited.success, true);
         if (!inherited.success) {
@@ -173,10 +182,89 @@ Deno.test({
         }
         assertEquals(inherited.data.draft.is_termorobot, true);
         assertEquals(inherited.data.draft.is_grill, true);
+        assertEquals(inherited.data.draft.is_air_fryer, true);
         assertEquals(
             inherited.data.meta.warnings.some((warning) =>
-                warning.includes('is_termorobot') || warning.includes('is_grill')
+                warning.includes('is_termorobot')
+                || warning.includes('is_grill')
+                || warning.includes('is_air_fryer')
             ),
+            false,
+        );
+        const inheritedMessages = inheritedRequests[0].messages as Array<{ content: string }>;
+        assertEquals(inheritedMessages[1].content.includes('Air fryer: tak'), true);
+
+        const disabled = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ is_air_fryer: false }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => generateVariantDraft('wersja z piekarnika', { isAirFryer: true }));
+        assertEquals(disabled.success, true);
+        if (!disabled.success) {
+            return;
+        }
+        assertEquals(disabled.data.draft.is_air_fryer, false);
+
+        const fromTextTrue = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ is_air_fryer: 'true' }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => generateVariantDraft('wersja na airfryer'));
+        assertEquals(fromTextTrue.success, true);
+        if (!fromTextTrue.success) {
+            return;
+        }
+        assertEquals(fromTextTrue.data.draft.is_air_fryer, true);
+
+        const fromTextFalse = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ is_air_fryer: ' false ' }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => generateVariantDraft('bez airfryera', { isAirFryer: true }));
+        assertEquals(fromTextFalse.success, true);
+        if (!fromTextFalse.success) {
+            return;
+        }
+        assertEquals(fromTextFalse.data.draft.is_air_fryer, false);
+
+        const invalidFlag = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ is_air_fryer: 'tak' }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => generateVariantDraft('wersja na airfryer', { isAirFryer: true }));
+        assertEquals(invalidFlag.success, true);
+        if (!invalidFlag.success) {
+            return;
+        }
+        assertEquals(invalidFlag.data.draft.is_air_fryer, false);
+        assertEquals(
+            invalidFlag.data.meta.warnings.some((warning) => warning.includes('is_air_fryer')),
+            false,
+        );
+
+        const alternativeKey = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ air_fryer: true }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => generateVariantDraft('wersja na airfryer'));
+        assertEquals(alternativeKey.success, true);
+        if (!alternativeKey.success) {
+            return;
+        }
+        assertEquals(alternativeKey.data.draft.is_air_fryer, true);
+
+        const textDraft = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ is_air_fryer: true }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, generateTextDraft);
+        assertEquals(textDraft.success, true);
+        if (!textDraft.success) {
+            return;
+        }
+        assertEquals(textDraft.data.draft.is_air_fryer, false);
+        assertEquals(
+            textDraft.data.meta.warnings.some((warning) => warning.includes('is_air_fryer')),
             false,
         );
     },

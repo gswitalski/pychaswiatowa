@@ -639,13 +639,14 @@ draft ma mieć ingredients_raw, steps_raw, opcjonalne tips_raw i category_name
 
 ${getIngredientAndStepRulesPrompt()}
 
-draft.is_termorobot i draft.is_grill zwracaj zawsze jako boolean. Ustaw je
-według stanu przepisu PO zmianie, a nie przez kopiowanie linii Termorobot/Grill.
-is_termorobot jest true, gdy przepis po zmianie używa urządzenia Thermomix,
-Termorobot, Bimby lub Cookeo albo zawiera kroki tego urządzenia; w przeciwnym
-razie false. is_grill jest true przy grillu, grillowaniu, barbecue, rożnie lub
-ruszcie; sama funkcja grilla w piekarniku nie wystarcza. Instrukcja, która
-urządzenia ani tej techniki nie dotyczy, zachowuje wartości zapisanego przepisu.
+draft.is_termorobot, draft.is_grill i draft.is_air_fryer zwracaj zawsze jako
+boolean. Ustaw je według stanu przepisu PO zmianie, a nie przez kopiowanie linii
+Termorobot/Grill/Air fryer. is_termorobot jest true, gdy przepis po zmianie
+używa urządzenia Thermomix, Termorobot, Bimby lub Cookeo albo zawiera kroki tego
+urządzenia; w przeciwnym razie false. is_grill jest true przy grillu, grillowaniu,
+barbecue, rożnie lub ruszcie; sama funkcja grilla w piekarniku nie wystarcza.
+is_air_fryer jest true przy air fryerze, frytkownicy beztłuszczowej lub airfryerze.
+Instrukcja, która urządzenia ani tej techniki nie dotyczy, zachowuje wartości zapisanego przepisu.
 Jawne true albo false ma pierwszeństwo, także gdy wyłącza flagę.
 
 Język odpowiedzi: ${language}.`;
@@ -670,6 +671,7 @@ Kuchnia: ${recipe.cuisine ?? ''}
 Trudność: ${recipe.difficulty ?? ''}
 Termorobot: ${recipe.isTermorobot ? 'tak' : 'nie'}
 Grill: ${recipe.isGrill ? 'tak' : 'nie'}
+Air fryer: ${recipe.isAirFryer ? 'tak' : 'nie'}
 Składniki:
 ${format(recipe.ingredients)}
 Kroki:
@@ -1200,6 +1202,54 @@ function inheritMissingVariantFlags(
     if (!Object.prototype.hasOwnProperty.call(rawMetadata, "is_grill")) {
         rawMetadata.is_grill = sourceRecipe.isGrill;
     }
+    if (!Object.prototype.hasOwnProperty.call(rawMetadata, "is_air_fryer")) {
+        rawMetadata.is_air_fryer = Boolean(sourceRecipe.isAirFryer);
+    }
+}
+
+/**
+ * Copies a present variant air-fryer flag without treating it as draft metadata.
+ * A missing key stays absent so inheritance can fill it from the saved recipe.
+ */
+function copyPresentAirFryerFlag(
+    rawMetadata: Record<string, unknown>,
+    llmResponse: unknown,
+): void {
+    if (typeof llmResponse !== "object" || llmResponse === null) {
+        return;
+    }
+
+    const rawDraft = (llmResponse as Record<string, unknown>).draft;
+    if (typeof rawDraft !== "object" || rawDraft === null) {
+        return;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(rawDraft, "is_air_fryer")) {
+        rawMetadata.is_air_fryer = (rawDraft as Record<string, unknown>).is_air_fryer;
+    }
+}
+
+/**
+ * Accepts a boolean or the text "true"/"false". Any other value is false.
+ */
+function coerceVariantAirFryerFlag(value: unknown): boolean {
+    if (typeof value === "boolean") {
+        return value;
+    }
+
+    if (typeof value !== "string") {
+        return false;
+    }
+
+    const normalizedValue = value.trim().toLowerCase();
+    if (normalizedValue === "true") {
+        return true;
+    }
+    if (normalizedValue === "false") {
+        return false;
+    }
+
+    return false;
 }
 
 function isStructuredIngredient(item: unknown): item is Record<string, unknown> {
@@ -1346,6 +1396,7 @@ function normalizeCompatibleDraftResponse(llmResponse: unknown): unknown {
         ["diet", "diet_type", (value: unknown) => typeof value === "string"],
         ["thermorobot", "is_termorobot", (value: unknown) => typeof value === "boolean"],
         ["grill", "is_grill", (value: unknown) => typeof value === "boolean"],
+        ["air_fryer", "is_air_fryer", (value: unknown) => typeof value === "boolean"],
     ] as const) {
         if (!hasCanonicalField(canonicalKey)
             && Object.prototype.hasOwnProperty.call(draft, alternativeKey)
@@ -1591,6 +1642,7 @@ export async function generateRecipeDraft(
     const normalizedContent = normalizeDraft(successResponse.draft);
     const rawMetadata = extractRawMetadata(normalizedLlmResponse);
     if (source === "variant_instruction" && sourceRecipe) {
+        copyPresentAirFryerFlag(rawMetadata, normalizedLlmResponse);
         inheritMissingVariantFlags(rawMetadata, sourceRecipe);
     }
     const {
@@ -1625,7 +1677,7 @@ export async function generateRecipeDraft(
             ...normalizedContent,
             ...metadata,
             is_air_fryer: source === 'variant_instruction'
-                ? Boolean(sourceRecipe?.isAirFryer)
+                ? coerceVariantAirFryerFlag(rawMetadata.is_air_fryer)
                 : false,
         },
         meta: {
