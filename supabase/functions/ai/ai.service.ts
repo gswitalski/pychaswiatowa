@@ -629,8 +629,12 @@ można zmienić w formularzu. Instrukcja łącząca zmianę wariantu z porcjami 
 dozwolona. Jeśli warunek już jest spełniony, wygeneruj minimalną zmianę i
 dodaj ostrzeżenie lub punkt podsumowania.
 
-draft.name ma być krótką nazwą wariantu. Nie kopiuj okładki. Odpowiedź ma mieć
-pełny draft, meta.confidence, meta.warnings oraz opcjonalne meta.changes_summary
+draft.name to etykieta zmiany, 1–4 słowa, maks. 40 znaków; opisuje różnicę
+(urządzenie, dieta, składnik, smak); nie powtarzaj nazwy dania. Zły przykład:
+„Kiełbasa w ostrej glazurze z air fryera”. Dobry przykład: „air fryer” oraz
+„bez termorobota”, „wegański”, „bez glutenu”, „pikantny”. Nie kopiuj okładki.
+Odpowiedź ma mieć pełny draft, meta.confidence, meta.warnings oraz opcjonalne
+meta.changes_summary
 (od 0 do 5 krótkich punktów po polsku). Przy odrzuceniu zwróć:
 {"is_valid_recipe":false,"reasons":["..."]}.
 
@@ -699,7 +703,7 @@ function getVariantInstructionPrompt(
     instruction: string,
 ): string {
     return `${formatVariantRecipe(recipe, instruction)}
-Zastosuj wyłącznie powyższą instrukcję do zapisanego przepisu.`;
+Zastosuj wyłącznie powyższą instrukcję do zapisanego przepisu. Pola Nazwa nie wolno kopiować do draft.name.`;
 }
 
 // #endregion
@@ -1143,6 +1147,148 @@ function normalizeDraft(draft: AiRecipeDraftContentDto): AiRecipeDraftContentDto
         category_name: draft.category_name?.trim() || null,
         tags: normalizedTags,
     };
+}
+
+const VARIANT_LABEL_MAX_LENGTH = 40;
+const VARIANT_LABEL_PREPOSITIONS = new Set(["z", "ze", "w", "we", "na", "do", "od", "dla"]);
+const VARIANT_INSTRUCTION_LEAD_WORDS = new Set([
+    "zrób",
+    "przerób",
+    "przygotuj",
+    "zmień",
+    "przepisz",
+    "uprość",
+    "wersja",
+    "wariant",
+]);
+
+function isVariantLabelSeparator(char: string): boolean {
+    return !/[\p{L}\p{N}]/u.test(char);
+}
+
+function hasVariantLabelLetter(value: string): boolean {
+    return /\p{L}/u.test(value);
+}
+
+function collapseVariantLabelWhitespace(value: string): string {
+    return value.trim().replace(/\s+/g, " ");
+}
+
+/**
+ * Index just after the recipe title when `name` equals it or starts with it.
+ * Comparison ignores case and punctuation and requires a word boundary.
+ */
+function findRecipeTitlePrefixEnd(name: string, title: string): number | null {
+    const titleKey = title
+        .toLocaleLowerCase("pl")
+        .replace(/[^\p{L}\p{N}\s]/gu, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (!titleKey) {
+        return null;
+    }
+
+    let nameIndex = 0;
+    while (nameIndex < name.length && isVariantLabelSeparator(name[nameIndex])) {
+        nameIndex++;
+    }
+
+    let keyIndex = 0;
+    while (keyIndex < titleKey.length) {
+        const keyChar = titleKey[keyIndex];
+        if (keyChar === " ") {
+            if (nameIndex >= name.length || !isVariantLabelSeparator(name[nameIndex])) {
+                return null;
+            }
+            while (nameIndex < name.length && isVariantLabelSeparator(name[nameIndex])) {
+                nameIndex++;
+            }
+            keyIndex++;
+            continue;
+        }
+
+        if (nameIndex >= name.length || name[nameIndex].toLocaleLowerCase("pl") !== keyChar) {
+            return null;
+        }
+        nameIndex++;
+        keyIndex++;
+    }
+
+    if (nameIndex < name.length && !isVariantLabelSeparator(name[nameIndex])) {
+        return null;
+    }
+
+    return nameIndex;
+}
+
+function stripLeadingVariantPreposition(value: string): string {
+    const trimmed = collapseVariantLabelWhitespace(value);
+    const match = trimmed.match(/^([\p{L}]+)(\s+)(.*)$/u);
+    if (!match) {
+        return trimmed;
+    }
+    if (!VARIANT_LABEL_PREPOSITIONS.has(match[1].toLocaleLowerCase("pl"))) {
+        return trimmed;
+    }
+    return collapseVariantLabelWhitespace(match[3]);
+}
+
+function truncateVariantLabel(value: string): string {
+    const trimmed = collapseVariantLabelWhitespace(value);
+    if (trimmed.length <= VARIANT_LABEL_MAX_LENGTH) {
+        return trimmed;
+    }
+
+    const head = trimmed.slice(0, VARIANT_LABEL_MAX_LENGTH);
+    const lastSpace = head.lastIndexOf(" ");
+    if (lastSpace > 0) {
+        return head.slice(0, lastSpace).trim();
+    }
+    return head.trim();
+}
+
+function labelFromVariantInstruction(instruction: string): string {
+    let label = collapseVariantLabelWhitespace((instruction.split(/[.;\n]/u)[0] ?? ""));
+
+    while (label) {
+        const match = label.match(/^([\p{L}\p{N}]+)([\s:,.-]*)(.*)$/u);
+        if (!match || !VARIANT_INSTRUCTION_LEAD_WORDS.has(match[1].toLocaleLowerCase("pl"))) {
+            break;
+        }
+        label = collapseVariantLabelWhitespace(match[3]);
+    }
+
+    const truncated = truncateVariantLabel(label);
+    if (!hasVariantLabelLetter(truncated)) {
+        return "wariant";
+    }
+    return truncated;
+}
+
+/**
+ * Keeps a short change label. A name that repeats the dish title is reduced to
+ * the difference, otherwise a long name is replaced from the user instruction.
+ */
+function shortenVariantDraftName(
+    name: string,
+    recipeTitle: string,
+    variantInstruction: string,
+): string {
+    const prefixEnd = findRecipeTitlePrefixEnd(name, recipeTitle);
+    if (prefixEnd !== null) {
+        const remainder = stripLeadingVariantPreposition(name.slice(prefixEnd));
+        if (
+            hasVariantLabelLetter(remainder)
+            && remainder.length >= 2
+            && remainder.length <= VARIANT_LABEL_MAX_LENGTH
+        ) {
+            return remainder;
+        }
+    } else if (name.length <= VARIANT_LABEL_MAX_LENGTH) {
+        return name;
+    }
+
+    return labelFromVariantInstruction(variantInstruction);
 }
 
 /**
@@ -1707,6 +1853,13 @@ export async function generateRecipeDraft(
 
     // Normalize content and untrusted metadata independently.
     const normalizedContent = normalizeDraft(successResponse.draft);
+    if (source === "variant_instruction" && sourceRecipe) {
+        normalizedContent.name = shortenVariantDraftName(
+            normalizedContent.name,
+            sourceRecipe.name,
+            variantInstruction ?? "",
+        );
+    }
     const rawMetadata = extractRawMetadata(normalizedLlmResponse);
     if (source === "variant_instruction" && sourceRecipe) {
         copyPresentAirFryerFlag(rawMetadata, normalizedLlmResponse);

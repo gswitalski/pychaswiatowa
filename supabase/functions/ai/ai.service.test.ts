@@ -92,13 +92,14 @@ function generateImageDraft(images: Array<{ bytes: Uint8Array; mimeType: string 
 function generateVariantDraft(
     instruction = 'wersja bez cebuli',
     sourceFlags: { isTermorobot?: boolean; isGrill?: boolean; isAirFryer?: boolean } = {},
+    sourceName = 'Zupa pomidorowa',
 ) {
     return generateRecipeDraft({
         userId: '5fb3646f-8980-4afb-aeb1-8a4e5fa58212',
         source: 'variant_instruction',
         variantInstruction: instruction,
         sourceRecipe: {
-            name: 'Zupa pomidorowa',
+            name: sourceName,
             description: 'Klasyczna zupa.',
             ingredients: [{ type: 'item', content: '500 g pomidorów' }],
             steps: [{ type: 'item', content: 'Ugotować pomidory' }],
@@ -402,6 +403,28 @@ Deno.test({
         const messages = requests[0].messages as Array<{ content: string }>;
         assertEquals(messages[1].content.includes('Zupa pomidorowa'), true);
         assertEquals(messages[1].content.includes('wersja bez cebuli'), true);
+        assertEquals(messages[1].content.includes('Pola Nazwa nie wolno kopiować do draft.name.'), true);
+    },
+});
+
+Deno.test({
+    name: 'generateRecipeDraft: wariant zamienia pełną nazwę dania na krótką etykietę zmiany',
+    permissions: { env: true },
+    fn: async () => {
+        const dishName = 'Kiełbasa w ostrej glazurze';
+        const result = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ name: `${dishName} z air fryera` }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => generateVariantDraft('air fryer', {}, dishName));
+
+        assertEquals(result.success, true);
+        if (!result.success) {
+            return;
+        }
+        assertEquals(result.data.draft.name, 'air fryera');
+        assertEquals(result.data.draft.name.includes(dishName), false);
+        assertEquals(result.data.draft.name.length <= 40, true);
     },
 });
 
