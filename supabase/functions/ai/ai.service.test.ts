@@ -1,4 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/assert_equals.ts';
+import { getMetadataPromptSection } from './ai-draft-metadata.ts';
 import {
     extractTextFromHtml,
     generateRecipeDraft,
@@ -266,6 +267,116 @@ Deno.test({
         assertEquals(
             textDraft.data.meta.warnings.some((warning) => warning.includes('is_air_fryer')),
             false,
+        );
+    },
+});
+
+Deno.test({
+    name: 'generateRecipeDraft: wariant wymaga opisu, tagów i metadanych oraz dziedziczy pominięte ze źródła',
+    permissions: { env: true },
+    fn: async () => {
+        const prompt = getVariantInstructionSystemPrompt('pl');
+        assertEquals(prompt.includes(getMetadataPromptSection()), true);
+        assertEquals(prompt.includes('draft.description'), true);
+        assertEquals(prompt.includes('string albo null'), true);
+        assertEquals(prompt.includes('draft.tags'), true);
+        assertEquals(prompt.includes('Instrukcja zmieniająca pole ma pierwszeństwo'), true);
+        assertEquals(prompt.includes('nie pomijaj klucza'), true);
+
+        const draftWithoutFields = createDraft();
+        for (const key of [
+            'description',
+            'tags',
+            'servings',
+            'prep_time_minutes',
+            'total_time_minutes',
+            'diet_type',
+            'cuisine',
+            'difficulty',
+        ]) {
+            delete draftWithoutFields[key];
+        }
+
+        const inherited = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: draftWithoutFields,
+            meta: { confidence: 0.9, warnings: [] },
+        }, generateVariantDraft);
+        assertEquals(inherited.success, true);
+        if (!inherited.success) {
+            return;
+        }
+        assertEquals(inherited.data.draft.description, 'Klasyczna zupa.');
+        assertEquals(inherited.data.draft.tags, ['domowe']);
+        assertEquals(inherited.data.draft.servings, 4);
+        assertEquals(inherited.data.draft.prep_time_minutes, 10);
+        assertEquals(inherited.data.draft.total_time_minutes, 30);
+        assertEquals(inherited.data.draft.diet_type, 'VEGETARIAN');
+        assertEquals(inherited.data.draft.cuisine, 'POLISH');
+        assertEquals(inherited.data.draft.difficulty, 'EASY');
+        assertEquals(
+            inherited.data.meta.warnings.some((warning) => warning.includes('Niekompletne metadane')),
+            false,
+        );
+
+        const explicit = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({
+                description: '  Wegańska zupa.  ',
+                tags: ['wegańskie'],
+                diet_type: 'VEGAN',
+                servings: 2,
+            }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, generateVariantDraft);
+        assertEquals(explicit.success, true);
+        if (!explicit.success) {
+            return;
+        }
+        assertEquals(explicit.data.draft.description, 'Wegańska zupa.');
+        assertEquals(explicit.data.draft.tags, ['wegańskie']);
+        assertEquals(explicit.data.draft.diet_type, 'VEGAN');
+        assertEquals(explicit.data.draft.servings, 2);
+
+        const emptied = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({
+                description: null,
+                tags: [],
+            }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, generateVariantDraft);
+        assertEquals(emptied.success, true);
+        if (!emptied.success) {
+            return;
+        }
+        assertEquals(emptied.data.draft.description, null);
+        assertEquals(emptied.data.draft.tags, []);
+
+        const rejected = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({
+                diet_type: 'PESCATARIAN',
+                servings: null,
+            }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, generateVariantDraft);
+        assertEquals(rejected.success, true);
+        if (!rejected.success) {
+            return;
+        }
+        assertEquals(rejected.data.draft.diet_type, null);
+        assertEquals(rejected.data.draft.servings, null);
+        assertEquals(rejected.data.draft.cuisine, 'ITALIAN');
+        assertEquals(
+            rejected.data.meta.warnings.some((warning) => warning.includes('diet_type')),
+            true,
+        );
+        assertEquals(
+            rejected.data.meta.warnings.some((warning) =>
+                warning.includes('Niekompletne metadane') && warning.includes('servings')
+            ),
+            true,
         );
     },
 });

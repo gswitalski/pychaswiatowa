@@ -639,6 +639,15 @@ draft ma mieć ingredients_raw, steps_raw, opcjonalne tips_raw i category_name
 
 ${getIngredientAndStepRulesPrompt()}
 
+draft.description zwracaj zawsze jako string albo null. draft.tags zwracaj zawsze
+jako tablicę stringów; może być pusta [].
+
+${getMetadataPromptSection()}
+
+Wartość draft.description, draft.tags oraz metadanych wynika z przepisu PO zmianie.
+Instrukcja zmieniająca pole ma pierwszeństwo. Pole bez zmiany zwróć wartością
+zapisanego przepisu i nie pomijaj klucza.
+
 draft.is_termorobot, draft.is_grill i draft.is_air_fryer zwracaj zawsze jako
 boolean. Ustaw je według stanu przepisu PO zmianie, a nie przez kopiowanie linii
 Termorobot/Grill/Air fryer. is_termorobot jest true, gdy przepis po zmianie
@@ -1208,6 +1217,61 @@ function inheritMissingVariantFlags(
 }
 
 /**
+ * Fills omitted variant description and tags from the saved recipe.
+ * Runs before Zod defaults a missing description to null and tags to [].
+ * A present key, including null or an empty array, stays unchanged.
+ */
+function inheritMissingVariantContent(
+    llmResponse: unknown,
+    sourceRecipe: NonNullable<GenerateRecipeDraftParams["sourceRecipe"]>,
+): void {
+    if (typeof llmResponse !== "object" || llmResponse === null) {
+        return;
+    }
+
+    const rawDraft = (llmResponse as Record<string, unknown>).draft;
+    if (typeof rawDraft !== "object" || rawDraft === null) {
+        return;
+    }
+
+    const draftRecord = rawDraft as Record<string, unknown>;
+    if (!Object.prototype.hasOwnProperty.call(draftRecord, "description")) {
+        draftRecord.description = sourceRecipe.description;
+    }
+    if (!Object.prototype.hasOwnProperty.call(draftRecord, "tags")) {
+        draftRecord.tags = [...sourceRecipe.tags];
+    }
+}
+
+/**
+ * Fills omitted variant metadata from the saved recipe.
+ * A present key, including null or an invalid value, stays for normalization.
+ */
+function inheritMissingVariantMetadata(
+    rawMetadata: Record<string, unknown>,
+    sourceRecipe: NonNullable<GenerateRecipeDraftParams["sourceRecipe"]>,
+): void {
+    if (!Object.prototype.hasOwnProperty.call(rawMetadata, "servings")) {
+        rawMetadata.servings = sourceRecipe.servings;
+    }
+    if (!Object.prototype.hasOwnProperty.call(rawMetadata, "prep_time_minutes")) {
+        rawMetadata.prep_time_minutes = sourceRecipe.prepTimeMinutes;
+    }
+    if (!Object.prototype.hasOwnProperty.call(rawMetadata, "total_time_minutes")) {
+        rawMetadata.total_time_minutes = sourceRecipe.totalTimeMinutes;
+    }
+    if (!Object.prototype.hasOwnProperty.call(rawMetadata, "diet_type")) {
+        rawMetadata.diet_type = sourceRecipe.dietType;
+    }
+    if (!Object.prototype.hasOwnProperty.call(rawMetadata, "cuisine")) {
+        rawMetadata.cuisine = sourceRecipe.cuisine;
+    }
+    if (!Object.prototype.hasOwnProperty.call(rawMetadata, "difficulty")) {
+        rawMetadata.difficulty = sourceRecipe.difficulty;
+    }
+}
+
+/**
  * Copies a present variant air-fryer flag without treating it as draft metadata.
  * A missing key stays absent so inheritance can fill it from the saved recipe.
  */
@@ -1611,6 +1675,9 @@ export async function generateRecipeDraft(
 
     // Validate successful response schema
     const normalizedLlmResponse = normalizeCompatibleDraftResponse(llmResponse);
+    if (source === "variant_instruction" && sourceRecipe) {
+        inheritMissingVariantContent(normalizedLlmResponse, sourceRecipe);
+    }
     const successParseResult = AiRecipeDraftLlmResponseSchema.safeParse(normalizedLlmResponse);
     if (!successParseResult.success) {
         logger.error("Invalid success response from LLM", {
@@ -1644,6 +1711,7 @@ export async function generateRecipeDraft(
     if (source === "variant_instruction" && sourceRecipe) {
         copyPresentAirFryerFlag(rawMetadata, normalizedLlmResponse);
         inheritMissingVariantFlags(rawMetadata, sourceRecipe);
+        inheritMissingVariantMetadata(rawMetadata, sourceRecipe);
     }
     const {
         metadata,
