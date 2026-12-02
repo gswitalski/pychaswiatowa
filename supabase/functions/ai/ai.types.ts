@@ -220,7 +220,13 @@ export const AiRecipeDraftContentSchema = z.object({
     description: z.string().nullish().default(null),
     ingredients_raw: z.string().min(1, 'Ingredients are required'),
     steps_raw: z.string().min(1, 'Steps are required'),
-    tips_raw: z.string().optional(),
+    // null and blank mean no tips; omit the field. Non-empty values stay for trim in normalizeDraft.
+    tips_raw: z.string().nullable().optional().transform((value) => {
+        if (value == null || value.trim().length === 0) {
+            return undefined;
+        }
+        return value;
+    }),
     category_name: z.string().nullish().default(null),
     tags: z.array(z.string()).default([]),
 });

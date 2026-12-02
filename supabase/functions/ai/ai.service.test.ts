@@ -530,6 +530,24 @@ Deno.test({
 });
 
 Deno.test({
+    name: 'generateRecipeDraft: tips_raw null w wariancie oznacza brak wskazówek',
+    permissions: { env: true },
+    fn: async () => {
+        const result = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ tips_raw: null }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, generateVariantDraft);
+
+        assertEquals(result.success, true);
+        if (!result.success) {
+            return;
+        }
+        assertEquals(result.data.draft.tips_raw, undefined);
+    },
+});
+
+Deno.test({
     name: 'getSystemPrompt: zawiera wymagane instrukcje stylu opisu (PS-34)',
     fn: () => {
         const prompt = getSystemPrompt('pl');
