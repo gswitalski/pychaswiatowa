@@ -81,6 +81,23 @@
                     <mat-icon>remove_circle_outline</mat-icon>
                     <span>Usuń z kolekcji</span>
                 </button>
+                @if (showSetCoverAction()) {
+                    <button
+                        mat-menu-item
+                        [disabled]="!recipe().imageUrl || collectionCoverRecipeId() === recipe().id"
+                        (click)="onSetCoverClick($event)"
+                    >
+                        <mat-icon>photo</mat-icon>
+                        <span>
+                            {{ collectionCoverRecipeId() === recipe().id
+                                ? 'Okładka kolekcji'
+                                : 'Ustaw jako okładkę kolekcji' }}
+                        </span>
+                    </button>
+                    @if (!recipe().imageUrl) {
+                        <div class="cover-action-hint" role="note">Przepis nie ma zdjęcia</div>
+                    }
+                }
             </mat-menu>
             }
         </div>

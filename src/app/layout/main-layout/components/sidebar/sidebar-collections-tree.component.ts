@@ -13,7 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatListModule } from '@angular/material/list';
-import { filter } from 'rxjs';
+import { EMPTY, filter } from 'rxjs';
 import { CollectionsApiService } from '../../../../core/services/collections-api.service';
 import { SupabaseService } from '../../../../core/services/supabase.service';
 import { SlugService } from '../../../../shared/services/slug.service';
@@ -66,6 +66,7 @@ export class SidebarCollectionsTreeComponent {
     });
 
     readonly hasCollections = computed(() => this.state().collections.length > 0);
+    readonly failedCoverIds = signal<ReadonlySet<number>>(new Set<number>());
 
     readonly showCollectionsEmptyState = computed(() => {
         const current = this.state();
@@ -88,6 +89,22 @@ export class SidebarCollectionsTreeComponent {
             )
             .subscribe((event) => {
                 this.currentUrl.set(event.urlAfterRedirects);
+            });
+
+        (this.collectionsApi.collectionCoverUpdated ?? EMPTY)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((updatedCollection) => {
+                this.state.update((current) => ({
+                    ...current,
+                    collections: current.collections.map((collection) =>
+                        collection.id === updatedCollection.id ? updatedCollection : collection
+                    ),
+                }));
+                this.failedCoverIds.update((ids) => {
+                    const next = new Set(ids);
+                    next.delete(updatedCollection.id);
+                    return next;
+                });
             });
     }
 
@@ -212,6 +229,18 @@ export class SidebarCollectionsTreeComponent {
 
     getRecipesState(collectionId: number): SidebarCollectionRecipesState {
         return this.state().recipesByCollectionId.get(collectionId) ?? this.emptyRecipesState;
+    }
+
+    getCollectionCoverUrl(collectionId: number): string | null {
+        const collection = this.state().collections.find((item) => item.id === collectionId);
+        if (!collection?.cover || this.failedCoverIds().has(collectionId)) {
+            return null;
+        }
+        return this.getRecipeImageUrl(collection.cover.image_path);
+    }
+
+    onCollectionCoverError(collectionId: number): void {
+        this.failedCoverIds.update((ids) => new Set(ids).add(collectionId));
     }
 
     getRecipeImageUrl(imagePath: string): string | null {

@@ -3,12 +3,13 @@ import 'zone.js/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import {
     BrowserDynamicTestingModule,
     platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
 import { provideRouter } from '@angular/router';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import {
     RecipeCardComponent,
@@ -28,7 +29,7 @@ describe('RecipeCardComponent', () => {
 
     beforeEach(async () => {
         await TestBed.configureTestingModule({
-            imports: [RecipeCardComponent],
+            imports: [RecipeCardComponent, NoopAnimationsModule],
             providers: [
                 provideRouter([]),
                 {
@@ -165,5 +166,62 @@ describe('RecipeCardComponent', () => {
         expect(
             (fixture.nativeElement as HTMLElement).querySelector('.recipe-variant-summary')
         ).toBeNull();
+    });
+
+    it('pokazuje akcję okładki tylko dla karty kolekcji i emituje wskazany wariant', () => {
+        fixture.componentRef.setInput('recipe', {
+            id: 42,
+            name: 'Lasagne',
+            imageUrl: 'user/42/lasagne.webp',
+        });
+        fixture.componentRef.setInput('showRemoveAction', true);
+        fixture.componentRef.setInput('showSetCoverAction', true);
+        const setCover = vi.fn();
+        fixture.componentInstance.setCover.subscribe(setCover);
+        fixture.detectChanges();
+
+        (fixture.nativeElement.querySelector('.card-menu-button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        const menuItem = Array.from(
+            document.querySelectorAll<HTMLButtonElement>('[mat-menu-item]')
+        ).find((item) => item.textContent?.includes('Ustaw jako okładkę kolekcji'));
+        expect(menuItem).toBeTruthy();
+        menuItem?.click();
+        expect(setCover).toHaveBeenCalledTimes(1);
+    });
+
+    it('blokuje okładkę bieżącego przepisu i wyjaśnia brak zdjęcia', () => {
+        fixture.componentRef.setInput('recipe', {
+            id: 42,
+            name: 'Lasagne',
+            imageUrl: null,
+        });
+        fixture.componentRef.setInput('showRemoveAction', true);
+        fixture.componentRef.setInput('showSetCoverAction', true);
+        fixture.detectChanges();
+
+        (fixture.nativeElement.querySelector('.card-menu-button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        const menuItem = Array.from(
+            document.querySelectorAll<HTMLButtonElement>('[mat-menu-item]')
+        ).find((item) => item.textContent?.includes('Ustaw jako okładkę kolekcji'));
+        expect(menuItem?.hasAttribute('disabled')).toBe(true);
+        expect(document.body.textContent).toContain('Przepis nie ma zdjęcia');
+
+        fixture.componentRef.setInput('recipe', {
+            id: 42,
+            name: 'Lasagne',
+            imageUrl: 'user/42/lasagne.webp',
+        });
+        fixture.componentRef.setInput('collectionCoverRecipeId', 42);
+        fixture.detectChanges();
+        (fixture.nativeElement.querySelector('.card-menu-button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const coverItem = Array.from(
+            document.querySelectorAll<HTMLButtonElement>('[mat-menu-item]')
+        ).find((item) => item.textContent?.includes('Okładka kolekcji'));
+        expect(coverItem?.hasAttribute('disabled')).toBe(true);
     });
 });

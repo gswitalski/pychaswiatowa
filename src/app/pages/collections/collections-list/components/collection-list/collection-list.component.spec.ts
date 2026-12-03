@@ -8,6 +8,7 @@ import {
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SupabaseService } from '../../../../../core/services/supabase.service';
 import { CollectionListComponent } from './collection-list.component';
 
 describe('CollectionListComponent — ulubione kolekcji', () => {
@@ -25,13 +26,30 @@ describe('CollectionListComponent — ulubione kolekcji', () => {
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [CollectionListComponent, NoopAnimationsModule],
-            providers: [provideRouter([])],
+            providers: [
+                provideRouter([]),
+                {
+                    provide: SupabaseService,
+                    useValue: {
+                        storage: {
+                            from: vi.fn().mockReturnValue({
+                                getPublicUrl: vi.fn().mockReturnValue({
+                                    data: { publicUrl: 'https://cdn.test/cover.webp' },
+                                }),
+                            }),
+                        },
+                    },
+                },
+            ],
         }).compileComponents();
         fixture = TestBed.createComponent(CollectionListComponent);
         component = fixture.componentInstance;
         fixture.componentRef.setInput('collections', [
-            { id: 1, name: 'Alfa', description: null, is_favorite: false },
-            { id: 2, name: 'Beta', description: null, is_favorite: true },
+            { id: 1, name: 'Alfa', description: null, is_favorite: false, cover: {
+                recipe_id: 11,
+                image_path: 'user/11/cover.webp',
+            } },
+            { id: 2, name: 'Beta', description: null, is_favorite: true, cover: null },
         ]);
         fixture.detectChanges();
     });
@@ -99,5 +117,29 @@ describe('CollectionListComponent — ulubione kolekcji', () => {
             fixture.nativeElement.querySelectorAll('.collection-actions button')
                 .length
         ).toBe(6);
+    });
+
+    it('pokazuje miniaturę tylko dla kolekcji z okładką i używa 40x40', () => {
+        const images = fixture.nativeElement.querySelectorAll(
+            '.collection-cover-image'
+        ) as NodeListOf<HTMLImageElement>;
+
+        expect(images.length).toBe(1);
+        expect(images[0].getAttribute('src')).toBe('https://cdn.test/cover.webp');
+        expect(images[0].getAttribute('alt')).toBe('');
+        expect(images[0].classList.contains('collection-cover-image')).toBe(true);
+        expect(fixture.nativeElement.querySelectorAll('.collection-item').length).toBe(2);
+    });
+
+    it('po błędzie obrazu usuwa tylko prezentację miniatury', () => {
+        const image = fixture.nativeElement.querySelector(
+            '.collection-cover-image'
+        ) as HTMLImageElement;
+        image.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.collection-cover-image')).toBeNull();
+        expect(component.collections()[0].cover?.image_path).toBe('user/11/cover.webp');
+        expect(fixture.nativeElement.textContent).toContain('Alfa');
     });
 });

@@ -17,22 +17,65 @@ import {
     CreateCollectionCommand,
     UpdateCollectionCommand,
     SetCollectionFavoriteCommand,
+    SetCollectionCoverCommand,
+    CollectionCoverDto,
 } from './collections.types.ts';
 
 /** Columns to select for collection list queries. */
-const COLLECTION_SELECT_COLUMNS = 'id, name, description, is_favorite';
+const COLLECTION_SELECT_COLUMNS = 'id, name, description, is_favorite, cover_recipe_id';
 
 function toCollectionDto(collection: {
     id: number;
     name: string;
     description: string | null;
     is_favorite: boolean;
-}): CollectionListItemDto {
+}, cover: CollectionCoverDto | null = null): CollectionListItemDto {
     return {
         id: collection.id,
         name: collection.name,
         description: collection.description,
         is_favorite: collection.is_favorite,
+        cover,
+    };
+}
+
+async function getCollectionCover(
+    client: TypedSupabaseClient,
+    userId: string,
+    collectionId: number,
+    coverRecipeId: number | null
+): Promise<CollectionCoverDto | null> {
+    if (!coverRecipeId) {
+        return null;
+    }
+
+    const { data, error } = await client
+        .from('recipes')
+        .select('id, image_path, user_id, visibility, recipe_collections!inner(collection_id)')
+        .eq('id', coverRecipeId)
+        .eq('recipe_collections.collection_id', collectionId)
+        .is('deleted_at', null)
+        .or(`user_id.eq.${userId},visibility.eq.PUBLIC`)
+        .maybeSingle();
+
+    if (error && error.code !== 'PGRST116') {
+        logger.error('Database error while resolving collection cover', {
+            userId,
+            collectionId,
+            coverRecipeId,
+            errorCode: error.code,
+            errorMessage: error.message,
+        });
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to resolve collection cover');
+    }
+
+    if (!data || typeof data.image_path !== 'string' || data.image_path.trim() === '') {
+        return null;
+    }
+
+    return {
+        recipe_id: Number(data.id),
+        image_path: data.image_path,
     };
 }
 
@@ -94,7 +137,14 @@ export async function getCollections(
 
     logger.info('Collections fetched successfully', { userId, count: data?.length ?? 0 });
 
-    return (data ?? []).map(toCollectionDto);
+    return Promise.all(
+        (data ?? []).map(async (collection) =>
+            toCollectionDto(
+                collection,
+                await getCollectionCover(client, userId, collection.id, collection.cover_recipe_id)
+            )
+        )
+    );
 }
 
 /**
@@ -147,6 +197,8 @@ export async function getCollectionById(
         });
         throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch collection');
     }
+
+    const cover = await getCollectionCover(client, userId, collectionId, collection.cover_recipe_id);
 
     const { data: groupingAllowed, error: groupingError } = await client.rpc('recipe_variants_allowed', {
         p_is_admin: isAdmin,
@@ -336,6 +388,7 @@ export async function getCollectionById(
         name: collection.name,
         description: collection.description,
         is_favorite: collection.is_favorite,
+        cover,
         recipes: {
             data: recipes,
             pageInfo: {
@@ -561,6 +614,7 @@ export async function createCollection(
         name: data.name,
         description: data.description,
         is_favorite: data.is_favorite,
+        cover: null,
     };
 }
 
@@ -586,7 +640,7 @@ export async function updateCollection(
     // First verify the collection exists and belongs to user
     const { data: existing, error: fetchError } = await client
         .from('collections')
-        .select('id, name, description, is_favorite')
+        .select('id, name, description, is_favorite, cover_recipe_id')
         .eq('id', collectionId)
         .eq('user_id', userId)
         .single();
@@ -633,6 +687,12 @@ export async function updateCollection(
             name: existing.name,
             description: existing.description,
             is_favorite: existing.is_favorite,
+            cover: await getCollectionCover(
+                client,
+                userId,
+                collectionId,
+                existing.cover_recipe_id
+            ),
         };
     }
 
@@ -665,6 +725,7 @@ export async function updateCollection(
         name: data.name,
         description: data.description,
         is_favorite: data.is_favorite,
+        cover: await getCollectionCover(client, userId, collectionId, data.cover_recipe_id),
     };
 }
 
@@ -706,7 +767,85 @@ export async function setCollectionFavorite(
     }
 
     logger.info('Collection favorite state updated successfully', { userId, collectionId });
-    return toCollectionDto(data);
+    return toCollectionDto(
+        data,
+        await getCollectionCover(client, userId, collectionId, data.cover_recipe_id)
+    );
+}
+
+/**
+ * Sets the recipe selected as a collection cover.
+ * The selected recipe must remain a visible, non-deleted member with an image.
+ */
+export async function setCollectionCover(
+    client: TypedSupabaseClient,
+    userId: string,
+    collectionId: number,
+    command: SetCollectionCoverCommand
+): Promise<CollectionListItemDto> {
+    const { data: collection, error: collectionError } = await client
+        .from('collections')
+        .select(COLLECTION_SELECT_COLUMNS)
+        .eq('id', collectionId)
+        .eq('user_id', userId)
+        .single();
+
+    if (collectionError || !collection) {
+        throw new ApplicationError(
+            'NOT_FOUND',
+            'Nie znaleziono kolekcji. Być może została usunięta.'
+        );
+    }
+
+    const { data: profile, error: profileError } = await client
+        .from('profiles')
+        .select('id, username')
+        .eq('id', userId)
+        .maybeSingle();
+
+    if (profileError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to verify profile');
+    }
+    if (!profile || typeof profile.username !== 'string' || profile.username.trim() === '') {
+        throw new ApplicationError('FORBIDDEN', 'Profile must be completed');
+    }
+
+    const { data: recipe, error: recipeError } = await client
+        .from('recipes')
+        .select('id, user_id, visibility, image_path, recipe_collections!inner(collection_id)')
+        .eq('id', command.recipe_id)
+        .eq('recipe_collections.collection_id', collectionId)
+        .is('deleted_at', null)
+        .maybeSingle();
+
+    if (recipeError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to verify cover recipe');
+    }
+    if (!recipe) {
+        throw new ApplicationError('NOT_FOUND', 'Recipe not found or is not in this collection');
+    }
+
+    const isVisible = recipe.user_id === userId || recipe.visibility === 'PUBLIC';
+    if (!isVisible || typeof recipe.image_path !== 'string' || recipe.image_path.trim() === '') {
+        throw new ApplicationError('NOT_FOUND', 'Recipe not found or is not available');
+    }
+
+    const { data, error } = await client
+        .from('collections')
+        .update({ cover_recipe_id: command.recipe_id })
+        .eq('id', collectionId)
+        .eq('user_id', userId)
+        .select(COLLECTION_SELECT_COLUMNS)
+        .single();
+
+    if (error || !data) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to set collection cover');
+    }
+
+    return toCollectionDto(
+        data,
+        await getCollectionCover(client, userId, collectionId, data.cover_recipe_id)
+    );
 }
 
 /**

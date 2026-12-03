@@ -67,6 +67,7 @@ export class CollectionDetailsPageComponent implements OnDestroy {
     /** ID kolekcji z parametru URL */
     readonly collectionId = signal<number | null>(null);
     readonly savingFavorite = signal(false);
+    readonly savingCover = signal(false);
 
     /** Computed signals */
     readonly isLoading = computed(() => this.state().isLoading);
@@ -75,6 +76,16 @@ export class CollectionDetailsPageComponent implements OnDestroy {
         name: this.state().name,
         description: this.state().description,
         isFavorite: this.state().is_favorite,
+        cover: (() => {
+            const cover = this.state().cover;
+            return cover
+                ? {
+                      recipeId: cover.recipe_id,
+                      imagePath: cover.image_path,
+                  }
+                : null;
+              }
+        )(),
     }));
     readonly recipes = computed(() => this.state().recipes);
     readonly recipesPageInfo = computed(() => this.state().recipesPageInfo);
@@ -102,6 +113,42 @@ export class CollectionDetailsPageComponent implements OnDestroy {
 
     /** Page title - collection name or fallback */
     readonly pageTitle = computed(() => this.state().name || 'Szczegóły kolekcji');
+
+    onSetCover(recipeId: number): void {
+        const collectionId = this.collectionId();
+        if (collectionId === null || this.savingCover()) {
+            return;
+        }
+        const recipe = this.state().recipes.find((item) => item.id === recipeId);
+        if (!recipe?.image_path || this.state().cover?.recipe_id === recipeId) {
+            return;
+        }
+
+        this.savingCover.set(true);
+        this.collectionsApi.setCollectionCover(collectionId, { recipe_id: recipeId })
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (collection) => {
+                    this.state.update((state) => ({
+                        ...state,
+                        cover: collection.cover,
+                    }));
+                    this.savingCover.set(false);
+                    this.showSuccess('Ustawiono okładkę kolekcji.');
+                },
+                error: (error: Error & { status?: number }) => {
+                    this.savingCover.set(false);
+                    if (error.status === 401) {
+                        this.showError('Sesja wygasła. Zaloguj się ponownie.');
+                        this.router.navigate(['/login'], {
+                            queryParams: { returnUrl: this.router.url },
+                        });
+                        return;
+                    }
+                    this.showError('Nie udało się zapisać. Spróbuj ponownie.');
+                },
+            });
+    }
 
     constructor() {
         // Efekt nasłuchujący na zmiany parametru ID w URL
@@ -275,6 +322,7 @@ export class CollectionDetailsPageComponent implements OnDestroy {
                             name: details.name,
                             description: details.description,
                             is_favorite: details.is_favorite,
+                            cover: details.cover,
                             recipes: details.recipes.data,
                             recipesPageInfo: details.recipes.pageInfo,
                             isLoading: false,
@@ -317,6 +365,7 @@ export class CollectionDetailsPageComponent implements OnDestroy {
                             name: details.name,
                             description: details.description,
                             is_favorite: details.is_favorite,
+                            cover: details.cover,
                             recipes: details.recipes.data,
                             recipesPageInfo: details.recipes.pageInfo,
                             isLoading: false,

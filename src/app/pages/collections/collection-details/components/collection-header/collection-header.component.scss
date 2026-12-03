@@ -23,6 +23,13 @@
         height: 40px;
         color: var(--mat-sys-on-primary-container);
     }
+
+    .collection-cover-image {
+        width: 100%;
+        height: 100%;
+        border-radius: 16px;
+        object-fit: cover;
+    }
 }
 
 .header-content {

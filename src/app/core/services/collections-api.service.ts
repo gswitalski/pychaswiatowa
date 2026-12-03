@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, from, map } from 'rxjs';
+import { Observable, Subject, from, map, tap } from 'rxjs';
 import { SupabaseService } from './supabase.service';
 import {
     CollectionListItemDto,
@@ -7,6 +7,7 @@ import {
     CreateCollectionCommand,
     GetCollectionRecipesResponseDto,
     SetCollectionFavoriteCommand,
+    SetCollectionCoverCommand,
     UpdateCollectionCommand,
 } from '../../../../shared/contracts/types';
 
@@ -15,6 +16,7 @@ import {
 })
 export class CollectionsApiService {
     private readonly supabase = inject(SupabaseService);
+    readonly collectionCoverUpdated = new Subject<CollectionListItemDto>();
 
     /**
      * Pobiera listę kolekcji użytkownika
@@ -120,6 +122,38 @@ export class CollectionsApiService {
                 }
                 return response.data;
             })
+        );
+    }
+
+    /**
+     * Ustawia przepis jako okładkę kolekcji
+     * PUT /collections/{id}/cover
+     */
+    setCollectionCover(
+        id: number,
+        command: SetCollectionCoverCommand
+    ): Observable<CollectionListItemDto> {
+        return from(
+            this.supabase.functions.invoke<CollectionListItemDto>(
+                `collections/${id}/cover`,
+                {
+                    method: 'PUT',
+                    body: command,
+                }
+            )
+        ).pipe(
+            map((response) => {
+                if (response.error) {
+                    const error = new Error(response.error.message) as Error & { status?: number };
+                    error.status = this.extractStatusFromError(response.error) ?? 500;
+                    throw error;
+                }
+                if (!response.data) {
+                    throw new Error('Nie udało się ustawić okładki kolekcji');
+                }
+                return response.data;
+            }),
+            tap((collection) => this.collectionCoverUpdated.next(collection))
         );
     }
 

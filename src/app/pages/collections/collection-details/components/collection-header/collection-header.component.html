@@ -1,6 +1,10 @@
 <header class="collection-header">
     <div class="header-icon">
-        <mat-icon>folder_special</mat-icon>
+        @if (imageUrl(); as url) {
+            <img class="collection-cover-image" [src]="url" alt="" (error)="onCoverError()" />
+        } @else {
+            <mat-icon aria-hidden="true">folder_special</mat-icon>
+        }
     </div>
     <div class="header-content">
         <div class="collection-title-row">

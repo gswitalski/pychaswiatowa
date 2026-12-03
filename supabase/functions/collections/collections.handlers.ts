@@ -18,6 +18,7 @@ import {
     addRecipeToCollection,
     removeRecipeFromCollection,
     setCollectionFavorite,
+    setCollectionCover,
 } from './collections.service.ts';
 import {
     CollectionListItemDto,
@@ -26,6 +27,7 @@ import {
     CreateCollectionCommand,
     UpdateCollectionCommand,
     SetCollectionFavoriteCommand,
+    SetCollectionCoverCommand,
 } from './collections.types.ts';
 
 // #region --- Zod Validation Schemas ---
@@ -88,6 +90,11 @@ const updateCollectionSchema = z.object({
 /** Schema for setting a collection favorite state. */
 const setCollectionFavoriteSchema = z.object({
     is_favorite: z.boolean(),
+}).strict();
+
+/** Schema for setting a collection cover recipe. */
+const setCollectionCoverSchema = z.object({
+    recipe_id: z.number().int().positive('Recipe ID must be a positive integer'),
 }).strict();
 
 /** Schema for adding a recipe to a collection */
@@ -349,6 +356,37 @@ async function handleSetCollectionFavorite(req: Request, collectionId: number): 
 }
 
 /**
+ * Handles PUT /collections/{id}/cover request.
+ */
+async function handleSetCollectionCover(req: Request, collectionId: number): Promise<Response> {
+    try {
+        const { client, user } = await getAuthenticatedContext(req);
+        const role = user.app_metadata?.['app_role'];
+        if (role !== 'user' && role !== 'premium' && role !== 'admin') {
+            throw new ApplicationError('FORBIDDEN_ROLE', 'Insufficient permissions');
+        }
+
+        let body: unknown;
+        try {
+            body = await req.json();
+        } catch {
+            throw new ApplicationError('VALIDATION_ERROR', 'Invalid JSON in request body');
+        }
+
+        const validationResult = setCollectionCoverSchema.safeParse(body);
+        if (!validationResult.success) {
+            return createValidationErrorResponse(validationResult.error);
+        }
+
+        const command: SetCollectionCoverCommand = validationResult.data;
+        const collection = await setCollectionCover(client, user.id, collectionId, command);
+        return createSuccessResponse(collection);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+/**
  * Handles DELETE /collections/{id} request.
  * Deletes a collection (but not the recipes in it).
  */
@@ -567,6 +605,19 @@ export async function collectionsRouter(req: Request): Promise<Response> {
             return handleSetCollectionFavorite(req, collectionIdResult.data);
         }
 
+        return createMethodNotAllowedResponse(['PUT']);
+    }
+
+    // Route: PUT /collections/{id}/cover
+    const coverMatch = path.match(/^\/(\d+)\/cover$/);
+    if (coverMatch) {
+        const collectionIdResult = collectionIdSchema.safeParse(coverMatch[1]);
+        if (!collectionIdResult.success) {
+            return createValidationErrorResponse(collectionIdResult.error);
+        }
+        if (method === 'PUT') {
+            return handleSetCollectionCover(req, collectionIdResult.data);
+        }
         return createMethodNotAllowedResponse(['PUT']);
     }
 

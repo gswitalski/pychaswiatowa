@@ -1,7 +1,7 @@
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import { groupRecipeListCandidates } from '../_shared/recipe-list-grouping.ts';
 import { ApplicationError } from '../_shared/errors.ts';
-import { setCollectionFavorite } from './collections.service.ts';
+import { setCollectionCover, setCollectionFavorite } from './collections.service.ts';
 
 Deno.test('collection grouping keeps the saved default as representative', () => {
     const groups = groupRecipeListCandidates([
@@ -40,7 +40,7 @@ function createFavoriteClient(
             return query;
         },
         select: (columns: string) => {
-            assertEquals(columns, 'id, name, description, is_favorite');
+            assertEquals(columns, 'id, name, description, is_favorite, cover_recipe_id');
             return query;
         },
         single: () => Promise.resolve(result),
@@ -70,6 +70,7 @@ Deno.test('setting collection favorite updates only the authenticated owner coll
         name: 'Ulubione',
         description: null,
         is_favorite: true,
+        cover: null,
     });
     assertEquals(filters, [
         ['id', 7],
@@ -100,5 +101,81 @@ Deno.test('favorite update database errors map to INTERNAL_ERROR', async () => {
         () => setCollectionFavorite(client, 'user-1', 7, { is_favorite: false }),
         ApplicationError,
         'Failed to update collection favorite state'
+    );
+});
+
+function createCoverClient(results: Array<{ data: unknown; error: unknown }>) {
+    let resultIndex = 0;
+    const query = {
+        eq: () => query,
+        is: () => query,
+        or: () => query,
+        update: () => query,
+        select: () => query,
+        single: () => Promise.resolve(results[resultIndex++]),
+        maybeSingle: () => Promise.resolve(results[resultIndex++]),
+    };
+
+    return {
+        from: () => query,
+    } as any;
+}
+
+Deno.test('setting a visible member recipe returns the current cover DTO', async () => {
+    const client = createCoverClient([
+        {
+            data: {
+                id: 7, name: 'Zupy', description: null, is_favorite: false, cover_recipe_id: null,
+            },
+            error: null,
+        },
+        { data: { id: 'user-1', username: 'jan' }, error: null },
+        {
+            data: {
+                id: 42, user_id: 'user-1', visibility: 'PRIVATE', image_path: 'user-1/42/photo.webp',
+            },
+            error: null,
+        },
+        {
+            data: {
+                id: 7, name: 'Zupy', description: null, is_favorite: false, cover_recipe_id: 42,
+            },
+            error: null,
+        },
+        {
+            data: {
+                id: 42, user_id: 'user-1', visibility: 'PRIVATE', image_path: 'user-1/42/photo.webp',
+            },
+            error: null,
+        },
+    ]);
+
+    const result = await setCollectionCover(client, 'user-1', 7, { recipe_id: 42 });
+
+    assertEquals(result.cover, {
+        recipe_id: 42,
+        image_path: 'user-1/42/photo.webp',
+    });
+});
+
+Deno.test('cover without an image is rejected before the collection update', async () => {
+    const client = createCoverClient([
+        {
+            data: {
+                id: 7, name: 'Zupy', description: null, is_favorite: false, cover_recipe_id: null,
+            },
+            error: null,
+        },
+        { data: { id: 'user-1', username: 'jan' }, error: null },
+        {
+            data: { id: 42, user_id: 'user-1', visibility: 'PRIVATE', image_path: '  ' },
+            error: null,
+        },
+    ]);
+
+    await assertRejects(
+        () => setCollectionCover(client, 'user-1', 7, { recipe_id: 42 }),
+        ApplicationError,
+        'Recipe not found or is not available'
     );
 });

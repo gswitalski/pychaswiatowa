@@ -20,12 +20,15 @@
                     [recipe]="recipe.card"
                     [showCategory]="showCategory()"
                     [showRemoveAction]="showRemoveAction()"
+                    [showSetCoverAction]="showSetCoverAction()"
+                    [collectionCoverRecipeId]="collectionCoverRecipeId()"
                     [isOwnRecipe]="recipe.isOwnRecipe ?? false"
                     [inMyCollections]="recipe.inMyCollections ?? false"
                     [routeType]="routeType()"
                     [isTermorobot]="recipe.card.isTermorobot ?? false"
                     [visibility]="recipe.visibility ?? null"
                     (remove)="onRemoveRecipe(recipe.card.id)"
+                    (setCover)="onSetCover(recipe.card.id)"
                 />
             }
         </div>

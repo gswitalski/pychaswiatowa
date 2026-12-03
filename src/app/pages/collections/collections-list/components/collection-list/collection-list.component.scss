@@ -21,6 +21,14 @@
     min-height: 64px;
 }
 
+.collection-cover-image {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    border-radius: 8px;
+    object-fit: cover;
+}
+
 .collection-link {
     flex: 1;
     display: flex;

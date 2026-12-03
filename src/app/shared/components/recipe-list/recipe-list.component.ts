@@ -50,6 +50,8 @@ export class RecipeListComponent {
 
     /** Czy pokazać akcję usuwania na kartach przepisów */
     readonly showRemoveAction = input<boolean>(false);
+    readonly showSetCoverAction = input<boolean>(false);
+    readonly collectionCoverRecipeId = input<number | null>(null);
 
     /** Informacje o paginacji (opcjonalne - bez tego brak paginatora) */
     readonly pagination = input<PaginationDetails | null>(null);
@@ -102,6 +104,7 @@ export class RecipeListComponent {
 
     /** Event emitowany przy żądaniu usunięcia przepisu z kolekcji */
     readonly removeRecipe = output<number>();
+    readonly setCover = output<number>();
 
     /** Event emitowany przy kliknięciu "Więcej" (tryb load more) */
     readonly loadMore = output<void>();
@@ -118,6 +121,10 @@ export class RecipeListComponent {
      */
     onRemoveRecipe(recipeId: number): void {
         this.removeRecipe.emit(recipeId);
+    }
+
+    onSetCover(recipeId: number): void {
+        this.setCover.emit(recipeId);
     }
 
     /**

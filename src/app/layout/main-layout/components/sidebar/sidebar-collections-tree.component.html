@@ -61,6 +61,14 @@
                             [attr.aria-current]="isCollectionDetailsActive(collection.id) ? 'page' : null"
                             (click)="$event.stopPropagation(); onNavigateToCollection(collection.id)"
                         >
+                            @if (getCollectionCoverUrl(collection.id); as coverUrl) {
+                                <img
+                                    class="sidebar-collections-tree__collection-cover"
+                                    [src]="coverUrl"
+                                    alt=""
+                                    (error)="onCollectionCoverError(collection.id)"
+                                />
+                            }
                             {{ collection.name }}
                         </button>
                         <button

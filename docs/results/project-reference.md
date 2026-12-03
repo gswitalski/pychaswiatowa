@@ -48,7 +48,7 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 ### collections
 - pliki: collections.handlers.ts, collections.service.ts, collections.types.ts, index.ts
 - metody: DELETE, GET, POST, PUT
-- wzorce ścieżek: `'/'` · `/^\/(\d+)$/` · `/^\/(\d+)\/favorite$/` · `/^\/(\d+)\/recipes$/` · `/^\/(\d+)\/recipes\/(\d+)$/`
+- wzorce ścieżek: `'/'` · `/^\/(\d+)$/` · `/^\/(\d+)\/cover$/` · `/^\/(\d+)\/favorite$/` · `/^\/(\d+)\/recipes$/` · `/^\/(\d+)\/recipes\/(\d+)$/`
 
 ### explore
 - pliki: explore.handlers.ts, explore.service.ts, explore.types.ts, index.ts
@@ -128,11 +128,11 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ## Strony (`src/app/pages`): admin, auth, checkout, collections, dashboard, explore, forbidden, landing, legal, login, pricing, recipes, register, settings, shopping
 
-## Migracje: 108 plików, ostatnie 5
+## Migracje: 109 plików, ostatnie 5
 
-- `20261124170000_ps115_full_variant_names.sql`
 - `20261125200000_ps116_recipe_rls_variant_group_policies.sql`
 - `20261126230000_ps118_ai_recipe_variant.sql`
 - `20261202010000_ps120_recipe_air_fryer_flag.sql`
 - `20261203214500_ps121_collection_favorite.sql`
+- `20261203220000_ps123_collection_cover.sql`
 

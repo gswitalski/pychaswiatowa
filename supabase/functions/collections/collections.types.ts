@@ -13,6 +13,12 @@ export interface CollectionListItemDto {
     name: string;
     description: string | null;
     is_favorite: boolean;
+    cover: CollectionCoverDto | null;
+}
+
+export interface CollectionCoverDto {
+    recipe_id: number;
+    image_path: string;
 }
 
 /**
@@ -147,6 +153,11 @@ export interface UpdateCollectionCommand {
  */
 export interface SetCollectionFavoriteCommand {
     is_favorite: boolean;
+}
+
+/** Command model for setting a collection cover recipe. */
+export interface SetCollectionCoverCommand {
+    recipe_id: number;
 }
 
 /**

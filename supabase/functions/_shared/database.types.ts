@@ -67,17 +67,29 @@ export type Database = {
                   ]
                 },"collections": {
                   Row: {
-                    "created_at": string,"description": string | null,"id": number,"is_favorite": boolean,"name": string,"updated_at": string,"user_id": string
+                    "cover_recipe_id": number | null,"created_at": string,"description": string | null,"id": number,"is_favorite": boolean,"name": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description"?: string | null,"id"?: number,"is_favorite"?: boolean,"name": string,"updated_at"?: string,"user_id"?: string
+                    "cover_recipe_id"?: number | null,"created_at"?: string,"description"?: string | null,"id"?: number,"is_favorite"?: boolean,"name": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string | null,"id"?: number,"is_favorite"?: boolean,"name"?: string,"updated_at"?: string,"user_id"?: string
+                    "cover_recipe_id"?: number | null,"created_at"?: string,"description"?: string | null,"id"?: number,"is_favorite"?: boolean,"name"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "collections_cover_recipe_id_fkey"
+      columns: ["cover_recipe_id"]
+isOneToOne: false
+      referencedRelation: "recipe_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "collections_cover_recipe_id_fkey"
+      columns: ["cover_recipe_id"]
+isOneToOne: false
+      referencedRelation: "recipes"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"feature_flags": {
                   Row: {

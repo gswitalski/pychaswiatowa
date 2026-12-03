@@ -6,6 +6,14 @@
                 class="collection-link"
             >
                 <div class="collection-info">
+                    @if (getCoverUrl(collection); as coverUrl) {
+                        <img
+                            class="collection-cover-image"
+                            [src]="coverUrl"
+                            alt=""
+                            (error)="onCoverError(collection.id)"
+                        />
+                    }
                     <span class="collection-name">{{ collection.name }}</span>
                     @if (collection.description) {
                         <span class="collection-description">

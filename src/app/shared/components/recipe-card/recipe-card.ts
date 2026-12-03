@@ -111,6 +111,8 @@ export class RecipeCardComponent {
 
     /** Czy pokazać przycisk akcji usuwania (tylko dla prywatnych widoków z kolekcją) */
     readonly showRemoveAction = input<boolean>(false);
+    readonly showSetCoverAction = input<boolean>(false);
+    readonly collectionCoverRecipeId = input<number | null>(null);
 
     /** Czy przepis należy do aktualnie zalogowanego użytkownika (dla badge "Twój przepis") */
     readonly isOwnRecipe = input<boolean>(false);
@@ -126,6 +128,7 @@ export class RecipeCardComponent {
 
     /** Event emitowany po kliknięciu opcji usunięcia */
     readonly remove = output<void>();
+    readonly setCover = output<void>();
 
     /** Placeholder dla brakującego obrazka */
     readonly placeholderImage = '/placeholder-recipe.svg';
@@ -302,5 +305,11 @@ export class RecipeCardComponent {
         event.preventDefault();
         event.stopPropagation();
         this.remove.emit();
+    }
+
+    onSetCoverClick(event: Event): void {
+        event.preventDefault();
+        event.stopPropagation();
+        this.setCover.emit();
     }
 }

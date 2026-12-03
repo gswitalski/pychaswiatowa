@@ -567,7 +567,12 @@ export type TagDto = Pick<Tag, 'id' | 'name'>;
 export type CollectionListItemDto = Pick<
     Collection,
     'id' | 'name' | 'description' | 'is_favorite'
->;
+> & {
+    cover: {
+        recipe_id: number;
+        image_path: string;
+    } | null;
+};
 
 /**
  * DTO for a recipe item within a collection detail view.
@@ -626,6 +631,11 @@ export type UpdateCollectionCommand = Partial<CreateCollectionCommand>;
 /** Command model for PUT /collections/{id}/favorite. */
 export interface SetCollectionFavoriteCommand {
     is_favorite: boolean;
+}
+
+/** Command model for PUT /collections/{id}/cover. */
+export interface SetCollectionCoverCommand {
+    recipe_id: number;
 }
 
 /**

@@ -72,8 +72,11 @@
                     [recipes]="recipeListItems()"
                     [isLoading]="isLoading()"
                     [showRemoveAction]="true"
+                    [showSetCoverAction]="true"
+                    [collectionCoverRecipeId]="state().cover?.recipe_id ?? null"
                     [usePaginator]="false"
                     (removeRecipe)="onRemoveRecipe($event)"
+                    (setCover)="onSetCover($event)"
                 />
             }
         </section>
