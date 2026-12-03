@@ -6,6 +6,7 @@ import {
     OnInit,
     signal,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -52,6 +53,7 @@ export class CollectionsListPageComponent implements OnInit {
     private readonly collectionsApi = inject(CollectionsApiService);
     private readonly dialog = inject(MatDialog);
     private readonly snackBar = inject(MatSnackBar);
+    private readonly router = inject(Router);
 
     /** Stan strony */
     readonly state = signal<CollectionsListState>({
@@ -64,6 +66,7 @@ export class CollectionsListPageComponent implements OnInit {
     readonly collections = computed(() => this.state().collections);
     readonly isLoading = computed(() => this.state().isLoading);
     readonly error = computed(() => this.state().error);
+    readonly savingFavoriteIds = signal<ReadonlySet<number>>(new Set<number>());
     readonly isEmpty = computed(
         () => !this.state().isLoading && this.state().collections.length === 0
     );
@@ -172,6 +175,53 @@ export class CollectionsListPageComponent implements OnInit {
             });
     }
 
+    toggleFavorite(event: {
+        collection: CollectionListItemDto;
+        nextValue: boolean;
+    }): void {
+        const { collection, nextValue } = event;
+        if (this.savingFavoriteIds().has(collection.id)) {
+            return;
+        }
+
+        const previousValue = collection.is_favorite;
+        this.savingFavoriteIds.update((ids) => new Set(ids).add(collection.id));
+        this.state.update((s) => ({
+            ...s,
+            collections: s.collections.map((item) =>
+                item.id === collection.id
+                    ? { ...item, is_favorite: nextValue }
+                    : item
+            ),
+        }));
+
+        this.collectionsApi
+            .setCollectionFavorite(collection.id, { is_favorite: nextValue })
+            .subscribe({
+                next: (updatedCollection) => {
+                    this.state.update((s) => ({
+                        ...s,
+                        collections: s.collections.map((item) =>
+                            item.id === updatedCollection.id ? updatedCollection : item
+                        ),
+                    }));
+                    this.clearFavoriteSaving(collection.id);
+                },
+                error: (error: Error & { status?: number }) => {
+                    this.state.update((s) => ({
+                        ...s,
+                        collections: s.collections.map((item) =>
+                            item.id === collection.id
+                                ? { ...item, is_favorite: previousValue }
+                                : item
+                        ),
+                    }));
+                    this.clearFavoriteSaving(collection.id);
+                    this.handleFavoriteError(error);
+                },
+            });
+    }
+
     /**
      * Otwiera dialog potwierdzenia usunięcia
      */
@@ -231,5 +281,25 @@ export class CollectionsListPageComponent implements OnInit {
             horizontalPosition: 'center',
             verticalPosition: 'bottom',
         });
+    }
+
+    private clearFavoriteSaving(collectionId: number): void {
+        this.savingFavoriteIds.update((ids) => {
+            const next = new Set(ids);
+            next.delete(collectionId);
+            return next;
+        });
+    }
+
+    private handleFavoriteError(error: Error & { status?: number }): void {
+        if (error.status === 401) {
+            this.showError('Sesja wygasła. Zaloguj się ponownie.');
+            this.router.navigate(['/login'], {
+                queryParams: { returnUrl: this.router.url },
+            });
+            return;
+        }
+
+        this.showError('Nie udało się zapisać. Spróbuj ponownie.');
     }
 }

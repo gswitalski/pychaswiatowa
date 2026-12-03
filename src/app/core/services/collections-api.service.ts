@@ -6,6 +6,7 @@ import {
     CollectionDetailDto,
     CreateCollectionCommand,
     GetCollectionRecipesResponseDto,
+    SetCollectionFavoriteCommand,
     UpdateCollectionCommand,
 } from '../../../../shared/contracts/types';
 
@@ -79,6 +80,43 @@ export class CollectionsApiService {
                 }
                 if (!response.data) {
                     throw new Error('Nie udało się zaktualizować kolekcji');
+                }
+                return response.data;
+            })
+        );
+    }
+
+    /**
+     * Ustawia stan ulubionej kolekcji
+     * PUT /collections/{id}/favorite
+     */
+    setCollectionFavorite(
+        id: number,
+        command: SetCollectionFavoriteCommand
+    ): Observable<CollectionListItemDto> {
+        return from(
+            this.supabase.functions.invoke<CollectionListItemDto>(
+                `collections/${id}/favorite`,
+                {
+                    method: 'PUT',
+                    body: command,
+                }
+            )
+        ).pipe(
+            map((response) => {
+                if (response.error) {
+                    const error = new Error(response.error.message) as Error & {
+                        status?: number;
+                    };
+                    error.status = this.extractStatusFromError(response.error) ?? 500;
+                    throw error;
+                }
+                if (!response.data) {
+                    const error = new Error('Nie udało się zapisać ulubionej kolekcji') as Error & {
+                        status?: number;
+                    };
+                    error.status = 500;
+                    throw error;
                 }
                 return response.data;
             })
@@ -208,6 +246,9 @@ export class CollectionsApiService {
     }): number | null {
         if (error.status) return error.status;
         if (error.context?.status) return error.context.status;
+        const match = error.message?.match(/\b(400|401|403|404|500)\b/);
+        if (match) return Number(match[1]);
+        if (error.message?.toLowerCase().includes('not found')) return 404;
         return null;
     }
 }

@@ -46,8 +46,10 @@
         <div class="collections-list-page__content">
             <pych-collection-list
                 [collections]="collections()"
+                [savingFavoriteIds]="savingFavoriteIds()"
                 (edit)="openEditDialog($event)"
                 (delete)="openDeleteDialog($event)"
+                (toggleFavorite)="toggleFavorite($event)"
             />
         </div>
     }

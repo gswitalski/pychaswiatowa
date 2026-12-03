@@ -12,6 +12,7 @@ export interface CollectionListItemDto {
     id: number;
     name: string;
     description: string | null;
+    is_favorite: boolean;
 }
 
 /**
@@ -139,6 +140,13 @@ export interface CreateCollectionCommand {
 export interface UpdateCollectionCommand {
     name?: string;
     description?: string | null;
+}
+
+/**
+ * Command model for setting the favorite state of a collection.
+ */
+export interface SetCollectionFavoriteCommand {
+    is_favorite: boolean;
 }
 
 /**

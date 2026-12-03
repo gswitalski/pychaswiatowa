@@ -1,0 +1,103 @@
+import 'zone.js';
+import 'zone.js/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+    BrowserDynamicTestingModule,
+    platformBrowserDynamicTesting,
+} from '@angular/platform-browser-dynamic/testing';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { provideRouter } from '@angular/router';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CollectionListComponent } from './collection-list.component';
+
+describe('CollectionListComponent — ulubione kolekcji', () => {
+    let fixture: ComponentFixture<CollectionListComponent>;
+    let component: CollectionListComponent;
+
+    beforeAll(() => {
+        TestBed.resetTestEnvironment();
+        TestBed.initTestEnvironment(
+            BrowserDynamicTestingModule,
+            platformBrowserDynamicTesting()
+        );
+    });
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [CollectionListComponent, NoopAnimationsModule],
+            providers: [provideRouter([])],
+        }).compileComponents();
+        fixture = TestBed.createComponent(CollectionListComponent);
+        component = fixture.componentInstance;
+        fixture.componentRef.setInput('collections', [
+            { id: 1, name: 'Alfa', description: null, is_favorite: false },
+            { id: 2, name: 'Beta', description: null, is_favorite: true },
+        ]);
+        fixture.detectChanges();
+    });
+
+    it('pokazuje stan, aria-pressed i tooltip oraz emituje zmianę bez nawigacji', () => {
+        const buttons = fixture.nativeElement.querySelectorAll(
+            '.collection-actions button'
+        ) as NodeListOf<HTMLButtonElement>;
+        const emitted = vi.fn();
+        component.toggleFavorite.subscribe(emitted);
+
+        expect(buttons[0].getAttribute('aria-label')).toBe('Ulubiona');
+        expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
+        expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
+
+        buttons[0].click();
+        fixture.detectChanges();
+
+        expect(emitted).toHaveBeenCalledWith({
+            collection: component.collections()[0],
+            nextValue: true,
+        });
+        expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe(
+            '/collections/1'
+        );
+    });
+
+    it('pomija drugie kliknięcie podczas zapisu konkretnej kolekcji', () => {
+        const emitted = vi.fn();
+        component.toggleFavorite.subscribe(emitted);
+        fixture.componentRef.setInput('savingFavoriteIds', new Set([1]));
+        fixture.detectChanges();
+
+        const button = fixture.nativeElement.querySelector(
+            '.collection-actions button'
+        ) as HTMLButtonElement;
+        button.click();
+        fixture.detectChanges();
+
+        expect(emitted).not.toHaveBeenCalled();
+    });
+
+    it('obsługuje stan ulubiony i pozostawia akcje edycji oraz usuwania', () => {
+        const favoriteButtons = fixture.nativeElement.querySelectorAll(
+            'button[aria-label="Ulubiona"]'
+        ) as NodeListOf<HTMLButtonElement>;
+        expect(favoriteButtons[1].getAttribute('aria-pressed')).toBe('true');
+        expect(favoriteButtons[0].classList.contains('active-favorite')).toBe(
+            false
+        );
+        expect(favoriteButtons[1].classList.contains('active-favorite')).toBe(
+            true
+        );
+        expect(
+            favoriteButtons[0].querySelector('mat-icon')?.classList.contains(
+                'active-favorite'
+            )
+        ).toBe(false);
+        expect(
+            favoriteButtons[1].querySelector('mat-icon')?.classList.contains(
+                'active-favorite'
+            )
+        ).toBe(true);
+        expect(
+            fixture.nativeElement.querySelectorAll('.collection-actions button')
+                .length
+        ).toBe(6);
+    });
+});

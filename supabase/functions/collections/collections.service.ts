@@ -16,10 +16,25 @@ import {
     GetCollectionRecipesResponseDto,
     CreateCollectionCommand,
     UpdateCollectionCommand,
+    SetCollectionFavoriteCommand,
 } from './collections.types.ts';
 
 /** Columns to select for collection list queries. */
-const COLLECTION_SELECT_COLUMNS = 'id, name, description';
+const COLLECTION_SELECT_COLUMNS = 'id, name, description, is_favorite';
+
+function toCollectionDto(collection: {
+    id: number;
+    name: string;
+    description: string | null;
+    is_favorite: boolean;
+}): CollectionListItemDto {
+    return {
+        id: collection.id,
+        name: collection.name,
+        description: collection.description,
+        is_favorite: collection.is_favorite,
+    };
+}
 
 /**
  * Columns to select for recipe list in collection.
@@ -79,11 +94,7 @@ export async function getCollections(
 
     logger.info('Collections fetched successfully', { userId, count: data?.length ?? 0 });
 
-    return (data ?? []).map((collection) => ({
-        id: collection.id,
-        name: collection.name,
-        description: collection.description,
-    }));
+    return (data ?? []).map(toCollectionDto);
 }
 
 /**
@@ -324,6 +335,7 @@ export async function getCollectionById(
         id: collection.id,
         name: collection.name,
         description: collection.description,
+        is_favorite: collection.is_favorite,
         recipes: {
             data: recipes,
             pageInfo: {
@@ -548,6 +560,7 @@ export async function createCollection(
         id: data.id,
         name: data.name,
         description: data.description,
+        is_favorite: data.is_favorite,
     };
 }
 
@@ -573,7 +586,7 @@ export async function updateCollection(
     // First verify the collection exists and belongs to user
     const { data: existing, error: fetchError } = await client
         .from('collections')
-        .select('id, name')
+        .select('id, name, description, is_favorite')
         .eq('id', collectionId)
         .eq('user_id', userId)
         .single();
@@ -618,11 +631,8 @@ export async function updateCollection(
         return {
             id: existing.id,
             name: existing.name,
-            description: (await client
-                .from('collections')
-                .select('description')
-                .eq('id', collectionId)
-                .single()).data?.description ?? null,
+            description: existing.description,
+            is_favorite: existing.is_favorite,
         };
     }
 
@@ -654,7 +664,49 @@ export async function updateCollection(
         id: data.id,
         name: data.name,
         description: data.description,
+        is_favorite: data.is_favorite,
     };
+}
+
+/**
+ * Sets the favorite state of a collection owned by the authenticated user.
+ */
+export async function setCollectionFavorite(
+    client: TypedSupabaseClient,
+    userId: string,
+    collectionId: number,
+    command: SetCollectionFavoriteCommand
+): Promise<CollectionListItemDto> {
+    logger.info('Setting collection favorite state', {
+        userId,
+        collectionId,
+        isFavorite: command.is_favorite,
+    });
+
+    const { data, error } = await client
+        .from('collections')
+        .update({ is_favorite: command.is_favorite })
+        .eq('id', collectionId)
+        .eq('user_id', userId)
+        .select(COLLECTION_SELECT_COLUMNS)
+        .single();
+
+    if (error) {
+        if (error.code === 'PGRST116') {
+            logger.warn('Collection not found for favorite update', { userId, collectionId });
+            throw new ApplicationError('NOT_FOUND', 'Collection not found');
+        }
+        logger.error('Database error while updating collection favorite state', {
+            userId,
+            collectionId,
+            errorCode: error.code,
+            errorMessage: error.message,
+        });
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to update collection favorite state');
+    }
+
+    logger.info('Collection favorite state updated successfully', { userId, collectionId });
+    return toCollectionDto(data);
 }
 
 /**

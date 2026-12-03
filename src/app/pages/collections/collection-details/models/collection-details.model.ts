@@ -23,6 +23,7 @@ export interface CollectionDetailsViewModel {
     name: string;
     /** Opis kolekcji */
     description: string | null;
+    is_favorite: boolean;
     /** Lista przepisów w kolekcji */
     recipes: RecipeListItemDto[];
     /** Informacje o batch przepisów (bez paginacji UI) */
@@ -43,6 +44,7 @@ export const initialCollectionDetailsState: CollectionDetailsViewModel = {
     id: 0,
     name: '',
     description: null,
+    is_favorite: false,
     recipes: [],
     recipesPageInfo: null,
     isLoading: true,

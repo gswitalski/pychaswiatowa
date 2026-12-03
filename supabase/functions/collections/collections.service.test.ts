@@ -1,5 +1,7 @@
-import { assertEquals } from 'jsr:@std/assert@1';
+import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import { groupRecipeListCandidates } from '../_shared/recipe-list-grouping.ts';
+import { ApplicationError } from '../_shared/errors.ts';
+import { setCollectionFavorite } from './collections.service.ts';
 
 Deno.test('collection grouping keeps the saved default as representative', () => {
     const groups = groupRecipeListCandidates([
@@ -21,4 +23,82 @@ Deno.test('collection grouping keeps the saved default as representative', () =>
     assertEquals(groups[0].matching_variant_count, 3);
     assertEquals(groups[0].matching_variant_names, ['C', 'B', 'A']);
     assertEquals(groups[0].matching_variant_overflow, 0);
+});
+
+function createFavoriteClient(
+    result: { data: unknown; error: { code: string; message: string } | null },
+    expectedFavorite = true
+) {
+    const filters: Array<[string, unknown]> = [];
+    const query = {
+        update: (values: unknown) => {
+            assertEquals(values, { is_favorite: expectedFavorite });
+            return query;
+        },
+        eq: (column: string, value: unknown) => {
+            filters.push([column, value]);
+            return query;
+        },
+        select: (columns: string) => {
+            assertEquals(columns, 'id, name, description, is_favorite');
+            return query;
+        },
+        single: () => Promise.resolve(result),
+    };
+
+    return {
+        client: {
+            from: (table: string) => {
+                assertEquals(table, 'collections');
+                return query;
+            },
+        } as any,
+        filters,
+    };
+}
+
+Deno.test('setting collection favorite updates only the authenticated owner collection', async () => {
+    const { client, filters } = createFavoriteClient({
+        data: { id: 7, name: 'Ulubione', description: null, is_favorite: true },
+        error: null,
+    });
+
+    const result = await setCollectionFavorite(client, 'user-1', 7, { is_favorite: true });
+
+    assertEquals(result, {
+        id: 7,
+        name: 'Ulubione',
+        description: null,
+        is_favorite: true,
+    });
+    assertEquals(filters, [
+        ['id', 7],
+        ['user_id', 'user-1'],
+    ]);
+});
+
+Deno.test('setting a foreign collection maps missing row to NOT_FOUND', async () => {
+    const { client } = createFavoriteClient({
+        data: null,
+        error: { code: 'PGRST116', message: 'No rows found' },
+    }, false);
+
+    await assertRejects(
+        () => setCollectionFavorite(client, 'user-2', 7, { is_favorite: false }),
+        ApplicationError,
+        'Collection not found'
+    );
+});
+
+Deno.test('favorite update database errors map to INTERNAL_ERROR', async () => {
+    const { client } = createFavoriteClient({
+        data: null,
+        error: { code: 'XX000', message: 'database unavailable' },
+    }, false);
+
+    await assertRejects(
+        () => setCollectionFavorite(client, 'user-1', 7, { is_favorite: false }),
+        ApplicationError,
+        'Failed to update collection favorite state'
+    );
 });

@@ -17,6 +17,7 @@ import {
     deleteCollection,
     addRecipeToCollection,
     removeRecipeFromCollection,
+    setCollectionFavorite,
 } from './collections.service.ts';
 import {
     CollectionListItemDto,
@@ -24,6 +25,7 @@ import {
     GetCollectionRecipesResponseDto,
     CreateCollectionCommand,
     UpdateCollectionCommand,
+    SetCollectionFavoriteCommand,
 } from './collections.types.ts';
 
 // #region --- Zod Validation Schemas ---
@@ -82,6 +84,11 @@ const updateCollectionSchema = z.object({
         .nullable()
         .optional(),
 });
+
+/** Schema for setting a collection favorite state. */
+const setCollectionFavoriteSchema = z.object({
+    is_favorite: z.boolean(),
+}).strict();
 
 /** Schema for adding a recipe to a collection */
 const addRecipeSchema = z.object({
@@ -306,6 +313,42 @@ async function handleUpdateCollection(req: Request, collectionId: number): Promi
 }
 
 /**
+ * Handles PUT /collections/{id}/favorite request.
+ */
+async function handleSetCollectionFavorite(req: Request, collectionId: number): Promise<Response> {
+    try {
+        logger.info('Handling PUT /collections/:id/favorite request', { collectionId });
+
+        const { client, user } = await getAuthenticatedContext(req);
+
+        let body: unknown;
+        try {
+            body = await req.json();
+        } catch {
+            throw new ApplicationError('VALIDATION_ERROR', 'Invalid JSON in request body');
+        }
+
+        const validationResult = setCollectionFavoriteSchema.safeParse(body);
+        if (!validationResult.success) {
+            return createValidationErrorResponse(validationResult.error);
+        }
+
+        const command: SetCollectionFavoriteCommand = validationResult.data;
+        const collection = await setCollectionFavorite(client, user.id, collectionId, command);
+
+        logger.info('PUT /collections/:id/favorite completed successfully', {
+            userId: user.id,
+            collectionId,
+            isFavorite: collection.is_favorite,
+        });
+
+        return createSuccessResponse(collection);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+/**
  * Handles DELETE /collections/{id} request.
  * Deletes a collection (but not the recipes in it).
  */
@@ -456,6 +499,7 @@ async function handleRemoveRecipeFromCollection(
  * - POST   /collections                           - Create a collection
  * - GET    /collections/{id}                      - Get collection details
  * - PUT    /collections/{id}                      - Update a collection
+ * - PUT    /collections/{id}/favorite             - Set favorite state
  * - DELETE /collections/{id}                      - Delete a collection
  * - POST   /collections/{id}/recipes              - Add recipe to collection
  * - DELETE /collections/{collectionId}/recipes/{recipeId} - Remove recipe from collection
@@ -508,6 +552,22 @@ export async function collectionsRouter(req: Request): Promise<Response> {
         }
 
         return createMethodNotAllowedResponse(['GET', 'POST']);
+    }
+
+    // Route: PUT /collections/{id}/favorite
+    const favoriteMatch = path.match(/^\/(\d+)\/favorite$/);
+    if (favoriteMatch) {
+        const collectionIdResult = collectionIdSchema.safeParse(favoriteMatch[1]);
+
+        if (!collectionIdResult.success) {
+            return createValidationErrorResponse(collectionIdResult.error);
+        }
+
+        if (method === 'PUT') {
+            return handleSetCollectionFavorite(req, collectionIdResult.data);
+        }
+
+        return createMethodNotAllowedResponse(['PUT']);
     }
 
     // Route: /collections/{id} - GET, PUT, DELETE

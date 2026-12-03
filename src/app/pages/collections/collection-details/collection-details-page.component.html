@@ -32,7 +32,11 @@
 
     <!-- Zawartość kolekcji -->
     @if (hasData()) {
-        <pych-collection-header [collectionData]="collectionData()" />
+        <pych-collection-header
+            [collectionData]="collectionData()"
+            [savingFavorite]="savingFavorite()"
+            (toggleFavorite)="toggleFavorite($event)"
+        />
 
         <!-- Ostrzeżenie o truncacji -->
         @if (isTruncated()) {

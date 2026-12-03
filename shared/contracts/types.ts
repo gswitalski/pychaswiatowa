@@ -566,7 +566,7 @@ export type TagDto = Pick<Tag, 'id' | 'name'>;
  */
 export type CollectionListItemDto = Pick<
     Collection,
-    'id' | 'name' | 'description'
+    'id' | 'name' | 'description' | 'is_favorite'
 >;
 
 /**
@@ -622,6 +622,11 @@ export type CreateCollectionCommand = Pick<Collection, 'name' | 'description'>;
  * All fields are optional.
  */
 export type UpdateCollectionCommand = Partial<CreateCollectionCommand>;
+
+/** Command model for PUT /collections/{id}/favorite. */
+export interface SetCollectionFavoriteCommand {
+    is_favorite: boolean;
+}
 
 /**
  * Command model for adding a recipe to a collection.

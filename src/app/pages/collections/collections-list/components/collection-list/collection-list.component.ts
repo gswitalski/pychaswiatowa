@@ -36,6 +36,14 @@ export class CollectionListComponent {
     /** Zdarzenie usunięcia kolekcji */
     readonly delete = output<CollectionListItemDto>();
 
+    /** Zdarzenie zmiany oznaczenia ulubionej kolekcji */
+    readonly toggleFavorite = output<{
+        collection: CollectionListItemDto;
+        nextValue: boolean;
+    }>();
+
+    readonly savingFavoriteIds = input<ReadonlySet<number>>(new Set<number>());
+
     /**
      * Emituje zdarzenie edycji
      */
@@ -52,5 +60,19 @@ export class CollectionListComponent {
         event.stopPropagation();
         event.preventDefault();
         this.delete.emit(collection);
+    }
+
+    onToggleFavorite(collection: CollectionListItemDto, event: Event): void {
+        event.stopPropagation();
+        event.preventDefault();
+
+        if (this.savingFavoriteIds().has(collection.id)) {
+            return;
+        }
+
+        this.toggleFavorite.emit({
+            collection,
+            nextValue: !collection.is_favorite,
+        });
     }
 }

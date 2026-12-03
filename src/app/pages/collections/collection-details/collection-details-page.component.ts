@@ -66,6 +66,7 @@ export class CollectionDetailsPageComponent implements OnDestroy {
 
     /** ID kolekcji z parametru URL */
     readonly collectionId = signal<number | null>(null);
+    readonly savingFavorite = signal(false);
 
     /** Computed signals */
     readonly isLoading = computed(() => this.state().isLoading);
@@ -73,6 +74,7 @@ export class CollectionDetailsPageComponent implements OnDestroy {
     readonly collectionData = computed(() => ({
         name: this.state().name,
         description: this.state().description,
+        isFavorite: this.state().is_favorite,
     }));
     readonly recipes = computed(() => this.state().recipes);
     readonly recipesPageInfo = computed(() => this.state().recipesPageInfo);
@@ -188,6 +190,45 @@ export class CollectionDetailsPageComponent implements OnDestroy {
             });
     }
 
+    toggleFavorite(nextValue: boolean): void {
+        const collectionId = this.collectionId();
+        if (collectionId === null || this.savingFavorite()) {
+            return;
+        }
+
+        const previousValue = this.state().is_favorite;
+        this.savingFavorite.set(true);
+        this.state.update((state) => ({ ...state, is_favorite: nextValue }));
+
+        this.collectionsApi
+            .setCollectionFavorite(collectionId, { is_favorite: nextValue })
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (collection) => {
+                    this.state.update((state) => ({
+                        ...state,
+                        is_favorite: collection.is_favorite,
+                    }));
+                    this.savingFavorite.set(false);
+                },
+                error: (error: Error & { status?: number }) => {
+                    this.state.update((state) => ({
+                        ...state,
+                        is_favorite: previousValue,
+                    }));
+                    this.savingFavorite.set(false);
+                    if (error.status === 401) {
+                        this.showError('Sesja wygasła. Zaloguj się ponownie.');
+                        this.router.navigate(['/login'], {
+                            queryParams: { returnUrl: this.router.url },
+                        });
+                        return;
+                    }
+                    this.showError('Nie udało się zapisać. Spróbuj ponownie.');
+                },
+            });
+    }
+
     /**
      * Nawiguje z powrotem do listy kolekcji
      */
@@ -233,6 +274,7 @@ export class CollectionDetailsPageComponent implements OnDestroy {
                             id: details.id,
                             name: details.name,
                             description: details.description,
+                            is_favorite: details.is_favorite,
                             recipes: details.recipes.data,
                             recipesPageInfo: details.recipes.pageInfo,
                             isLoading: false,
@@ -274,6 +316,7 @@ export class CollectionDetailsPageComponent implements OnDestroy {
                             id: details.id,
                             name: details.name,
                             description: details.description,
+                            is_favorite: details.is_favorite,
                             recipes: details.recipes.data,
                             recipesPageInfo: details.recipes.pageInfo,
                             isLoading: false,

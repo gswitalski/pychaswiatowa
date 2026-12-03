@@ -3,7 +3,34 @@
         <mat-icon>folder_special</mat-icon>
     </div>
     <div class="header-content">
-        <h1 class="collection-name">{{ collectionData().name }}</h1>
+        <div class="collection-title-row">
+            <h1 class="collection-name">{{ collectionData().name }}</h1>
+            <button
+                mat-icon-button
+                type="button"
+                aria-label="Ulubiona"
+                [attr.aria-pressed]="collectionData().isFavorite"
+                [disabled]="savingFavorite()"
+                [disabledInteractive]="true"
+                [matTooltip]="
+                    collectionData().isFavorite
+                        ? 'Usuń z ulubionych'
+                        : 'Oznacz jako ulubioną'
+                "
+                (click)="onToggleFavorite($event)"
+            >
+                <mat-icon
+                    aria-hidden="true"
+                    [class.active-favorite]="collectionData().isFavorite"
+                >
+                    {{
+                        collectionData().isFavorite
+                            ? 'favorite'
+                            : 'favorite_border'
+                    }}
+                </mat-icon>
+            </button>
+        </div>
         @if (collectionData().description) {
             <p class="collection-description">{{ collectionData().description }}</p>
         }

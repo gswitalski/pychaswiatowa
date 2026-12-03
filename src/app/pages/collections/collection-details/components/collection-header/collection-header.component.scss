@@ -30,6 +30,17 @@
     min-width: 0;
 }
 
+.collection-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.active-favorite {
+    color: var(--mat-sys-error);
+}
+
 .collection-name {
     margin: 0 0 8px 0;
     font-size: 2rem;
@@ -37,6 +48,7 @@
     color: var(--mat-sys-on-surface);
     line-height: 1.2;
     word-wrap: break-word;
+    min-width: 0;
 }
 
 .collection-description {
@@ -68,6 +80,10 @@
 
     .collection-name {
         font-size: 1.5rem;
+    }
+
+    .collection-title-row {
+        justify-content: center;
     }
 
     .collection-description {

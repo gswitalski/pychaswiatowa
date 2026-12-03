@@ -18,6 +18,29 @@
             <div class="collection-actions">
                 <button
                     mat-icon-button
+                    type="button"
+                    aria-label="Ulubiona"
+                    [class.active-favorite]="collection.is_favorite"
+                    [attr.aria-pressed]="collection.is_favorite"
+                    [disabled]="savingFavoriteIds().has(collection.id)"
+                    [disabledInteractive]="true"
+                    [matTooltip]="
+                        collection.is_favorite
+                            ? 'Usuń z ulubionych'
+                            : 'Oznacz jako ulubioną'
+                    "
+                    (click)="onToggleFavorite(collection, $event)"
+                >
+                    <mat-icon
+                        aria-hidden="true"
+                        [class.active-favorite]="collection.is_favorite"
+                    >
+                        {{ collection.is_favorite ? 'favorite' : 'favorite_border' }}
+                    </mat-icon>
+                </button>
+                <button
+                    mat-icon-button
+                    type="button"
                     matTooltip="Edytuj"
                     (click)="onEdit(collection, $event)"
                 >
@@ -25,6 +48,7 @@
                 </button>
                 <button
                     mat-icon-button
+                    type="button"
                     matTooltip="Usuń"
                     color="warn"
                     (click)="onDelete(collection, $event)"
