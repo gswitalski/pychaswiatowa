@@ -96,6 +96,15 @@ export class SidebarCollectionsTreeComponent {
         this.navigationClick.emit();
     }
 
+    onNavigateToCollection(collectionId: number): void {
+        if (collectionId <= 0) {
+            return;
+        }
+
+        this.router.navigate(['/collections', collectionId]);
+        this.navigationClick.emit();
+    }
+
     onToggleCollections(event: Event): void {
         event.preventDefault();
         event.stopPropagation();
@@ -178,7 +187,20 @@ export class SidebarCollectionsTreeComponent {
         return this.activeRecipeId() === recipeId;
     }
 
+    isCollectionDetailsActive(collectionId: number): boolean {
+        if (collectionId <= 0) {
+            return false;
+        }
+
+        const match = this.currentUrl().match(/\/collections\/(\d+)(?=[/?#]|$)/);
+        return !!match && Number(match[1]) === collectionId;
+    }
+
     isCollectionActive(collectionId: number): boolean {
+        if (this.isCollectionDetailsActive(collectionId)) {
+            return true;
+        }
+
         const activeRecipeId = this.activeRecipeId();
         if (!activeRecipeId) {
             return false;

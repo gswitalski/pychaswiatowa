@@ -97,4 +97,17 @@ describe('SidebarCollectionsTreeComponent — linki wariantów', () => {
             { queryParams: undefined }
         );
     });
+
+    it('nawiguje do szczegółów kolekcji i pomija id <= 0', () => {
+        fixture.componentInstance.onNavigateToCollection(4);
+
+        expect(router.navigate).toHaveBeenCalledWith(['/collections', 4]);
+
+        router.navigate.mockClear();
+
+        fixture.componentInstance.onNavigateToCollection(0);
+        fixture.componentInstance.onNavigateToCollection(-1);
+
+        expect(router.navigate).not.toHaveBeenCalled();
+    });
 });

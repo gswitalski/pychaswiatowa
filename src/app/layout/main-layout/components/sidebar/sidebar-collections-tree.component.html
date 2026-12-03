@@ -54,12 +54,15 @@
                 @let recipesState = getRecipesState(collection.id);
                 <div class="sidebar-collections-tree__collection">
                     <div class="sidebar-collections-tree__collection-row">
-                        <span
+                        <button
+                            type="button"
                             class="sidebar-collections-tree__collection-name"
                             [class.sidebar-collections-tree__collection-name--active]="isCollectionActive(collection.id)"
+                            [attr.aria-current]="isCollectionDetailsActive(collection.id) ? 'page' : null"
+                            (click)="$event.stopPropagation(); onNavigateToCollection(collection.id)"
                         >
                             {{ collection.name }}
-                        </span>
+                        </button>
                         <button
                             type="button"
                             mat-icon-button
