@@ -4,6 +4,7 @@ import { ApplicationError } from '../_shared/errors.ts';
 import type { TypedSupabaseClient } from '../_shared/supabase-client.ts';
 import {
     deleteRecipe,
+    enqueueRecipeNormalizedIngredientsRefresh,
     setRecipeFlags,
     setRecipeNote,
     setRecipeRating,
@@ -220,3 +221,43 @@ for (const [rpcCode, applicationCode] of [
         assertEquals(error.code, applicationCode);
     });
 }
+
+function createEnqueueRefreshClient(params: {
+    onRpc?: (functionName: string, args: unknown) => void;
+}): TypedSupabaseClient {
+    return {
+        rpc: (functionName: string, args: unknown) => {
+            params.onRpc?.(functionName, args);
+            return Promise.resolve({
+                data: { recipe_id: 348, status: 'PENDING' },
+                error: null,
+            });
+        },
+    } as unknown as TypedSupabaseClient;
+}
+
+Deno.test('enqueueRecipeNormalizedIngredientsRefresh: woła RPC z p_recipe_id i p_user_id', async () => {
+    let calledFunction: string | undefined;
+    let calledArgs: unknown;
+    const userClient = {
+        rpc: () => {
+            throw new Error('user client must not be used for enqueue RPC');
+        },
+    } as unknown as TypedSupabaseClient;
+
+    const result = await enqueueRecipeNormalizedIngredientsRefresh(
+        userClient,
+        348,
+        USER_ID,
+        createEnqueueRefreshClient({
+            onRpc: (functionName, args) => {
+                calledFunction = functionName;
+                calledArgs = args;
+            },
+        }),
+    );
+
+    assertEquals(calledFunction, 'enqueue_normalized_ingredients_refresh');
+    assertEquals(calledArgs, { p_recipe_id: 348, p_user_id: USER_ID });
+    assertEquals(result, { recipe_id: 348, status: 'PENDING' });
+});

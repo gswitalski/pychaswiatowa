@@ -2828,26 +2828,30 @@ export async function getRecipeNormalizedIngredients(
  *
  * Use case: Called after createRecipe() and updateRecipe() to trigger async normalization.
  *
- * @param client - Authenticated Supabase client (with user JWT)
+ * @param client - Caller client, kept for signature compatibility (not used for this RPC)
  * @param recipeId - Recipe ID to enqueue normalization for
- * @param userId - Authenticated user ID (for logging)
+ * @param userId - Verified user ID passed to the RPC as p_user_id
+ * @param serviceRoleClient - Optional service-role client (tests); defaults to createServiceRoleClient()
  */
 async function tryEnqueueNormalizedIngredientsJob(
     client: TypedSupabaseClient,
     recipeId: number,
-    userId: string
+    userId: string,
+    serviceRoleClient?: TypedSupabaseClient
 ): Promise<void> {
+    void client;
     try {
         logger.info('Attempting to enqueue normalized ingredients job', {
             recipeId,
             userId,
         });
 
-        // Call RPC to atomically reset status and enqueue job
-        const { data, error } = await client.rpc(
+        const rpcClient = serviceRoleClient ?? createServiceRoleClient();
+        const { data, error } = await rpcClient.rpc(
             'enqueue_normalized_ingredients_refresh',
             {
                 p_recipe_id: recipeId,
+                p_user_id: userId,
             }
         );
 
@@ -2897,9 +2901,10 @@ async function tryEnqueueNormalizedIngredientsJob(
  * - Idempotent: multiple calls for same recipe don't create duplicate jobs
  * - Deduplication enforced via unique index on recipe_id in jobs table
  *
- * @param client - Authenticated Supabase client (with user JWT)
+ * @param client - Caller client, kept for signature compatibility (not used for this RPC)
  * @param recipeId - Recipe ID to refresh normalized ingredients for
- * @param userId - Authenticated user ID (for logging)
+ * @param userId - Verified user ID passed to the RPC as p_user_id
+ * @param serviceRoleClient - Optional service-role client (tests); defaults to createServiceRoleClient()
  * @returns Object with recipe_id and status ('PENDING')
  * @throws ApplicationError NOT_FOUND if recipe doesn't exist, is deleted, or user doesn't own it
  * @throws ApplicationError INTERNAL_ERROR on database errors
@@ -2907,18 +2912,21 @@ async function tryEnqueueNormalizedIngredientsJob(
 export async function enqueueRecipeNormalizedIngredientsRefresh(
     client: TypedSupabaseClient,
     recipeId: number,
-    userId: string
+    userId: string,
+    serviceRoleClient?: TypedSupabaseClient
 ): Promise<{ recipe_id: number; status: NormalizedIngredientsStatus }> {
+    void client;
     logger.info('Enqueuing normalized ingredients refresh', {
         recipeId,
         userId,
     });
 
-    // Call RPC to atomically reset status and enqueue job
-    const { data, error } = await client.rpc(
+    const rpcClient = serviceRoleClient ?? createServiceRoleClient();
+    const { data, error } = await rpcClient.rpc(
         'enqueue_normalized_ingredients_refresh',
         {
             p_recipe_id: recipeId,
+            p_user_id: userId,
         }
     );
 
@@ -2932,9 +2940,8 @@ export async function enqueueRecipeNormalizedIngredientsRefresh(
             errorDetails: error.details,
         });
 
-        // Handle specific error codes from our RPC function
-        // AUTHZ1 = Unauthorized (no auth context)
-        if (error.code === 'AUTHZ1' || error.message?.includes('Unauthorized')) {
+        // 28000 = Unauthorized (p_user_id was null)
+        if (error.code === '28000' || error.message?.includes('Unauthorized')) {
             throw new ApplicationError(
                 'UNAUTHORIZED',
                 'Authentication required'

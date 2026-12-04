@@ -605,7 +605,7 @@ isOneToOne: false
 { Args: { "p_is_admin"?: boolean,"p_recipe_id": number,"p_user_id": string }; Returns: boolean
                            },
 "enqueue_normalized_ingredients_refresh":
-{ Args: { "p_recipe_id": number }; Returns: Json
+{ Args: { "p_recipe_id": number,"p_user_id": string }; Returns: Json
                            },
 "get_recipes_list":
 { Args: { "p_air_fryer"?: boolean,"p_category_id"?: number,"p_cuisine"?: Database["public"]['Enums']["recipe_cuisine"],"p_diet_type"?: Database["public"]['Enums']["recipe_diet_type"],"p_difficulty"?: Database["public"]['Enums']["recipe_difficulty"],"p_grill"?: boolean,"p_group_variants"?: boolean,"p_limit"?: number,"p_page"?: number,"p_search"?: string,"p_sort_direction"?: string,"p_sort_field"?: string,"p_tag_ids"?: (number)[],"p_termorobot"?: boolean,"p_user_id": string,"p_view"?: string }; Returns: {
