@@ -522,6 +522,63 @@ describe('ShoppingListService', () => {
             expect(vm.rowIds).toEqual([1]);
         });
 
+        it('powinien użyć nazwy składnika jako tytułu pozycji RECIPE, nie etykiety przepisu', () => {
+            const withAmount: ShoppingListItemRecipeDto = {
+                id: 1,
+                user_id: 'user-123',
+                kind: 'RECIPE',
+                recipe_id: 10,
+                recipe_name: 'Kurczak pieczony w sosie paprykowym',
+                variant_name: 'Wariant podstawowy',
+                active_variant_count: 2,
+                name: 'papryka',
+                amount: 250,
+                unit: 'g',
+                is_owned: false,
+                created_at: '2024-01-01T00:00:00Z',
+                updated_at: '2024-01-01T00:00:00Z',
+            };
+            const withoutAmount: ShoppingListItemRecipeDto = {
+                id: 2,
+                user_id: 'user-123',
+                kind: 'RECIPE',
+                recipe_id: 11,
+                recipe_name: 'Zupa pomidorowa',
+                variant_name: 'Wariant ostry',
+                active_variant_count: 3,
+                name: 'sól',
+                amount: null,
+                unit: null,
+                is_owned: false,
+                created_at: '2024-01-01T00:00:00Z',
+                updated_at: '2024-01-01T00:00:00Z',
+            };
+
+            service.state.set({
+                data: [withAmount, withoutAmount],
+                meta: { total: 2, recipe_items: 2, manual_items: 0 },
+                isLoading: false,
+                isRefreshing: false,
+                error: null,
+                lastLoadedAt: Date.now(),
+            });
+
+            const groups = service.groupedItems();
+            const withAmountVm = groups.find(item => item.rowIds.includes(1));
+            const withoutAmountVm = groups.find(item => item.rowIds.includes(2));
+
+            expect(withAmountVm?.kind).toBe('RECIPE');
+            expect(withAmountVm?.primaryText).toBe('papryka');
+            expect(withAmountVm?.secondaryText).toBe('250 g');
+            if (withAmountVm?.kind !== 'RECIPE') {
+                throw new Error('oczekiwano grupy RECIPE');
+            }
+            expect(service.extractDeleteCommandFromGroup(withAmountVm).name).toBe('papryka');
+
+            expect(withoutAmountVm?.primaryText).toBe('sól');
+            expect(withoutAmountVm?.secondaryText).toBeNull();
+        });
+
         it('powinien poprawnie zmapować pozycję MANUAL', () => {
             // Arrange
             const manualItem: ShoppingListItemManualDto = {

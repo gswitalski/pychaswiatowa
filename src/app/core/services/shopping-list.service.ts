@@ -23,7 +23,6 @@ import {
     ApiError,
     NormalizedIngredientUnit,
 } from '../../../../shared/contracts/types';
-import { formatRecipeVariantLabel } from '../../shared/utils/recipe-variant-label';
 
 /**
  * Stan danych listy zakupów.
@@ -154,18 +153,13 @@ export class ShoppingListService {
             const recipe = item as ShoppingListItemRecipeDto;
             const groupKey = this.buildRecipeGroupKey(recipe);
             const existing = recipeGroups.get(groupKey);
-            const sourceName = formatRecipeVariantLabel(
-                recipe.recipe_name ?? recipe.name,
-                recipe.variant_name,
-                recipe.active_variant_count
-            );
 
             if (!existing) {
                 recipeGroups.set(groupKey, {
                     groupKey,
                     kind: 'RECIPE',
                     isOwned: recipe.is_owned,
-                    primaryText: sourceName,
+                    primaryText: recipe.name,
                     secondaryText: null,
                     canDelete: true,
                     rowIds: [recipe.id],
