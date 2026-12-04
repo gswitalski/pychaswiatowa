@@ -1,5 +1,6 @@
 import {
     AdminRecipesSortBy,
+    GetAdminRecipeIngredientsResponseDto,
     GetAdminRecipesResponseDto,
     SortDirection,
 } from '../../../../../shared/contracts/types';
@@ -66,7 +67,21 @@ export interface AdminRecipesTableRowVm {
     readonly isTermorobot: boolean;
     readonly recipeUrl: string;
     readonly openAriaLabel: string;
+    readonly ingredientsAriaLabel: string;
 }
+
+export interface AdminRecipeIngredientsDialogData {
+    readonly recipeId: number;
+    readonly recipeName: string;
+    readonly variantName: string | null;
+}
+
+export interface AdminRecipesIngredientsOpenEvent {
+    readonly row: AdminRecipesTableRowVm;
+    readonly trigger: HTMLElement;
+}
+
+export type AdminRecipeIngredientsResponse = GetAdminRecipeIngredientsResponseDto;
 
 export interface AdminRecipesTableStateVm {
     readonly isInitialLoading: boolean;

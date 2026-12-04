@@ -1,6 +1,9 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { ApplicationError } from "../_shared/errors.ts";
-import { handleGetAdminRecipes } from "./admin-recipes.handlers.ts";
+import {
+    handleGetAdminRecipeIngredients,
+    handleGetAdminRecipes,
+} from "./admin-recipes.handlers.ts";
 import { adminRouter } from "./admin.handlers.ts";
 
 const response = {
@@ -124,4 +127,80 @@ Deno.test("router returns method and path errors and missing-token 401", async (
     );
     assertEquals(unauthorized.status, 401);
     assertEquals((await unauthorized.json()).code, "UNAUTHORIZED");
+});
+
+Deno.test("admin ingredients handler validates authorization and recipe ID", async () => {
+    let called = false;
+    const denied = await handleGetAdminRecipeIngredients(
+        new Request("http://localhost/admin/recipes/0/ingredients"),
+        "0",
+        {
+            requireAdmin: async () => {
+                throw new ApplicationError(
+                    "FORBIDDEN",
+                    "Admin role is required",
+                );
+            },
+            getRecipeIngredients: async () => {
+                called = true;
+                return {} as never;
+            },
+            getRecipes: async () => response,
+        },
+    );
+    assertEquals(denied.status, 403);
+    assertEquals(called, false);
+
+    const invalid = await handleGetAdminRecipeIngredients(
+        new Request("http://localhost/admin/recipes/0/ingredients"),
+        "0",
+        {
+            requireAdmin: async () => ({ userId: "admin-id" }),
+            getRecipes: async () => response,
+        },
+    );
+    assertEquals(invalid.status, 400);
+    assertEquals((await invalid.json()).code, "VALIDATION_ERROR");
+});
+
+Deno.test("admin ingredients handler returns DTO and router routes before recipes", async () => {
+    const response = {
+        recipe_id: 7,
+        recipe_name: "Zupa",
+        variant_name: null,
+        ingredients: [],
+        normalized_ingredients_status: "PENDING" as const,
+        normalized_names: [],
+    };
+    const recipesResponse = {
+        data: [],
+        pagination: {
+            currentPage: 1,
+            pageSize: 25,
+            totalPages: 0,
+            totalItems: 0,
+        },
+        sorting: { sort_by: "created_at" as const, sort_dir: "desc" as const },
+    };
+    const direct = await handleGetAdminRecipeIngredients(
+        new Request("http://localhost/admin/recipes/7/ingredients"),
+        "7",
+        {
+            requireAdmin: async () => ({ userId: "admin-id" }),
+            getRecipeIngredients: async ({ recipeId }) => {
+                assertEquals(recipeId, 7);
+                return response;
+            },
+            getRecipes: async () => recipesResponse,
+        },
+    );
+    assertEquals(direct.status, 200);
+    assertEquals(await direct.json(), response);
+
+    const method = await adminRouter(
+        new Request("http://localhost/admin/recipes/7/ingredients", {
+            method: "POST",
+        }),
+    );
+    assertEquals(method.status, 405);
 });

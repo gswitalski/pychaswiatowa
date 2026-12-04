@@ -14,6 +14,7 @@ import {
     AdminRecipesSortingVm,
     AdminRecipesTableRowVm,
     AdminRecipesTableStateVm,
+    AdminRecipesIngredientsOpenEvent,
 } from './admin-recipes.models';
 
 const COLUMN_TO_SORT_BY_MAP: Readonly<Record<string, AdminRecipesSortBy>> = {
@@ -60,6 +61,7 @@ export class AdminRecipesTableComponent {
     readonly pageChange = output<AdminRecipesPageChangeEvent>();
     readonly retry = output<void>();
     readonly clearFilters = output<void>();
+    readonly openIngredients = output<AdminRecipesIngredientsOpenEvent>();
 
     readonly pageSizeOptions = ADMIN_RECIPES_PAGE_SIZE_OPTIONS;
     readonly hasRows = computed(() => this.rows().length > 0);
@@ -91,6 +93,16 @@ export class AdminRecipesTableComponent {
 
     onClearFiltersClick(): void {
         this.clearFilters.emit();
+    }
+
+    onIngredientsClick(row: AdminRecipesTableRowVm, event: MouseEvent): void {
+        event.preventDefault();
+        event.stopPropagation();
+        const trigger = event.currentTarget;
+        if (!(trigger instanceof HTMLElement)) {
+            return;
+        }
+        this.openIngredients.emit({ row, trigger });
     }
 
     trackByRowId(_: number, row: AdminRecipesTableRowVm): number {

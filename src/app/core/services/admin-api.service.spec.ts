@@ -11,6 +11,7 @@ import { AdminApiService } from './admin-api.service';
 import { SupabaseService } from './supabase.service';
 import {
     GetAdminRecipesResponseDto,
+    GetAdminRecipeIngredientsResponseDto,
     GetAdminUsersResponseDto,
     UpdateAdminUserRoleResponseDto,
 } from '../../../../shared/contracts/types';
@@ -222,6 +223,43 @@ describe('AdminApiService', () => {
             await expect(firstValueFrom(service.getRecipes({}))).rejects.toMatchObject({
                 status: 500,
             });
+        });
+    });
+
+    describe('getRecipeIngredients()', () => {
+        const recipeId = 42;
+        const response: GetAdminRecipeIngredientsResponseDto = {
+            recipe_id: recipeId,
+            recipe_name: 'Zupa',
+            variant_name: null,
+            ingredients: [],
+            normalized_ingredients_status: 'READY',
+            normalized_names: [],
+        };
+
+        it('wywołuje dokładny endpoint GET', async () => {
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: response, error: null });
+            await expect(firstValueFrom(service.getRecipeIngredients(recipeId))).resolves.toEqual(response);
+            expect(mockSupabaseService.functions.invoke).toHaveBeenCalledWith(
+                'admin/recipes/42/ingredients',
+                { method: 'GET' }
+            );
+        });
+
+        it('propaguje błąd API i pustą odpowiedź', async () => {
+            mockSupabaseService.functions.invoke.mockResolvedValue({
+                data: null,
+                error: { message: 'Not found', status: 404 },
+            });
+            await expect(firstValueFrom(service.getRecipeIngredients(recipeId))).rejects.toMatchObject({
+                message: 'Not found',
+                status: 404,
+            });
+
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: null, error: null });
+            await expect(firstValueFrom(service.getRecipeIngredients(recipeId))).rejects.toThrow(
+                'Nie udało się pobrać składników przepisu'
+            );
         });
     });
 

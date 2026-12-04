@@ -4,6 +4,7 @@ import { SupabaseService } from './supabase.service';
 import {
     AdminSummaryDto,
     AppRole,
+    GetAdminRecipeIngredientsResponseDto,
     GetAdminRecipesQueryDto,
     GetAdminRecipesResponseDto,
     GetAdminUsersQueryDto,
@@ -109,6 +110,31 @@ export class AdminApiService {
 
                 if (!response.data) {
                     throw new Error('Nie udało się pobrać listy przepisów publicznych');
+                }
+
+                return response.data;
+            })
+        );
+    }
+
+    getRecipeIngredients(id: number): Observable<GetAdminRecipeIngredientsResponseDto> {
+        return from(
+            this.supabase.functions.invoke<GetAdminRecipeIngredientsResponseDto>(
+                `admin/recipes/${id}/ingredients`,
+                { method: 'GET' }
+            )
+        ).pipe(
+            map((response) => {
+                if (response.error) {
+                    const error = new Error(
+                        response.error.message || 'Błąd pobierania składników przepisu'
+                    ) as Error & { status?: number };
+                    error.status = this.extractStatusFromError(response.error) ?? 500;
+                    throw error;
+                }
+
+                if (!response.data) {
+                    throw new Error('Nie udało się pobrać składników przepisu');
                 }
 
                 return response.data;

@@ -2,10 +2,29 @@ import { ApplicationError } from "../_shared/errors.ts";
 import { logger } from "../_shared/logger.ts";
 import { createServiceRoleClient } from "../_shared/supabase-client.ts";
 import {
+    type AdminRecipeIngredientDto,
     type AdminRecipeListItemDto,
+    type GetAdminRecipeIngredientsResponseDto,
     type GetAdminRecipesQueryDto,
     type GetAdminRecipesResponseDto,
 } from "./admin-recipes.types.ts";
+
+const ADMIN_RECIPE_INGREDIENTS_SELECT =
+    "id, name, variant_name, ingredients, normalized_ingredients_status";
+
+interface AdminRecipeIngredientsQuery {
+    select(columns: string): AdminRecipeIngredientsQuery;
+    eq(column: string, value: unknown): AdminRecipeIngredientsQuery;
+    is(column: string, value: null): AdminRecipeIngredientsQuery;
+    maybeSingle(): Promise<{
+        data: Record<string, unknown> | null;
+        error: RpcErrorShape | null;
+    }>;
+}
+
+export interface AdminRecipeIngredientsClient {
+    from(table: string): AdminRecipeIngredientsQuery;
+}
 
 interface AdminRecipesRpcRow {
     id: number | string | null;
@@ -64,6 +83,62 @@ function normalizeRating(value: number | string | null): number | null {
         return null;
     }
     return Math.round(parsed * 10) / 10;
+}
+
+function parseIngredients(value: unknown): AdminRecipeIngredientDto[] {
+    if (!Array.isArray(value)) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Invalid recipe ingredients format",
+        );
+    }
+    return value.map((item) => {
+        if (
+            typeof item !== "object" || item === null ||
+            !("type" in item) || !("content" in item)
+        ) {
+            throw new ApplicationError(
+                "INTERNAL_ERROR",
+                "Invalid recipe ingredient format",
+            );
+        }
+        const candidate = item as { type: unknown; content: unknown };
+        if (
+            (candidate.type !== "header" && candidate.type !== "item") ||
+            typeof candidate.content !== "string"
+        ) {
+            throw new ApplicationError(
+                "INTERNAL_ERROR",
+                "Invalid recipe ingredient format",
+            );
+        }
+        return { type: candidate.type, content: candidate.content };
+    });
+}
+
+function parseNormalizedNames(value: unknown): string[] {
+    if (!Array.isArray(value)) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Invalid normalized ingredients format",
+        );
+    }
+    return value.map((item) => {
+        if (typeof item !== "object" || item === null || !("name" in item)) {
+            throw new ApplicationError(
+                "INTERNAL_ERROR",
+                "Invalid normalized ingredient format",
+            );
+        }
+        const name = (item as { name: unknown }).name;
+        if (typeof name !== "string") {
+            throw new ApplicationError(
+                "INTERNAL_ERROR",
+                "Invalid normalized ingredient format",
+            );
+        }
+        return name;
+    });
 }
 
 function mapRow(row: AdminRecipesRpcRow): AdminRecipeListItemDto {
@@ -186,5 +261,83 @@ export async function getAdminRecipes(params: {
             sort_by: sortBy,
             sort_dir: sortDir,
         },
+    };
+}
+
+export async function getAdminRecipeIngredients(params: {
+    recipeId: number;
+    client?: AdminRecipeIngredientsClient;
+}): Promise<GetAdminRecipeIngredientsResponseDto> {
+    const client = params.client ??
+        (createServiceRoleClient() as unknown as AdminRecipeIngredientsClient);
+    const { data: recipe, error: recipeError } = await client
+        .from("recipes")
+        .select(ADMIN_RECIPE_INGREDIENTS_SELECT)
+        .eq("id", params.recipeId)
+        .eq("visibility", "PUBLIC")
+        .is("deleted_at", null)
+        .maybeSingle();
+
+    if (recipeError) {
+        logger.error("[admin] Failed to fetch recipe ingredients", {
+            recipeId: params.recipeId,
+            errorCode: recipeError.code,
+            errorMessage: recipeError.message,
+        });
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Failed to fetch recipe ingredients",
+        );
+    }
+    if (!recipe) {
+        throw new ApplicationError(
+            "NOT_FOUND",
+            `Recipe with ID ${params.recipeId} not found`,
+        );
+    }
+
+    const status = recipe.normalized_ingredients_status;
+    if (
+        status !== "PENDING" && status !== "READY" && status !== "FAILED" ||
+        typeof recipe.name !== "string" ||
+        (recipe.variant_name !== null &&
+            typeof recipe.variant_name !== "string")
+    ) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Invalid recipe ingredients data",
+        );
+    }
+    const ingredients = parseIngredients(recipe.ingredients);
+    let normalizedNames: string[] = [];
+
+    if (status === "READY") {
+        const { data: normalized, error: normalizedError } = await client
+            .from("recipe_normalized_ingredients")
+            .select("items")
+            .eq("recipe_id", params.recipeId)
+            .maybeSingle();
+        if (normalizedError || !normalized) {
+            throw new ApplicationError(
+                "INTERNAL_ERROR",
+                "Failed to fetch normalized ingredients",
+            );
+        }
+        normalizedNames = parseNormalizedNames(normalized.items);
+    }
+
+    logger.info("[admin] Admin recipe ingredients fetched", {
+        recipeId: params.recipeId,
+        status,
+        ingredientCount: ingredients.length,
+        normalizedNameCount: normalizedNames.length,
+    });
+    return {
+        recipe_id: params.recipeId,
+        recipe_name: recipe.name,
+        variant_name: recipe.variant_name as string | null,
+        ingredients,
+        normalized_ingredients_status: status,
+        normalized_names: normalizedNames,
     };
 }

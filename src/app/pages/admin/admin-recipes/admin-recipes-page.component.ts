@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import {
     AdminRecipeListItemDto,
     GetAdminRecipesQueryDto,
@@ -17,9 +18,11 @@ import { AdminApiService } from '../../../core/services/admin-api.service';
 import { CategoriesService } from '../../../core/services/categories.service';
 import { AdminUsersPageHeaderComponent } from '../admin-users/admin-users-page-header.component';
 import { AdminRecipesTableComponent } from './admin-recipes-table.component';
+import { AdminRecipeIngredientsDialogComponent } from './admin-recipe-ingredients-dialog.component';
 import { AdminRecipesFiltersComponent } from './admin-recipes-filters.component';
 import {
     AdminRecipesPageChangeEvent,
+    AdminRecipesIngredientsOpenEvent,
     AdminRecipesSortChangeEvent,
     AdminRecipesTableRowVm,
     AdminRecipesTableStateVm,
@@ -27,6 +30,7 @@ import {
     AdminRecipesPaginationVm,
     AdminRecipesSortingVm,
     AdminRecipesFiltersVm,
+    AdminRecipeIngredientsDialogData,
     EMPTY_ADMIN_RECIPES_FILTERS,
     countActiveAdminRecipeFilters,
 } from './admin-recipes.models';
@@ -39,7 +43,12 @@ const AVERAGE_RATING_FORMATTER = new Intl.NumberFormat('pl-PL', {
 @Component({
     selector: 'pych-admin-recipes-page',
     standalone: true,
-    imports: [AdminUsersPageHeaderComponent, AdminRecipesFiltersComponent, AdminRecipesTableComponent],
+    imports: [
+        MatDialogModule,
+        AdminUsersPageHeaderComponent,
+        AdminRecipesFiltersComponent,
+        AdminRecipesTableComponent,
+    ],
     templateUrl: './admin-recipes-page.component.html',
     styleUrl: './admin-recipes-page.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,8 +57,10 @@ export class AdminRecipesPageComponent implements OnInit {
     private readonly adminApi = inject(AdminApiService);
     private readonly categoriesService = inject(CategoriesService);
     private readonly router = inject(Router);
+    private readonly dialog = inject(MatDialog);
     private readonly destroyRef = inject(DestroyRef);
     private latestRequestId = 0;
+    private ingredientsDialogRef: MatDialogRef<AdminRecipeIngredientsDialogComponent> | null = null;
 
     readonly title = 'Przepisy publiczne';
     readonly description =
@@ -114,6 +125,28 @@ export class AdminRecipesPageComponent implements OnInit {
     ngOnInit(): void {
         this.categoriesService.loadCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
         this.loadRecipes(this.query());
+    }
+
+    onOpenIngredients(event: AdminRecipesIngredientsOpenEvent): void {
+        this.ingredientsDialogRef?.close();
+        const data: AdminRecipeIngredientsDialogData = {
+            recipeId: event.row.id,
+            recipeName: event.row.name,
+            variantName: event.row.variantName,
+        };
+        const dialogRef = this.dialog.open(AdminRecipeIngredientsDialogComponent, {
+            data,
+            width: '960px',
+            maxWidth: '100vw',
+            ariaLabel: `Składniki przepisu ${event.row.name}`,
+        });
+        this.ingredientsDialogRef = dialogRef;
+        dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+            if (this.ingredientsDialogRef === dialogRef) {
+                this.ingredientsDialogRef = null;
+            }
+            event.trigger.focus();
+        });
     }
 
     onFiltersApply(filters: AdminRecipesFiltersVm): void {
@@ -311,6 +344,9 @@ export class AdminRecipesPageComponent implements OnInit {
             isTermorobot: recipe.is_termorobot === true,
             recipeUrl: `/explore/recipes/${recipe.id}${recipe.variant_name && (recipe.active_variant_count ?? 1) >= 2 ? `?variant=${recipe.id}` : ''}`,
             openAriaLabel: `Otwórz przepis ${recipe.name} w nowej karcie`,
+            ingredientsAriaLabel: `Pokaż składniki przepisu ${recipe.name}${
+                recipe.variant_name?.trim() ? `, wariant ${recipe.variant_name.trim()}` : ''
+            }`,
         };
     }
 

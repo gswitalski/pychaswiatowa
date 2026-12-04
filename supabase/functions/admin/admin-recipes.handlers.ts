@@ -1,24 +1,53 @@
-import { handleError } from '../_shared/errors.ts';
-import { logger } from '../_shared/logger.ts';
-import { requireAdminContext } from './admin-auth.ts';
-import { getAdminRecipes } from './admin-recipes.service.ts';
-import { validateAdminRecipesQuery } from './admin-recipes.types.ts';
+import { handleError } from "../_shared/errors.ts";
+import { logger } from "../_shared/logger.ts";
+import { requireAdminContext } from "./admin-auth.ts";
+import {
+    getAdminRecipeIngredients,
+    getAdminRecipes,
+} from "./admin-recipes.service.ts";
+import {
+    validateAdminRecipeId,
+    validateAdminRecipesQuery,
+} from "./admin-recipes.types.ts";
 
 export interface AdminRecipesHandlerDeps {
     requireAdmin: (req: Request) => Promise<{ userId: string }>;
     getRecipes: typeof getAdminRecipes;
+    getRecipeIngredients?: typeof getAdminRecipeIngredients;
 }
 
 const defaultDeps: AdminRecipesHandlerDeps = {
     requireAdmin: requireAdminContext,
     getRecipes: getAdminRecipes,
+    getRecipeIngredients: getAdminRecipeIngredients,
 };
 
 function createSuccessResponse<T>(data: T): Response {
     return new Response(JSON.stringify(data), {
         status: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
     });
+}
+
+export async function handleGetAdminRecipeIngredients(
+    req: Request,
+    rawRecipeId: string,
+    deps: AdminRecipesHandlerDeps = defaultDeps,
+): Promise<Response> {
+    try {
+        const { userId } = await deps.requireAdmin(req);
+        const recipeId = validateAdminRecipeId(rawRecipeId);
+        const getIngredients = deps.getRecipeIngredients ??
+            getAdminRecipeIngredients;
+        const response = await getIngredients({ recipeId });
+        logger.info("[admin] GET /admin/recipes/:id/ingredients completed", {
+            userId,
+            recipeId,
+        });
+        return createSuccessResponse(response);
+    } catch (error) {
+        return handleError(error);
+    }
 }
 
 export async function handleGetAdminRecipes(
@@ -29,7 +58,7 @@ export async function handleGetAdminRecipes(
         const { userId } = await deps.requireAdmin(req);
         const query = validateAdminRecipesQuery(new URL(req.url).searchParams);
         const response = await deps.getRecipes({ query });
-        logger.info('[admin] GET /admin/recipes completed', {
+        logger.info("[admin] GET /admin/recipes completed", {
             userId,
             query,
             totalItems: response.pagination.totalItems,

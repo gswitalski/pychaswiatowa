@@ -5,7 +5,9 @@ import {
 } from "jsr:@std/assert@1";
 import { ApplicationError } from "../_shared/errors.ts";
 import {
+    type AdminRecipeIngredientsClient,
     type AdminRecipesRpcClient,
+    getAdminRecipeIngredients,
     getAdminRecipes,
 } from "./admin-recipes.service.ts";
 
@@ -234,4 +236,85 @@ Deno.test("maps RPC errors to coded internal error", async () => {
     );
     assertInstanceOf(error, ApplicationError);
     assertEquals(error.code, "INTERNAL_ERROR");
+});
+
+function ingredientsClient(
+    recipe: Record<string, unknown> | null,
+    normalized?: Record<string, unknown>,
+) {
+    const calls: string[] = [];
+    const client: AdminRecipeIngredientsClient = {
+        from: (table) => ({
+            select: () => client.from(table),
+            eq: (column) => {
+                calls.push(`${table}.${column}`);
+                return client.from(table);
+            },
+            is: (column) => {
+                calls.push(`${table}.${column}`);
+                return client.from(table);
+            },
+            maybeSingle: async () => ({
+                data: table === "recipes" ? recipe : normalized ?? null,
+                error: null,
+            }),
+        }),
+    };
+    return { client, calls };
+}
+
+Deno.test("maps admin ingredients and READY normalized names", async () => {
+    const { client, calls } = ingredientsClient({
+        id: 7,
+        name: "Zupa",
+        variant_name: null,
+        ingredients: [
+            { type: "header", content: "Sos" },
+            { type: "item", content: "mąka" },
+            { type: "item", content: "mąka" },
+        ],
+        normalized_ingredients_status: "READY",
+    }, { items: [{ name: "mąka", amount: 1 }, { name: "mąka", amount: 2 }] });
+    const result = await getAdminRecipeIngredients({ recipeId: 7, client });
+    assertEquals(result.normalized_names, ["mąka", "mąka"]);
+    assertEquals(result.ingredients.length, 3);
+    assertEquals(calls, [
+        "recipes.id",
+        "recipes.visibility",
+        "recipes.deleted_at",
+        "recipe_normalized_ingredients.recipe_id",
+    ]);
+});
+
+Deno.test("hides stale normalized names while pending or failed", async () => {
+    for (const status of ["PENDING", "FAILED"] as const) {
+        const { client } = ingredientsClient({
+            id: 7,
+            name: "Zupa",
+            variant_name: "Wariant",
+            ingredients: [],
+            normalized_ingredients_status: status,
+        }, { items: [{ name: "stara" }] });
+        const result = await getAdminRecipeIngredients({ recipeId: 7, client });
+        assertEquals(result.normalized_names, []);
+    }
+});
+
+Deno.test("rejects inaccessible recipes and malformed READY data", async () => {
+    const missing = ingredientsClient(null).client;
+    const missingError = await assertRejects(() =>
+        getAdminRecipeIngredients({ recipeId: 9, client: missing })
+    );
+    assertEquals((missingError as ApplicationError).code, "NOT_FOUND");
+    const { client } = ingredientsClient({
+        id: 7,
+        name: "Zupa",
+        variant_name: null,
+        ingredients: [],
+        normalized_ingredients_status: "READY",
+    });
+    const error = await assertRejects(() =>
+        getAdminRecipeIngredients({ recipeId: 7, client })
+    );
+    assertEquals((error as ApplicationError).code, "INTERNAL_ERROR");
 });

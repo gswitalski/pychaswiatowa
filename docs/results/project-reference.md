@@ -23,8 +23,8 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ### admin
 - pliki: admin.handlers.ts, admin.service.ts, admin.types.ts, admin-ai-credits.handlers.ts, admin-ai-credits.service.ts, admin-auth.ts, admin-recipes.filters.ts, admin-recipes.handlers.ts, admin-recipes.rpc-guard.ts, admin-recipes.service.ts, admin-recipes.types.ts, index.ts
-- metody: GET, PATCH
-- wzorce ścieżek: `/\/admin(\/.*)?$/` · `/^\/users\/([^/]+)\/ai-credits$/` · `/^\/users\/([^/]+)\/role$/` · `'/health'` · `'/recipes'` · `'/summary'` · `'/users'`
+- metody: n/d
+- wzorce ścieżek: `/\/admin(\/.*)?$/` · `/^\/users\/([^/]+)\/ai-credits$/` · `/^\/users\/([^/]+)\/role$/`
 
 ### ai
 - pliki: ai.handlers.ts, ai.service.ts, ai.types.ts, ai-credits.handlers.ts, ai-credits.service.ts, ai-draft-images.ts, ai-draft-metadata.ts, index.ts
@@ -128,11 +128,11 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ## Strony (`src/app/pages`): admin, auth, checkout, collections, dashboard, explore, forbidden, landing, legal, login, pricing, recipes, register, settings, shopping
 
-## Migracje: 109 plików, ostatnie 5
+## Migracje: 110 plików, ostatnie 5
 
-- `20261125200000_ps116_recipe_rls_variant_group_policies.sql`
 - `20261126230000_ps118_ai_recipe_variant.sql`
 - `20261202010000_ps120_recipe_air_fryer_flag.sql`
 - `20261203214500_ps121_collection_favorite.sql`
 - `20261203220000_ps123_collection_cover.sql`
+- `20261204183400_enqueue_normalized_ingredients_refresh_user_id.sql`
 

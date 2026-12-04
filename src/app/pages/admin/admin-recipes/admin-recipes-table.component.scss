@@ -58,6 +58,17 @@
     font-size: 0.8125rem;
 }
 
+.admin-recipes-table__cell--actions {
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.admin-recipes-table__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
 .admin-recipes-table__cell--number {
     text-align: right;
 }

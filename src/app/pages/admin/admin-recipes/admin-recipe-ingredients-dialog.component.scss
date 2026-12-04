@@ -1,0 +1,65 @@
+:host {
+    display: block;
+}
+
+.ingredients-dialog__close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+}
+
+.ingredients-dialog__content {
+    min-height: 12rem;
+}
+
+.ingredients-dialog__status {
+    display: flex;
+    min-height: 12rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    flex-direction: column;
+    color: var(--mat-sys-on-surface-variant);
+}
+
+.ingredients-dialog__status--error {
+    color: var(--mat-sys-error);
+}
+
+.ingredients-dialog__sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+}
+
+.ingredients-dialog__section {
+    min-width: 0;
+}
+
+.ingredients-dialog__section h3 {
+    margin: 0 0 0.75rem;
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-title-medium);
+}
+
+.ingredients-dialog__section ul {
+    max-height: 20rem;
+    overflow-y: auto;
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.ingredients-dialog__section li {
+    margin-bottom: 0.4rem;
+    overflow-wrap: anywhere;
+}
+
+.ingredients-dialog__empty {
+    color: var(--mat-sys-on-surface-variant);
+}
+
+@media (max-width: 959px) {
+    .ingredients-dialog__sections {
+        grid-template-columns: 1fr;
+    }
+}

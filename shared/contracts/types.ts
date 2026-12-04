@@ -1009,6 +1009,22 @@ export interface GetAdminRecipesResponseDto {
     };
 }
 
+export type AdminRecipeIngredientsStatus = 'PENDING' | 'READY' | 'FAILED';
+
+export interface AdminRecipeIngredientDto {
+    type: 'header' | 'item';
+    content: string;
+}
+
+export interface GetAdminRecipeIngredientsResponseDto {
+    recipe_id: number;
+    recipe_name: string;
+    variant_name: string | null;
+    ingredients: AdminRecipeIngredientDto[];
+    normalized_ingredients_status: AdminRecipeIngredientsStatus;
+    normalized_names: string[];
+}
+
 /**
  * Command model for PATCH /admin/users/{userId}/role.
  */
