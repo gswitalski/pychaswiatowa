@@ -4,6 +4,7 @@ import { requireAdminContext } from "./admin-auth.ts";
 import {
     getAdminRecipeIngredients,
     getAdminRecipes,
+    normalizeAdminRecipeIngredients,
 } from "./admin-recipes.service.ts";
 import {
     validateAdminRecipeId,
@@ -14,12 +15,14 @@ export interface AdminRecipesHandlerDeps {
     requireAdmin: (req: Request) => Promise<{ userId: string }>;
     getRecipes: typeof getAdminRecipes;
     getRecipeIngredients?: typeof getAdminRecipeIngredients;
+    normalizeRecipeIngredients?: typeof normalizeAdminRecipeIngredients;
 }
 
 const defaultDeps: AdminRecipesHandlerDeps = {
     requireAdmin: requireAdminContext,
     getRecipes: getAdminRecipes,
     getRecipeIngredients: getAdminRecipeIngredients,
+    normalizeRecipeIngredients: normalizeAdminRecipeIngredients,
 };
 
 function createSuccessResponse<T>(data: T): Response {
@@ -63,6 +66,27 @@ export async function handleGetAdminRecipes(
             query,
             totalItems: response.pagination.totalItems,
         });
+        return createSuccessResponse(response);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+export async function handleNormalizeAdminRecipeIngredients(
+    req: Request,
+    rawRecipeId: string,
+    deps: AdminRecipesHandlerDeps = defaultDeps,
+): Promise<Response> {
+    try {
+        const { userId } = await deps.requireAdmin(req);
+        const recipeId = validateAdminRecipeId(rawRecipeId);
+        const normalize = deps.normalizeRecipeIngredients ??
+            normalizeAdminRecipeIngredients;
+        const response = await normalize({ recipeId });
+        logger.info(
+            "[admin] POST /admin/recipes/:id/ingredients/normalize completed",
+            { userId, recipeId, status: response.status },
+        );
         return createSuccessResponse(response);
     } catch (error) {
         return handleError(error);

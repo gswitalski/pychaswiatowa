@@ -36,7 +36,10 @@ function response(
 }
 
 describe('AdminRecipeIngredientsDialogComponent', () => {
-    let api: { getRecipeIngredients: ReturnType<typeof vi.fn> };
+    let api: {
+        getRecipeIngredients: ReturnType<typeof vi.fn>;
+        normalizeRecipeIngredients: ReturnType<typeof vi.fn>;
+    };
     const dialogRef = { close: vi.fn() };
 
     beforeAll(() => {
@@ -45,7 +48,12 @@ describe('AdminRecipeIngredientsDialogComponent', () => {
     });
 
     beforeEach(async () => {
-        api = { getRecipeIngredients: vi.fn().mockReturnValue(of(response())) };
+        api = {
+            getRecipeIngredients: vi.fn().mockReturnValue(of(response())),
+            normalizeRecipeIngredients: vi.fn().mockReturnValue(
+                of({ recipe_id: 42, status: 'PENDING' })
+            ),
+        };
         vi.clearAllMocks();
         await TestBed.configureTestingModule({
             imports: [AdminRecipeIngredientsDialogComponent, NoopAnimationsModule],
@@ -118,5 +126,51 @@ describe('AdminRecipeIngredientsDialogComponent', () => {
         first.next(response({ recipe_name: 'Spóźniona', ingredients: [] }));
         expect(fixture.componentInstance.items()).toEqual(['Marchew', 'Marchew']);
         expect(fixture.componentInstance.response()?.recipe_name).toBe('Nowsza');
+    });
+
+    it('wymaga potwierdzenia i uruchamia normalizację dopiero po jego wyborze', () => {
+        const fixture = TestBed.createComponent(AdminRecipeIngredientsDialogComponent);
+        fixture.detectChanges();
+
+        const button = fixture.nativeElement.querySelector('[data-normalize-action]') as HTMLButtonElement;
+        button.click();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(
+            'Ponowna normalizacja zastąpi obecne nazwy. Kontynuować?'
+        );
+        expect(api.normalizeRecipeIngredients).not.toHaveBeenCalled();
+
+        (fixture.nativeElement.querySelector('[data-confirm-action]') as HTMLButtonElement).click();
+        expect(api.normalizeRecipeIngredients).toHaveBeenCalledWith(42);
+        expect(fixture.componentInstance.response()?.normalized_ingredients_status).toBe('PENDING');
+        expect(fixture.componentInstance.normalizedNames()).toEqual([]);
+    });
+
+    it('przy błędzie uruchomienia przywraca poprzednią treść', () => {
+        api.normalizeRecipeIngredients.mockReturnValue(throwError(() => new Error('network')));
+        const fixture = TestBed.createComponent(AdminRecipeIngredientsDialogComponent);
+        fixture.detectChanges();
+        fixture.componentInstance.normalize();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.response()?.normalized_ingredients_status).toBe('READY');
+        expect(fixture.componentInstance.actionError()).toBe(
+            'Nie udało się uruchomić normalizacji.'
+        );
+    });
+
+    it('aktywuje ręczne odświeżanie po błędzie pollingu bez czyszczenia treści', () => {
+        vi.useFakeTimers();
+        api.normalizeRecipeIngredients.mockReturnValue(of({ recipe_id: 42, status: 'PENDING' }));
+        api.getRecipeIngredients
+            .mockReturnValueOnce(of(response()))
+            .mockReturnValueOnce(throwError(() => new Error('network')));
+        const fixture = TestBed.createComponent(AdminRecipeIngredientsDialogComponent);
+        fixture.detectChanges();
+        fixture.componentInstance.normalize();
+        vi.advanceTimersByTime(5000);
+        expect(fixture.componentInstance.actionError()).toBe('Nie udało się odświeżyć statusu.');
+        expect(fixture.componentInstance.response()?.recipe_id).toBe(42);
+        vi.useRealTimers();
     });
 });

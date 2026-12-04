@@ -18,6 +18,22 @@
         <button mat-stroked-button type="button" (click)="load()">Spróbuj ponownie</button>
     </div>
     } @else {
+    @if (actionMessage(); as message) {
+    <p class="ingredients-dialog__message" aria-live="polite">{{ message }}</p>
+    }
+    @if (actionError(); as message) {
+    <div class="ingredients-dialog__message ingredients-dialog__message--error" aria-live="polite">
+        <p>{{ message }}</p>
+        <button mat-stroked-button type="button" (click)="normalize()" [disabled]="!canNormalize()">
+            Spróbuj ponownie
+        </button>
+    </div>
+    }
+    @if (timeoutReached() || actionError()) {
+    <button mat-stroked-button type="button" (click)="refreshStatus()" [disabled]="refreshing()">
+        Odśwież
+    </button>
+    }
     <div class="ingredients-dialog__sections">
         <section class="ingredients-dialog__section" aria-labelledby="ingredients-in-recipe-title">
             <h3 id="ingredients-in-recipe-title">W przepisie</h3>
@@ -47,6 +63,33 @@
             }
         </section>
     </div>
+    @if (response()?.normalized_ingredients_status === 'READY' ||
+    response()?.normalized_ingredients_status === 'FAILED') {
+    <div class="ingredients-dialog__action">
+        <button
+            mat-flat-button
+            type="button"
+            data-normalize-action
+            [disabled]="!canNormalize()"
+            [attr.aria-label]="normalizeButtonLabel() + ' dla ' + title"
+            (click)="openConfirmation()">
+            {{ normalizeButtonLabel() }}
+        </button>
+    </div>
+    }
+    @if (confirmationOpen()) {
+    <section
+        class="ingredients-dialog__confirmation"
+        aria-live="polite"
+        tabindex="-1"
+        (keydown.escape)="cancelConfirmation()">
+        <p>Ponowna normalizacja zastąpi obecne nazwy. Kontynuować?</p>
+        <button mat-flat-button type="button" data-confirm-action (click)="normalize()">
+            Normalizuj ponownie
+        </button>
+        <button mat-button type="button" (click)="cancelConfirmation()">Anuluj</button>
+    </section>
+    }
     }
 </mat-dialog-content>
 

@@ -3,6 +3,7 @@ import { logger } from "../_shared/logger.ts";
 import { createServiceRoleClient } from "../_shared/supabase-client.ts";
 import {
     type AdminRecipeIngredientDto,
+    type AdminRecipeIngredientsNormalizationResponseDto,
     type AdminRecipeListItemDto,
     type GetAdminRecipeIngredientsResponseDto,
     type GetAdminRecipesQueryDto,
@@ -49,6 +50,11 @@ interface RpcErrorShape {
     details?: string | null;
 }
 
+interface AdminRecipeIngredientsNormalizationRpcRow {
+    recipe_id: number | string | null;
+    status: string | null;
+}
+
 export interface AdminRecipesRpcClient {
     rpc: (
         functionName: string,
@@ -59,6 +65,16 @@ export interface AdminRecipesRpcClient {
             error: RpcErrorShape | null;
         }
     >;
+}
+
+export interface AdminRecipeIngredientsNormalizationClient {
+    rpc: (
+        functionName: string,
+        args: Record<string, unknown>,
+    ) => Promise<{
+        data: AdminRecipeIngredientsNormalizationRpcRow | null;
+        error: RpcErrorShape | null;
+    }>;
 }
 
 function toSafeNonNegativeNumber(value: number | string | null): number {
@@ -340,4 +356,54 @@ export async function getAdminRecipeIngredients(params: {
         normalized_ingredients_status: status,
         normalized_names: normalizedNames,
     };
+}
+
+export async function normalizeAdminRecipeIngredients(params: {
+    recipeId: number;
+    client?: AdminRecipeIngredientsNormalizationClient;
+}): Promise<AdminRecipeIngredientsNormalizationResponseDto> {
+    const client = params.client ??
+        (createServiceRoleClient() as unknown as AdminRecipeIngredientsNormalizationClient);
+    const { data, error } = await client.rpc(
+        "admin_enqueue_normalized_ingredients_refresh",
+        { p_recipe_id: params.recipeId },
+    );
+
+    if (error || !data) {
+        logger.error("[admin] Failed to enqueue recipe normalization", {
+            recipeId: params.recipeId,
+            errorCode: error?.code,
+            errorMessage: error?.message,
+        });
+        if (error?.code === "NOTFD") {
+            throw new ApplicationError(
+                "NOT_FOUND",
+                `Recipe with ID ${params.recipeId} not found`,
+            );
+        }
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Failed to enqueue recipe normalization",
+        );
+    }
+
+    const recipeId = typeof data.recipe_id === "number"
+        ? data.recipe_id
+        : Number(data.recipe_id);
+    if (
+        !Number.isSafeInteger(recipeId) ||
+        recipeId <= 0 ||
+        data.status !== "PENDING"
+    ) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Invalid recipe normalization response",
+        );
+    }
+
+    logger.info("[admin] Recipe normalization enqueue completed", {
+        recipeId,
+        status: data.status,
+    });
+    return { recipe_id: recipeId, status: "PENDING" };
 }

@@ -82,6 +82,11 @@ export interface GetAdminRecipeIngredientsResponseDto {
     normalized_names: string[];
 }
 
+export interface AdminRecipeIngredientsNormalizationResponseDto {
+    recipe_id: number;
+    status: "PENDING";
+}
+
 export function validateAdminRecipeId(value: string): number {
     if (!/^[1-9]\d*$/.test(value)) {
         throw new ApplicationError(

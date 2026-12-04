@@ -1025,6 +1025,12 @@ export interface GetAdminRecipeIngredientsResponseDto {
     normalized_names: string[];
 }
 
+/** Response DTO for POST /admin/recipes/{id}/ingredients/normalize. */
+export interface AdminRecipeIngredientsNormalizationResponseDto {
+    recipe_id: number;
+    status: 'PENDING';
+}
+
 /**
  * Command model for PATCH /admin/users/{userId}/role.
  */

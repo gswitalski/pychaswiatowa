@@ -12,6 +12,7 @@ import { SupabaseService } from './supabase.service';
 import {
     GetAdminRecipesResponseDto,
     GetAdminRecipeIngredientsResponseDto,
+    AdminRecipeIngredientsNormalizationResponseDto,
     GetAdminUsersResponseDto,
     UpdateAdminUserRoleResponseDto,
 } from '../../../../shared/contracts/types';
@@ -259,6 +260,40 @@ describe('AdminApiService', () => {
             mockSupabaseService.functions.invoke.mockResolvedValue({ data: null, error: null });
             await expect(firstValueFrom(service.getRecipeIngredients(recipeId))).rejects.toThrow(
                 'Nie udało się pobrać składników przepisu'
+            );
+        });
+    });
+
+    describe('normalizeRecipeIngredients()', () => {
+        it('wywołuje dokładny endpoint POST', async () => {
+            const response: AdminRecipeIngredientsNormalizationResponseDto = {
+                recipe_id: 42,
+                status: 'PENDING',
+            };
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: response, error: null });
+
+            await expect(firstValueFrom(service.normalizeRecipeIngredients(42))).resolves.toEqual(
+                response
+            );
+            expect(mockSupabaseService.functions.invoke).toHaveBeenCalledWith(
+                'admin/recipes/42/ingredients/normalize',
+                { method: 'POST' }
+            );
+        });
+
+        it('propaguje błąd API i pustą odpowiedź', async () => {
+            mockSupabaseService.functions.invoke.mockResolvedValue({
+                data: null,
+                error: { message: 'Forbidden', status: 403 },
+            });
+            await expect(firstValueFrom(service.normalizeRecipeIngredients(42))).rejects.toMatchObject({
+                message: 'Forbidden',
+                status: 403,
+            });
+
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: null, error: null });
+            await expect(firstValueFrom(service.normalizeRecipeIngredients(42))).rejects.toThrow(
+                'Nie udało się uruchomić normalizacji składników'
             );
         });
     });

@@ -6,9 +6,11 @@ import {
 import { ApplicationError } from "../_shared/errors.ts";
 import {
     type AdminRecipeIngredientsClient,
+    type AdminRecipeIngredientsNormalizationClient,
     type AdminRecipesRpcClient,
     getAdminRecipeIngredients,
     getAdminRecipes,
+    normalizeAdminRecipeIngredients,
 } from "./admin-recipes.service.ts";
 
 function clientFor(
@@ -315,6 +317,54 @@ Deno.test("rejects inaccessible recipes and malformed READY data", async () => {
     });
     const error = await assertRejects(() =>
         getAdminRecipeIngredients({ recipeId: 7, client })
+    );
+    assertEquals((error as ApplicationError).code, "INTERNAL_ERROR");
+});
+
+Deno.test("enqueues admin normalization and maps PENDING response", async () => {
+    let functionName = "";
+    let args: Record<string, unknown> | undefined;
+    const client: AdminRecipeIngredientsNormalizationClient = {
+        rpc: async (name, receivedArgs) => {
+            functionName = name;
+            args = receivedArgs;
+            return {
+                data: { recipe_id: "7", status: "PENDING" },
+                error: null,
+            };
+        },
+    };
+
+    assertEquals(
+        await normalizeAdminRecipeIngredients({ recipeId: 7, client }),
+        { recipe_id: 7, status: "PENDING" },
+    );
+    assertEquals(functionName, "admin_enqueue_normalized_ingredients_refresh");
+    assertEquals(args, { p_recipe_id: 7 });
+});
+
+Deno.test("maps inaccessible admin normalization recipe to NOT_FOUND", async () => {
+    const client: AdminRecipeIngredientsNormalizationClient = {
+        rpc: async () => ({
+            data: null,
+            error: { code: "NOTFD", message: "Recipe not found" },
+        }),
+    };
+    const error = await assertRejects(() =>
+        normalizeAdminRecipeIngredients({ recipeId: 7, client })
+    );
+    assertEquals((error as ApplicationError).code, "NOT_FOUND");
+});
+
+Deno.test("maps normalization RPC failures to INTERNAL_ERROR", async () => {
+    const client: AdminRecipeIngredientsNormalizationClient = {
+        rpc: async () => ({
+            data: null,
+            error: { code: "PGRST000", message: "database unavailable" },
+        }),
+    };
+    const error = await assertRejects(() =>
+        normalizeAdminRecipeIngredients({ recipeId: 7, client })
     );
     assertEquals((error as ApplicationError).code, "INTERNAL_ERROR");
 });

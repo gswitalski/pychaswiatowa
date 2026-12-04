@@ -4,6 +4,7 @@ import { SupabaseService } from './supabase.service';
 import {
     AdminSummaryDto,
     AppRole,
+    AdminRecipeIngredientsNormalizationResponseDto,
     GetAdminRecipeIngredientsResponseDto,
     GetAdminRecipesQueryDto,
     GetAdminRecipesResponseDto,
@@ -135,6 +136,33 @@ export class AdminApiService {
 
                 if (!response.data) {
                     throw new Error('Nie udało się pobrać składników przepisu');
+                }
+
+                return response.data;
+            })
+        );
+    }
+
+    normalizeRecipeIngredients(
+        id: number
+    ): Observable<AdminRecipeIngredientsNormalizationResponseDto> {
+        return from(
+            this.supabase.functions.invoke<AdminRecipeIngredientsNormalizationResponseDto>(
+                `admin/recipes/${id}/ingredients/normalize`,
+                { method: 'POST' }
+            )
+        ).pipe(
+            map((response) => {
+                if (response.error) {
+                    const error = new Error(
+                        response.error.message || 'Błąd uruchamiania normalizacji składników'
+                    ) as Error & { status?: number };
+                    error.status = this.extractStatusFromError(response.error) ?? 500;
+                    throw error;
+                }
+
+                if (!response.data) {
+                    throw new Error('Nie udało się uruchomić normalizacji składników');
                 }
 
                 return response.data;

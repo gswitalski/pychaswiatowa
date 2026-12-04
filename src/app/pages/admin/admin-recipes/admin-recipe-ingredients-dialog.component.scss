@@ -58,6 +58,35 @@
     color: var(--mat-sys-on-surface-variant);
 }
 
+.ingredients-dialog__message {
+    margin: 0 0 1rem;
+    color: var(--mat-sys-primary);
+}
+
+.ingredients-dialog__message--error {
+    color: var(--mat-sys-error);
+}
+
+.ingredients-dialog__action,
+.ingredients-dialog__confirmation {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+}
+
+.ingredients-dialog__confirmation {
+    padding: 1rem;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 0.5rem;
+}
+
+.ingredients-dialog__confirmation p {
+    flex: 1 1 100%;
+    margin: 0;
+}
+
 @media (max-width: 959px) {
     .ingredients-dialog__sections {
         grid-template-columns: 1fr;

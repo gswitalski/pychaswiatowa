@@ -13,6 +13,7 @@ import {
 import {
     handleGetAdminRecipeIngredients,
     handleGetAdminRecipes,
+    handleNormalizeAdminRecipeIngredients,
 } from "./admin-recipes.handlers.ts";
 import {
     type AdminHealthDto,
@@ -184,6 +185,19 @@ export async function adminRouter(req: Request): Promise<Response> {
             return handleGetAdminUsers(req);
         }
         return createMethodNotAllowedResponse(method, "GET, OPTIONS");
+    }
+
+    const recipeIngredientsNormalizeMatch = subPath.match(
+        /^\/recipes\/([^/]+)\/ingredients\/normalize$/,
+    );
+    if (recipeIngredientsNormalizeMatch) {
+        if (method === "POST") {
+            return handleNormalizeAdminRecipeIngredients(
+                req,
+                recipeIngredientsNormalizeMatch[1],
+            );
+        }
+        return createMethodNotAllowedResponse(method, "POST, OPTIONS");
     }
 
     const recipeIngredientsMatch = subPath.match(

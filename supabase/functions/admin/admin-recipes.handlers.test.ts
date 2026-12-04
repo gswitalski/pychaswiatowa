@@ -3,6 +3,7 @@ import { ApplicationError } from "../_shared/errors.ts";
 import {
     handleGetAdminRecipeIngredients,
     handleGetAdminRecipes,
+    handleNormalizeAdminRecipeIngredients,
 } from "./admin-recipes.handlers.ts";
 import { adminRouter } from "./admin.handlers.ts";
 
@@ -203,4 +204,69 @@ Deno.test("admin ingredients handler returns DTO and router routes before recipe
         }),
     );
     assertEquals(method.status, 405);
+});
+
+Deno.test("admin normalization requires admin and validates recipe ID", async () => {
+    let called = false;
+    const denied = await handleNormalizeAdminRecipeIngredients(
+        new Request("http://localhost/admin/recipes/0/ingredients/normalize", {
+            method: "POST",
+        }),
+        "0",
+        {
+            requireAdmin: async () => {
+                throw new ApplicationError(
+                    "FORBIDDEN",
+                    "Admin role is required",
+                );
+            },
+            getRecipes: async () => response,
+            normalizeRecipeIngredients: async () => {
+                called = true;
+                return { recipe_id: 0, status: "PENDING" };
+            },
+        },
+    );
+    assertEquals(denied.status, 403);
+    assertEquals(called, false);
+
+    const invalid = await handleNormalizeAdminRecipeIngredients(
+        new Request("http://localhost/admin/recipes/0/ingredients/normalize", {
+            method: "POST",
+        }),
+        "0",
+        {
+            requireAdmin: async () => ({ userId: "admin-id" }),
+            getRecipes: async () => response,
+        },
+    );
+    assertEquals(invalid.status, 400);
+});
+
+Deno.test("admin normalization returns PENDING and routes before shorter path", async () => {
+    const direct = await handleNormalizeAdminRecipeIngredients(
+        new Request("http://localhost/admin/recipes/7/ingredients/normalize", {
+            method: "POST",
+        }),
+        "7",
+        {
+            requireAdmin: async () => ({ userId: "admin-id" }),
+            getRecipes: async () => response,
+            normalizeRecipeIngredients: async ({ recipeId }) => ({
+                recipe_id: recipeId,
+                status: "PENDING",
+            }),
+        },
+    );
+    assertEquals(direct.status, 200);
+    assertEquals(await direct.json(), { recipe_id: 7, status: "PENDING" });
+
+    const method = await adminRouter(
+        new Request(
+            "http://localhost/admin/recipes/7/ingredients/normalize",
+            { method: "GET" },
+        ),
+    );
+    assertEquals(method.status, 405);
+    assertEquals(method.headers.get("Allow"), "POST, OPTIONS");
 });
