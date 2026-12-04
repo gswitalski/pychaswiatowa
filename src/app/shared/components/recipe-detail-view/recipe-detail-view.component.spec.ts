@@ -49,7 +49,11 @@ function recipe(overrides: Partial<RecipeDetailDto> = {}): RecipeDetailDto {
     } as RecipeDetailDto;
 }
 
-async function setup(current: RecipeDetailDto, isAuthenticated = false) {
+async function setup(
+    current: RecipeDetailDto,
+    isAuthenticated = false,
+    showPageHeader = false,
+) {
     const rendered = await render(RecipeDetailViewComponent, {
         imports: [NoopAnimationsModule],
         providers: [
@@ -65,8 +69,8 @@ async function setup(current: RecipeDetailDto, isAuthenticated = false) {
             isAuthenticated,
             isOwner: false,
             headerMode: 'guest',
-            pageTitle: 'Zupa',
-            showPageHeader: false,
+            pageTitle: current.name ?? 'Zupa',
+            showPageHeader,
         },
     });
     return rendered;
@@ -208,5 +212,14 @@ describe('RecipeDetailViewComponent — przełącznik wariantów', () => {
         }));
 
         expect(container.querySelector('.variant-resolution')?.textContent).toContain('usunięty');
+    });
+
+    it('nie dubluje tytułu przepisu w pasku akcji', async () => {
+        const current = recipe();
+        const { container } = await setup(current, true, true);
+
+        expect(container.querySelector('.page-header__title')).toBeNull();
+        expect(container.querySelector('.recipe-title')?.textContent).toContain(current.name);
+        expect(container.querySelector('pych-page-header')).toBeTruthy();
     });
 });

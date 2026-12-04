@@ -27,6 +27,9 @@ export class PageHeaderComponent {
     /** Main title of the page */
     title = input.required<string>();
 
+    /** When false, the title block is omitted. Action buttons stay in the header. */
+    showTitle = input(true);
+
     /** Optional subtitle/description */
     subtitle = input<string>();
 

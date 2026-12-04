@@ -61,6 +61,10 @@
         gap: 8px;
         flex-shrink: 0;
     }
+
+    &--no-title &__actions {
+        margin-left: auto;
+    }
 }
 
 // Mobile responsiveness
@@ -86,6 +90,10 @@
             width: 100%;
             justify-content: flex-start;
             flex-wrap: wrap;
+        }
+
+        &--no-title &__actions {
+            margin-left: 0;
         }
     }
 }

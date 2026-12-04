@@ -48,6 +48,7 @@
         @if (showPageHeader() && isAuthenticated()) {
             <pych-page-header
                 [title]="pageTitle()"
+                [showTitle]="false"
             >
                 <pych-recipe-flag-toggles
                     [recipeId]="recipe()!.id!"
