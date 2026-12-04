@@ -46,9 +46,9 @@ PS-125 (okno i odczyt administracyjny), PS-204 i PS-107 (lista i wiersz wariantu
 ## Reguły
 
 - **R1. Dostęp.** Przycisk widzi administrator w oknie PS-125. Uruchomienie dopuszcza tylko rola `admin` (z JWT) i tylko nieusunięty przepis `PUBLIC` z tej samej listy co PS-125. Inni oraz przepisy spoza listy dostają odmowę i nic się nie zmienia.
-- **R2. Dostępność przycisku.** „Normalizuj ponownie” jest aktywny przy statusie `READY` i `FAILED`, o ile przepis ma co najmniej jedną pozycję `item` niepustą po obcięciu spacji. Przy `PENDING` jest nieaktywny z powodem „Normalizacja już trwa.”. Bez pozycji `item` jest nieaktywny z powodem „Brak składników do normalizacji.”. W stanie błędu odczytu przycisku nie ma.
-- **R3. Potwierdzenie.** Kliknięcie otwiera w tym samym oknie panel potwierdzenia z tekstem „Ponowna normalizacja zastąpi obecne nazwy. Kontynuować?” oraz akcjami „Normalizuj ponownie” i „Anuluj”. Dopiero potwierdzenie uruchamia zadanie. Anulowanie i Escape zamykają tylko panel potwierdzenia (okno zostaje).
-- **R4. Uruchomienie.** Po potwierdzeniu zadanie trafia do kolejki, status przepisu przechodzi na `PENDING`, a okno pokazuje „Normalizacja w toku.”. Nazwy znormalizowane są ukryte tak jak w PS-125 przy `PENDING`. Powtórne żądanie przy `PENDING` nie tworzy drugiego zadania i nie psuje stanu.
+- **R2. Dostępność przycisku.** „Normalizuj ponownie” jest aktywny przy statusie `READY`, `FAILED` i `PENDING` (normalizacja w toku), o ile przepis ma co najmniej jedną pozycję `item` niepustą po obcięciu spacji. Bez pozycji `item` jest nieaktywny z powodem „Brak składników do normalizacji.”. W stanie błędu odczytu przycisku nie ma.
+- **R3. Potwierdzenie.** Kliknięcie otwiera w tym samym oknie panel potwierdzenia z tekstem „Ponowna normalizacja zastąpi obecne nazwy. Kontynuować?” oraz akcjami „Normalizuj ponownie” i „Anuluj”. Przy `PENDING` tekst brzmi „Normalizacja już trwa. Uruchomienie jej od nowa zastąpi bieżące zadanie. Kontynuować?”. Dopiero potwierdzenie uruchamia zadanie. Anulowanie i Escape zamykają tylko panel potwierdzenia (okno zostaje).
+- **R4. Uruchomienie.** Po potwierdzeniu zadanie trafia do kolejki, status przepisu przechodzi na `PENDING`, a okno pokazuje „Normalizacja w toku.”. Nazwy znormalizowane są ukryte tak jak w PS-125 przy `PENDING`. Żądanie przy `PENDING` zeruje istniejące zadanie (próby, błąd, termin ponowienia) i uruchamia je od razu; nie tworzy drugiego zadania. Wyjątek: zadanie, które worker przetwarza od mniej niż 10 minut, zostaje nietknięte (odpowiedź nadal `PENDING`); starsze „w trakcie” uznajemy za zawieszone i resetujemy.
 - **R5. Stare nazwy.** Bez zmian względem dzisiejszego zachowania: `PENDING`, potem `READY` z nowymi nazwami albo `FAILED`. Przy `FAILED` stare nazwy nadal nie są pokazywane. Worker nie jest zmieniany.
 - **R6. Odpytywanie.** Po udanym uruchomieniu okno co ok. 5 sekund odczytuje status (ten sam odczyt co PS-125), do ok. 2 minut od uruchomienia. Odpytywanie kończy się przy `READY` albo `FAILED`, po zamknięciu okna oraz po upływie limitu. Poprzednia treść zostaje na ekranie do nadejścia nowego wyniku.
 - **R7. Po limicie.** Jeśli po ok. 2 minutach status to nadal `PENDING`, okno pokazuje „Normalizacja trwa dłużej niż zwykle.” i przycisk „Odśwież” (jednorazowy odczyt). Zadanie nie jest przerywane; ręczne „Odśwież” może zostać użyte dowolnie wiele razy, a `READY`/`FAILED` kończy stan oczekiwania.
@@ -64,12 +64,12 @@ PS-125 (okno i odczyt administracyjny), PS-204 i PS-107 (lista i wiersz wariantu
 
 1. **Przycisk.** *Given* okno „Składniki” z odczytanymi danymi, *When* status to `READY` albo `FAILED` i są pozycje `item`, *Then* widać aktywny „Normalizuj ponownie” (R2); okno nadal działa jak w PS-125.
 2. **Potwierdzenie.** *Given* aktywny przycisk, *When* administrator go kliknie, *Then* w oknie pojawia się „Ponowna normalizacja zastąpi obecne nazwy. Kontynuować?” z „Normalizuj ponownie” i „Anuluj”, a zadanie nie jest jeszcze uruchomione (R3). *When* wybierze „Anuluj” albo Escape, *Then* panel znika, okno zostaje, status bez zmian.
-3. **Uruchomienie.** *Given* otwarty panel potwierdzenia, *When* administrator potwierdzi, *Then* zadanie jest zakolejkowane, status to `PENDING`, widać „Normalizacja w toku.”, nazwy są ukryte, przycisk nieaktywny z „Normalizacja już trwa.” (R2, R4).
+3. **Uruchomienie.** *Given* otwarty panel potwierdzenia, *When* administrator potwierdzi, *Then* zadanie jest zakolejkowane, status to `PENDING`, widać „Normalizacja w toku.”, nazwy są ukryte; przycisk pozostaje aktywny (R2, R4).
 4. **Samoczynne odpytywanie do sukcesu.** *Given* `PENDING` po uruchomieniu, *When* worker zakończy zadanie w ciągu ok. 2 minut, *Then* okno bez akcji administratora pokazuje `READY`, nowe nazwy i „Normalizacja zakończona.”, a odpytywanie ustaje (R6, R8).
 5. **Samoczynne odpytywanie do porażki.** *Given* `PENDING` po uruchomieniu, *When* worker ustawi `FAILED`, *Then* okno pokazuje „Normalizacja nie powiodła się.”, nazwy są ukryte, a „Normalizuj ponownie” znów jest aktywny (R5, R8).
 6. **Po limicie czasu.** *Given* status nadal `PENDING` po ok. 2 minutach, *When* limit mija, *Then* odpytywanie ustaje, widać „Normalizacja trwa dłużej niż zwykle.” i „Odśwież”. *When* administrator użyje „Odśwież”, *Then* okno pokazuje bieżący status (`PENDING`, `READY` albo `FAILED`) według R8 (R7).
 7. **Zamknięcie w trakcie.** *Given* `PENDING`, *When* administrator zamknie okno i otworzy je ponownie dla tego przepisu, *Then* zadanie działa dalej, okno pokazuje bieżący status, a przy `PENDING` widać „Odśwież” bez samoczynnego odpytywania (R9).
-8. **Bez uruchomienia.** *Given* status `PENDING` (także z innej sesji) albo przepis bez pozycji `item`, *When* okno się pokaże, *Then* przycisk jest nieaktywny z właściwym powodem; powtórne żądanie przy `PENDING` nie tworzy drugiego zadania (R2, R4).
+8. **Normalizacja w toku i brak pozycji.** *Given* status `PENDING` (także z innej sesji), *When* okno się pokaże, *Then* „Normalizuj ponownie” jest aktywny, a potwierdzenie ma tekst dla `PENDING` (R3); po potwierdzeniu zadanie jest zerowane i uruchamiane od nowa bez drugiego zadania (R4). *Given* przepis bez pozycji `item`, *Then* przycisk jest nieaktywny z „Brak składników do normalizacji.” (R2).
 9. **Błąd uruchomienia.** *Given* potwierdzenie, *When* uruchomienie się nie powiedzie (sieć, przepis wypadł z listy), *Then* widać „Nie udało się uruchomić normalizacji.” z ponowieniem, a status i listy zostają jak przed próbą (R10).
 10. **Błąd odpytywania.** *Given* `PENDING` i trwające odpytywanie, *When* odczyt statusu się nie powiedzie, *Then* treść zostaje, odpytywanie ustaje, widać „Nie udało się odświeżyć statusu.” i „Odśwież” (R10).
 11. **Dostęp.** *Given* żądanie uruchomienia, *When* wywoła je osoba bez roli `admin` albo administrator dla przepisu prywatnego, szkicu, usuniętego lub nieistniejącego, *Then* zadanie się nie tworzy, status przepisu nie zmienia, a okno (jeśli to ono wołało) pokazuje błąd z R10 (R1).
@@ -80,7 +80,7 @@ PS-125 (okno i odczyt administracyjny), PS-204 i PS-107 (lista i wiersz wariantu
 
 ## Przypadki brzegowe
 
-- Dwa szybkie kliknięcia potwierdzenia albo dwóch administratorów jednocześnie: powstaje jedno zadanie, drugie żądanie widzi `PENDING` (R4).
+- Dwa szybkie kliknięcia potwierdzenia albo dwóch administratorów jednocześnie: powstaje jedno zadanie, drugie żądanie resetuje to samo zadanie albo, gdy worker je przetwarza od mniej niż 10 minut, nie zmienia go (R4).
 - Przepis edytowany przez autora w trakcie normalizacji: zapis przepisu zakolejkowuje własną normalizację (jedno zadanie na przepis); wynik odpowiada ostatniemu zakolejkowaniu. Okno pokazuje status z odczytu.
 - Przepis staje się prywatny lub usunięty w trakcie: odpytywanie kończy się błędem z R10; zadanie dla usuniętego przepisu worker pomija.
 - Odpowiedź odczytu z innym `recipe_id` niż w oknie albo nieczytelny zapis: jak w PS-125 — błąd z ponowieniem; stan oczekiwania nie jest zgadywany.
@@ -104,8 +104,8 @@ PS-125 (okno i odczyt administracyjny), PS-204 i PS-107 (lista i wiersz wariantu
 3. Odczyt administracyjny składników i statusu z PS-125 jest ponownie używany do odpytywania; nie ma osobnego odczytu statusu.
 4. Uruchomienie jest osobną ścieżką administracyjną w funkcji `admin` (rola z JWT, nigdy z body). Obecne RPC jest ograniczone do właściciela, a ścieżka właściciela nie zmienia zachowania. Sposób zakolejkowania ustali plan implementacji.
 5. Interwał odpytywania to ok. 5 sekund, limit ok. 2 minut; wartości są stałymi frontu, a nie ustawieniem administratora.
-6. Normalizacja dla zakolejkowanego przepisu nie zużywa kredytów AI żadnego użytkownika (dziś ich nie zużywa); koszt wywołań modelu ponosi projekt, więc obrona przed nadużyciem to przycisk nieaktywny przy `PENDING` i potwierdzenie.
-7. Zadanie jest idempotentne: przy `PENDING` kolejne żądanie nie tworzy duplikatu (jedno zadanie na przepis).
+6. Normalizacja dla zakolejkowanego przepisu nie zużywa kredytów AI żadnego użytkownika (dziś ich nie zużywa); koszt wywołań modelu ponosi projekt, więc obrona przed nadużyciem to potwierdzenie i ochrona zadania przetwarzanego od mniej niż 10 minut.
+7. Jedno zadanie na przepis: żądanie przy `PENDING` resetuje je (próby, błąd, termin), a nie dubluje. Próg 10 minut dla „w trakcie” to założenie (typowe przetwarzanie trwa sekundy); pozwala odblokować zawieszone zadanie po awarii workera.
 8. Zamknięcie okna nie przerywa zadania i nie wznawia odpytywania po ponownym otwarciu (R9); wybór: prostota, bez globalnego stanu.
 9. Nie ma trwałego dziennika działań administratora; wystarczy log operacji po stronie funkcji (identyfikator administratora, przepis, wynik zakolejkowania).
 10. Brak zmian w `GET /admin/recipes`, odczycie właściciela, kontrakcie `GET /admin/recipes/{id}/ingredients` ani w promptach AI; ewentualne nowe DTO uruchomienia trafia do `shared/contracts/types.ts`.
@@ -114,7 +114,7 @@ PS-125 (okno i odczyt administracyjny), PS-204 i PS-107 (lista i wiersz wariantu
 ### Otwarte kwestie
 
 - Worker nie ustawia statusu przepisu dla zadania „bez pozycji `item`” (zostaje `PENDING`). Historyjka omija to przez R2 i niczego w workerze nie zmienia; kwestia istnieje dla zapisów właściciela.
-- Zadanie zawieszone w stanie `RUNNING` (awaria workera) nie ma dziś odzyskiwania, więc status może pozostać `PENDING` mimo „Odśwież”; poza zakresem, do ewentualnej osobnej historyjki.
+- Zadanie zawieszone w stanie `RUNNING` (awaria workera) nie ma automatycznego odzyskiwania; administrator może je odblokować przyciskiem po 10 minutach (R4).
 - Czy zadanie ma być przypisane do administratora czy do autora przepisu (pole `user_id` w kolejce, używane tylko do logów workera) — rozstrzyga plan implementacji; wpływu na użytkownika brak.
 
 ---
@@ -128,7 +128,7 @@ Administrator, widząc w oknie „Składniki” nieprawidłowe nazwy znormalizow
 ## Definition of Done
 
 - W oknie „Składniki” działa „Normalizuj ponownie” z potwierdzeniem, odpytywaniem do ok. 2 minut i ręcznym „Odśwież”; scenariusze 1–13 spełnione od 960 px i poniżej.
-- Uruchomienie odrzuca osobę bez roli `admin` i przepis spoza publicznych nieusuniętych; przy `PENDING` nie tworzy drugiego zadania. Odczyt właściciela, jego odświeżanie i `GET /admin/recipes` bez zmian zachowania. Migracja (jeśli potrzebna) spełnia reguły `security definer` (`revoke`/`grant`, kontrola uprawnień).
+- Uruchomienie odrzuca osobę bez roli `admin` i przepis spoza publicznych nieusuniętych; przy `PENDING` resetuje istniejące zadanie, nie tworząc drugiego. Odczyt właściciela, jego odświeżanie i `GET /admin/recipes` bez zmian zachowania. Migracja (jeśli potrzebna) spełnia reguły `security definer` (`revoke`/`grant`, kontrola uprawnień).
 - Testy jednostkowe: Vitest (przycisk i jego stany, potwierdzenie, uruchomienie, odpytywanie i jego zatrzymanie, limit czasu, „Odśwież”, błędy, układ, dostępność) oraz `deno test` (uruchomienie przez admina, odmowy, idempotencja, brak zmian odczytu właściciela). Bez E2E.
 - `ng lint`, `ng build` oraz `deno lint` / `deno check` dla zmienionych funkcji przechodzą bez błędów.
 - Weryfikacja ręczna w przeglądarce: potwierdzenie i anulowanie, przejście `PENDING` → `READY`, `FAILED`, limit 2 minut z „Odśwież”, przepis bez `item`, błąd uruchomienia, szerokość poniżej 960 px. Status: `PASS`, `FAIL`, `NIE_WYKONANO` albo `WYMAGA_WERYFIKACJI`.
@@ -141,3 +141,4 @@ Administrator, widząc w oknie „Składniki” nieprawidłowe nazwy znormalizow
 | Data | Etap | Zmiana | Powód |
 |------|------|--------|-------|
 | 2026-12-04 | analiza | Utworzono historyjkę PS-126 (ponowna normalizacja z okna „Składniki”). | Zgłoszenie użytkownika i odpowiedzi z rundy 1 pytań. |
+| 2026-12-04 | implementacja | R2, R3, R4, scenariusze 3 i 8: przycisk aktywny także przy `PENDING`; żądanie resetuje zadanie (poza `RUNNING` < 10 min). | Prośba użytkownika po implementacji; próg 10 min to założenie. |

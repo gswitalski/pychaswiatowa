@@ -71,15 +71,17 @@ export class AdminRecipeIngredientsDialogComponent {
         return (
             !this.error() &&
             !this.refreshing() &&
-            (status === 'READY' || status === 'FAILED') &&
+            (status === 'READY' || status === 'FAILED' || status === 'PENDING') &&
             this.hasNormalizableItems()
         );
     };
 
+    readonly confirmationText = (): string =>
+        this.response()?.normalized_ingredients_status === 'PENDING'
+            ? 'Normalizacja już trwa. Uruchomienie jej od nowa zastąpi bieżące zadanie. Kontynuować?'
+            : 'Ponowna normalizacja zastąpi obecne nazwy. Kontynuować?';
+
     readonly normalizeButtonLabel = (): string => {
-        if (this.response()?.normalized_ingredients_status === 'PENDING') {
-            return 'Normalizacja już trwa.';
-        }
         if (!this.hasNormalizableItems()) {
             return 'Brak składników do normalizacji.';
         }

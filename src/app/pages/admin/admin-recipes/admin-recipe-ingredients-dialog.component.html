@@ -64,7 +64,8 @@
         </section>
     </div>
     @if (response()?.normalized_ingredients_status === 'READY' ||
-    response()?.normalized_ingredients_status === 'FAILED') {
+    response()?.normalized_ingredients_status === 'FAILED' ||
+    response()?.normalized_ingredients_status === 'PENDING') {
     <div class="ingredients-dialog__action">
         <button
             mat-flat-button
@@ -83,7 +84,7 @@
         aria-live="polite"
         tabindex="-1"
         (keydown.escape)="cancelConfirmation()">
-        <p>Ponowna normalizacja zastąpi obecne nazwy. Kontynuować?</p>
+        <p>{{ confirmationText() }}</p>
         <button mat-flat-button type="button" data-confirm-action (click)="normalize()">
             Normalizuj ponownie
         </button>

@@ -43,3 +43,23 @@ Odstępstwa od planu i luki testowe: nie wykonano ręcznej weryfikacji przegląd
 | npm run lint | PASS |
 | npm run test:run | PASS |
 | npm run build | PASS |
+
+## 2026-12-05 00:00 ps-api-implementer
+
+| Weryfikacja | Wynik |
+|---|---|
+| migracja lokalna `...235500_ps126_..._pending.sql` (z asercją ACL) | PASS |
+| RPC na lokalnej bazie (RETRY -> PENDING/attempts=0; świeże RUNNING bez zmian; zawieszone RUNNING -> PENDING; jedno zadanie) | PASS |
+| deno test admin (43 OK, 2 pominięte) | PASS |
+
+Uzupełnione przez orkiestratora po zmianie: przycisk aktywny także przy `PENDING`. Test RPC wykonany w transakcji z `rollback`.
+
+## 2026-12-05 00:00 ps-view-implementer
+
+| Weryfikacja | Wynik |
+|---|---|
+| npm run lint | PASS |
+| npm run test:run (admin-recipes + admin-api.service: 71 testów) | PASS |
+| npm run build | PASS |
+
+Uzupełnione przez orkiestratora; dodano 2 testy (PENDING aktywny z odrębnym tekstem potwierdzenia, blokada bez `item`). Pełny `test:run` nie był powtarzany.

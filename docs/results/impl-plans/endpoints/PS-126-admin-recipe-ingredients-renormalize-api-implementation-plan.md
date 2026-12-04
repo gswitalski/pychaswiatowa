@@ -119,3 +119,15 @@ funkcji. Nie planować E2E.
    usuniętego i nieistniejącego, a także brak zmian w endpointach właściciela.
 6. Status ręcznej weryfikacji po implementacji oznaczyć jako `PASS`, `FAIL`,
    `NIE_WYKONANO` albo `WYMAGA_WERYFIKACJI`.
+
+## Aktualizacja (2026-12-04): PENDING resetuje zadanie
+
+Zastępuje zapisy o no-opie przy `PENDING`. Nowa migracja
+`20261204235500_ps126_admin_normalized_ingredients_refresh_pending.sql`
+(`create or replace` tego samego RPC, ponowne `revoke`/`grant` i asercja
+uprawnień) resetuje zadanie (`status='PENDING'`, `attempts=0`,
+`last_error=null`, `next_run_at=now()`) również gdy przepis ma status
+`PENDING`. Wyjątek: zadanie `RUNNING` z `updated_at` młodszym niż 10 minut
+nie jest zmieniane (odpowiedź nadal `PENDING`); starsze `RUNNING` uznajemy za
+zawieszone. Kontrakt endpointu bez zmian. Czynność ręczna: sprawdzić POST przy
+`PENDING`/`RETRY` (reset prób) oraz przy świeżym `RUNNING` (bez zmian).

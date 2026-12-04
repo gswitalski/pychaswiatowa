@@ -146,6 +146,44 @@ describe('AdminRecipeIngredientsDialogComponent', () => {
         expect(fixture.componentInstance.normalizedNames()).toEqual([]);
     });
 
+    it('pozwala uruchomić normalizację od nowa przy statusie PENDING', () => {
+        api.getRecipeIngredients.mockReturnValue(
+            of(response({ normalized_ingredients_status: 'PENDING', normalized_names: [] }))
+        );
+        const fixture = TestBed.createComponent(AdminRecipeIngredientsDialogComponent);
+        fixture.detectChanges();
+
+        const button = fixture.nativeElement.querySelector('[data-normalize-action]') as HTMLButtonElement;
+        expect(button).toBeTruthy();
+        expect(button.hasAttribute('disabled')).toBe(false);
+        expect(button.textContent).toContain('Normalizuj ponownie');
+
+        button.click();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(
+            'Normalizacja już trwa. Uruchomienie jej od nowa zastąpi bieżące zadanie. Kontynuować?'
+        );
+        expect(api.normalizeRecipeIngredients).not.toHaveBeenCalled();
+
+        (fixture.nativeElement.querySelector('[data-confirm-action]') as HTMLButtonElement).click();
+        expect(api.normalizeRecipeIngredients).toHaveBeenCalledWith(42);
+    });
+
+    it('blokuje przycisk przy PENDING, gdy przepis nie ma pozycji item', () => {
+        api.getRecipeIngredients.mockReturnValue(
+            of(response({
+                normalized_ingredients_status: 'PENDING',
+                ingredients: [{ type: 'header', content: 'Warzywa' }],
+            }))
+        );
+        const fixture = TestBed.createComponent(AdminRecipeIngredientsDialogComponent);
+        fixture.detectChanges();
+
+        const button = fixture.nativeElement.querySelector('[data-normalize-action]') as HTMLButtonElement;
+        expect(button.hasAttribute('disabled')).toBe(true);
+        expect(button.textContent).toContain('Brak składników do normalizacji.');
+    });
+
     it('przy błędzie uruchomienia przywraca poprzednią treść', () => {
         api.normalizeRecipeIngredients.mockReturnValue(throwError(() => new Error('network')));
         const fixture = TestBed.createComponent(AdminRecipeIngredientsDialogComponent);

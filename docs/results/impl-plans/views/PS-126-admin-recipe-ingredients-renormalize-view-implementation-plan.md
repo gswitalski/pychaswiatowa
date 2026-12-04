@@ -139,3 +139,12 @@ testy zmienionych komponentów/serwisu, `ng lint` i `ng build`.
    przepis bez pozycji `item` i szerokość poniżej 960 px.
 4. Status ręcznej weryfikacji oznaczyć jako `PASS`, `FAIL`, `NIE_WYKONANO` albo
    `WYMAGA_WERYFIKACJI`.
+
+## Aktualizacja (2026-12-04): akcja aktywna także przy PENDING
+
+Zastępuje zapisy o nieaktywności przy `PENDING` (sekcje powyżej). `canNormalize`
+dopuszcza `PENDING` (nadal wymaga pozycji `item` i braku błędu/odświeżania);
+etykieta przycisku to zawsze „Normalizuj ponownie” lub „Brak składników do
+normalizacji.”; panel potwierdzenia przy `PENDING` ma tekst „Normalizacja już
+trwa. Uruchomienie jej od nowa zastąpi bieżące zadanie. Kontynuować?”. Testy:
+aktywny przycisk i tekst potwierdzenia dla `PENDING`; blokada bez `item`.

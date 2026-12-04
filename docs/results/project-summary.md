@@ -49,7 +49,7 @@ summary bez ponownej weryfikacji);
 | PS-123 | Okładka kolekcji ze zdjęcia przepisu (menu na szczegółach, kwadrat nagłówka, miniatura na liście i w menu bocznym, `PUT /collections/{id}/cover`) | zaimplementowane, niezweryfikowane | smoke z kontami, `deno lint` (istniejące problemy w funkcji `collections`), test w przeglądarce |
 | PS-124 | Karty kolekcji jak okładki książek kucharskich na liście „Moje kolekcje” | zakończone | — |
 | PS-125 | Przycisk „Składniki” na liście przepisów w panelu admina (dwie listy w oknie, `GET /admin/recipes/{id}/ingredients`) | zaimplementowane, niezweryfikowane | smoke z kontami admina, `deno lint` (istniejące problemy), test w przeglądarce |
-| PS-126 | Ponowna normalizacja składników z okna „Składniki” w panelu admina (przycisk z potwierdzeniem, `POST /admin/recipes/{id}/ingredients/normalize`, odpytywanie statusu) | zaimplementowane, niezweryfikowane | smoke z kontami admina, obserwacja workera (`RETRY`→`DONE`/`FAILED`), `deno lint` (istniejące problemy), test w przeglądarce |
+| PS-126 | Ponowna normalizacja składników z okna „Składniki” w panelu admina (przycisk z potwierdzeniem, także przy normalizacji w toku, `POST /admin/recipes/{id}/ingredients/normalize`, odpytywanie statusu) | zaimplementowane, niezweryfikowane | smoke z kontami admina, obserwacja workera (`RETRY`→`DONE`/`FAILED`), `deno lint` (istniejące problemy), test w przeglądarce |
 
 Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tylko dla
 `service_role`; inne funkcje admin/RPC z niepełnym `revoke` nie zostały zinwentaryzowane
