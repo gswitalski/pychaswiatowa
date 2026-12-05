@@ -21,6 +21,9 @@ import {
 import { PublicRecipeListItemDto } from '../../../../shared/contracts/types';
 import { mapPublicRecipeToCardData } from '../../shared/components/recipe-card/recipe-card.mapper';
 import { AuthService } from '../../core/services/auth.service';
+import { CollectionsApiService } from '../../core/services/collections-api.service';
+import { CollectionListItemDto } from '../../../../shared/contracts/types';
+import { FavoriteCollectionsSectionComponent } from './components/favorite-collections-section/favorite-collections-section.component';
 
 /**
  * Klucze sekcji na landing page
@@ -62,6 +65,7 @@ interface LandingSectionConfig {
         RouterLink,
         MatButtonModule,
         MatIconModule,
+        FavoriteCollectionsSectionComponent,
     ],
     templateUrl: './landing-page.component.html',
     styleUrl: './landing-page.component.scss',
@@ -71,8 +75,10 @@ export class LandingPageComponent implements OnInit {
     private readonly router = inject(Router);
     private readonly publicRecipesService = inject(PublicRecipesService);
     private readonly authService = inject(AuthService);
+    private readonly collectionsApiService = inject(CollectionsApiService);
 
     readonly isAuthenticated = this.authService.isAuthenticated;
+    readonly favoriteCollections = signal<CollectionListItemDto[] | null>(null);
     readonly showPremiumPromotion = computed(
         () => !this.authService.isAuthenticated() || this.authService.appRole() === 'user',
     );
@@ -109,8 +115,31 @@ export class LandingPageComponent implements OnInit {
     });
 
     ngOnInit(): void {
-        // Załaduj dane dla wszystkich sekcji równolegle
         this.loadAllSections();
+        this.loadFavoriteCollections();
+    }
+
+    private loadFavoriteCollections(): void {
+        if (!this.authService.isAuthenticated()) {
+            return;
+        }
+
+        this.collectionsApiService
+            .getCollections()
+            .pipe(
+                take(1),
+                catchError(() => {
+                    this.favoriteCollections.set([]);
+                    return of(null);
+                }),
+            )
+            .subscribe((collections) => {
+                if (!collections) {
+                    return;
+                }
+
+                this.favoriteCollections.set(collections.filter((collection) => collection.is_favorite));
+            });
     }
 
     /**

@@ -1,45 +1,6 @@
 <div class="collection-list">
     @for (collection of collections(); track collection.id) {
-        <article class="collection-item">
-            <a
-                [routerLink]="['/collections', collection.id]"
-                class="collection-link"
-                [attr.aria-label]="'Otwórz kolekcję ' + collection.name"
-            >
-                @if (getCoverUrl(collection); as coverUrl) {
-                    <div class="collection-photo">
-                        <img
-                            class="collection-cover-image"
-                            [src]="coverUrl"
-                            alt=""
-                            (error)="onCoverError(collection.id)"
-                        />
-                        <div class="collection-info collection-info-photo">
-                            <span class="collection-name">{{ collection.name }}</span>
-                            @if (collection.description) {
-                                <span class="collection-description">
-                                    {{ collection.description }}
-                                </span>
-                            }
-                        </div>
-                    </div>
-                } @else {
-                    <div
-                        [class]="
-                            'collection-info collection-canvas collection-canvas-' +
-                            getCanvasPaletteIndex(collection.name)
-                        "
-                    >
-                        <span class="collection-name">{{ collection.name }}</span>
-                        @if (collection.description) {
-                            <span class="collection-description">
-                                {{ collection.description }}
-                            </span>
-                        }
-                    </div>
-                }
-            </a>
-
+        <pych-collection-cookbook-card [collection]="collection">
             <div class="collection-actions">
                 <button
                     mat-icon-button
@@ -78,6 +39,6 @@
                     <mat-icon>delete</mat-icon>
                 </button>
             </div>
-        </article>
+        </pych-collection-cookbook-card>
     }
 </div>

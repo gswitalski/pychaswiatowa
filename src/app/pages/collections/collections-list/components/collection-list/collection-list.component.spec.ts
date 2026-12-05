@@ -6,9 +6,11 @@ import {
     platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SupabaseService } from '../../../../../core/services/supabase.service';
+import { CollectionCookbookCardComponent } from '../../../../../shared/components/collection-cookbook-card/collection-cookbook-card.component';
 import { CollectionListComponent } from './collection-list.component';
 
 describe('CollectionListComponent — karty kolekcji', () => {
@@ -73,12 +75,15 @@ describe('CollectionListComponent — karty kolekcji', () => {
         const canvases = fixture.nativeElement.querySelectorAll(
             '.collection-canvas',
         ) as NodeListOf<HTMLElement>;
-        const betaIndex = component.getCanvasPaletteIndex('Beta');
+        const betaCard = fixture.debugElement
+            .queryAll(By.directive(CollectionCookbookCardComponent))
+            .map((item) => item.componentInstance as CollectionCookbookCardComponent)
+            .find((card) => card.collection().name === 'Beta');
+        const betaIndex = betaCard?.getCanvasPaletteIndex('Beta');
 
         expect(canvases.length).toBe(1);
         expect(canvases[0].classList.contains(`collection-canvas-${betaIndex}`)).toBe(true);
         expect(canvases[0].classList.contains('collection-info')).toBe(true);
-        expect(component.getCanvasPaletteIndex('Beta')).toBe(betaIndex);
         expect(
             fixture.nativeElement.querySelector('.collection-canvas .collection-name'),
         ).toBeTruthy();

@@ -16,6 +16,12 @@
 
     <!-- Recipes Sections (kuratorowane listy) -->
     <div class="container">
+        @if (favoriteCollections(); as collections) {
+            @if (collections.length > 0) {
+                <pych-favorite-collections-section [collections]="collections" />
+            }
+        }
+
         <!-- Najnowsze -->
         <pych-public-recipes-section
             [title]="getSectionTitle('newest')"

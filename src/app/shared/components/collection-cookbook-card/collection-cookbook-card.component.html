@@ -1,0 +1,36 @@
+<article class="collection-item">
+    <a
+        [routerLink]="['/collections', collection().id]"
+        class="collection-link"
+        [attr.aria-label]="'Otwórz kolekcję ' + collection().name"
+    >
+        @if (collection().cover) {
+            <div class="collection-photo">
+                <pych-collection-cover [collection]="collection()" />
+                <div class="collection-info collection-info-photo">
+                    <span class="collection-name">{{ collection().name }}</span>
+                    @if (collection().description) {
+                        <span class="collection-description">
+                            {{ collection().description }}
+                        </span>
+                    }
+                </div>
+            </div>
+        } @else {
+            <div
+                [class]="
+                    'collection-info collection-canvas collection-canvas-' +
+                    getCanvasPaletteIndex(collection().name)
+                "
+            >
+                <span class="collection-name">{{ collection().name }}</span>
+                @if (collection().description) {
+                    <span class="collection-description">
+                        {{ collection().description }}
+                    </span>
+                }
+            </div>
+        }
+    </a>
+    <ng-content />
+</article>

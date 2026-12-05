@@ -1,0 +1,10 @@
+@if (coverUrl; as url) {
+    <div class="collection-cover collection-cover--photo">
+        <img class="collection-cover__image collection-cover-image" [src]="url" alt="" (error)="onImageError()" />
+    </div>
+} @else {
+    <div
+        class="collection-cover collection-canvas collection-cover--canvas collection-canvas-{{ getCanvasPaletteIndex(collection().name) }}"
+        aria-hidden="true"
+    ></div>
+}

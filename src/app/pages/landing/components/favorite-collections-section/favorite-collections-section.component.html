@@ -1,0 +1,27 @@
+<section class="favorite-collections" aria-labelledby="favorite-collections-title">
+    <h2 id="favorite-collections-title">Moje ulubione kolekcje</h2>
+
+    <div class="favorite-collections__wide" data-layout="wide">
+        @for (collection of collections(); track collection.id) {
+            <pych-collection-cookbook-card [collection]="collection" />
+        }
+    </div>
+
+    <div class="favorite-collections__narrow" data-layout="narrow">
+        @for (collection of collections(); track collection.id) {
+            <a
+                class="favorite-collection-row"
+                [routerLink]="['/collections', collection.id]"
+                [attr.aria-label]="'Otwórz kolekcję ' + collection.name"
+            >
+                <pych-collection-cover [collection]="collection" />
+                <span class="favorite-collection-row__text">
+                    <span class="favorite-collection-row__name">{{ collection.name }}</span>
+                    @if (collection.description) {
+                        <span class="favorite-collection-row__description">{{ collection.description }}</span>
+                    }
+                </span>
+            </a>
+        }
+    </div>
+</section>
