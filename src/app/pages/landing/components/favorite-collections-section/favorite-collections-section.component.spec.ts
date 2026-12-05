@@ -6,7 +6,8 @@ import {
     platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
 import { provideRouter } from '@angular/router';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SupabaseService } from '../../../../core/services/supabase.service';
 import { CollectionListItemDto } from '../../../../../../shared/contracts/types';
 import { FavoriteCollectionsSectionComponent } from './favorite-collections-section.component';
@@ -25,7 +26,7 @@ describe('FavoriteCollectionsSectionComponent', () => {
 
     beforeEach(async () => {
         await TestBed.configureTestingModule({
-            imports: [FavoriteCollectionsSectionComponent],
+            imports: [FavoriteCollectionsSectionComponent, NoopAnimationsModule],
             providers: [
                 provideRouter([]),
                 {
@@ -43,7 +44,7 @@ describe('FavoriteCollectionsSectionComponent', () => {
         const element = fixture.nativeElement as HTMLElement;
         expect(element.querySelector('h2')?.textContent).toContain('Moje ulubione kolekcje');
         expect(element.querySelectorAll('[data-layout="wide"] a').length).toBe(2);
-        expect(element.querySelectorAll('button').length).toBe(0);
+        expect(element.querySelector('button:not([aria-label^="Przewiń kolekcje"])')).toBeNull();
         expect(element.querySelector('[aria-label="Otwórz kolekcję Alfa"]')).toBeTruthy();
     });
 
@@ -53,5 +54,34 @@ describe('FavoriteCollectionsSectionComponent', () => {
         );
         expect(descriptions.length).toBe(2);
         expect(fixture.nativeElement.textContent).toContain('Opis');
+    });
+
+    it('prawa strzałka przewija kontener wide, a lewa jest ukryta na starcie', () => {
+        const element = fixture.nativeElement as HTMLElement;
+        const scroller = element.querySelector('[data-layout="wide"]') as HTMLElement;
+        const leftAtStart = element.querySelector(
+            '[aria-label="Przewiń kolekcje w lewo"]',
+        ) as HTMLButtonElement;
+
+        expect(leftAtStart.hidden).toBe(true);
+
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 800 });
+        Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 2400 });
+        Object.defineProperty(scroller, 'scrollLeft', { configurable: true, value: 0 });
+        const scrollBy = vi.fn();
+        scroller.scrollBy = scrollBy;
+
+        scroller.dispatchEvent(new Event('scroll'));
+        fixture.detectChanges();
+
+        const left = element.querySelector('[aria-label="Przewiń kolekcje w lewo"]') as HTMLButtonElement;
+        const right = element.querySelector('[aria-label="Przewiń kolekcje w prawo"]') as HTMLButtonElement;
+
+        expect(left.hidden).toBe(true);
+        expect(right.hidden).toBe(false);
+
+        right.click();
+
+        expect(scrollBy).toHaveBeenCalledWith({ left: 752, behavior: 'smooth' });
     });
 });

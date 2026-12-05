@@ -1,10 +1,39 @@
 <section class="favorite-collections" aria-labelledby="favorite-collections-title">
     <h2 id="favorite-collections-title">Moje ulubione kolekcje</h2>
 
-    <div class="favorite-collections__wide" data-layout="wide">
-        @for (collection of collections(); track collection.id) {
-            <pych-collection-cookbook-card [collection]="collection" />
-        }
+    <div class="favorite-collections__frame">
+        <button
+            mat-icon-button
+            type="button"
+            class="favorite-collections__arrow favorite-collections__arrow--prev"
+            aria-label="Przewiń kolekcje w lewo"
+            [hidden]="!canScrollLeft()"
+            (click)="scrollWide('left')"
+        >
+            <mat-icon aria-hidden="true">chevron_left</mat-icon>
+        </button>
+
+        <div
+            #wideScroller
+            class="favorite-collections__wide"
+            data-layout="wide"
+            (scroll)="updateScrollState()"
+        >
+            @for (collection of collections(); track collection.id) {
+                <pych-collection-cookbook-card [collection]="collection" />
+            }
+        </div>
+
+        <button
+            mat-icon-button
+            type="button"
+            class="favorite-collections__arrow favorite-collections__arrow--next"
+            aria-label="Przewiń kolekcje w prawo"
+            [hidden]="!canScrollRight()"
+            (click)="scrollWide('right')"
+        >
+            <mat-icon aria-hidden="true">chevron_right</mat-icon>
+        </button>
     </div>
 
     <div class="favorite-collections__narrow" data-layout="narrow">
