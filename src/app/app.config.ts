@@ -1,6 +1,7 @@
 import {
     ApplicationConfig,
     inject,
+    isDevMode,
     LOCALE_ID,
     provideAppInitializer,
     provideBrowserGlobalErrorListeners,
@@ -15,6 +16,7 @@ import { provideMarkdown } from 'ngx-markdown';
 import { routes } from './app.routes';
 import { PolishPaginatorIntl } from './core/services/polish-paginator-intl';
 import { provideAnimations } from '@angular/platform-browser/animations';
+import { provideServiceWorker } from '@angular/service-worker';
 import { AuthService } from './core/services/auth.service';
 
 registerLocaleData(localePl);
@@ -27,6 +29,10 @@ export const appConfig: ApplicationConfig = {
         provideHttpClient(),
         provideMarkdown(),
         provideRouter(routes, withInMemoryScrolling({ anchorScrolling: 'enabled' })),
+        provideServiceWorker('ngsw-worker.js', {
+            enabled: !isDevMode(),
+            registrationStrategy: 'registerWhenStable:30000',
+        }),
         { provide: LOCALE_ID, useValue: 'pl' },
         { provide: MatPaginatorIntl, useClass: PolishPaginatorIntl },
         // Initialize auth state at app startup

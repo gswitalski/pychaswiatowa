@@ -1,8 +1,14 @@
 {
     "name": "Pychaswiatowa",
     "short_name": "Pychaswiatowa",
+    "description": "Cyfrowa książka kucharska",
+    "id": "/",
+    "lang": "pl",
     "start_url": "/",
-    "display": "browser",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#05696B",
+    "theme_color": "#05696B",
     "icons": [
         {
             "src": "icons/icon-192.png",

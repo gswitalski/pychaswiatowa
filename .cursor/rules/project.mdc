@@ -29,6 +29,7 @@ Root Level:
 - ./src/assets/ - Static assets like images, fonts, and configuration files
 - ./src/environments/ - Environment-specific configuration files (dev, prod, staging)
 - ./angular.json - Angular CLI workspace configuration file
+- ./ngsw-config.json - konfiguracja Angular service workera (PWA)
 - ./package.json - Node.js dependencies and scripts configuration
 - ./tsconfig.json - TypeScript compiler configuration for the workspace
 - ./tsconfig.app.json - Application-specific TypeScript configuration
