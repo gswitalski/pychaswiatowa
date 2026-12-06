@@ -1,0 +1,98 @@
+import 'zone.js';
+import 'zone.js/testing';
+import '@angular/compiler';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { TestBed } from '@angular/core/testing';
+import {
+    BrowserDynamicTestingModule,
+    platformBrowserDynamicTesting,
+} from '@angular/platform-browser-dynamic/testing';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { of, Subject, throwError } from 'rxjs';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AdminApiService } from '../../../core/services/admin-api.service';
+import { AdminCookbookDialogComponent } from './admin-cookbook-dialog.component';
+
+describe('AdminCookbookDialogComponent', () => {
+    let api: { createCookbook: ReturnType<typeof vi.fn> };
+    let dialogRef: { close: ReturnType<typeof vi.fn> };
+
+    beforeAll(() => {
+        TestBed.resetTestEnvironment();
+        TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
+    });
+
+    beforeEach(async () => {
+        api = { createCookbook: vi.fn().mockReturnValue(of({ data: {} })) };
+        dialogRef = { close: vi.fn() };
+        await TestBed.configureTestingModule({
+            imports: [AdminCookbookDialogComponent, NoopAnimationsModule],
+            providers: [
+                { provide: AdminApiService, useValue: api },
+                { provide: MatDialogRef, useValue: dialogRef },
+                { provide: MAT_DIALOG_DATA, useValue: undefined },
+            ],
+        }).compileComponents();
+    });
+
+    function createComponent() {
+        const fixture = TestBed.createComponent(AdminCookbookDialogComponent);
+        fixture.detectChanges();
+        return fixture;
+    }
+
+    it('ma domyślne pola i nie zapisuje pustego tytułu', () => {
+        const fixture = createComponent();
+        expect(fixture.componentInstance.form.controls.isPublished.value).toBe(false);
+        expect(fixture.componentInstance.form.controls.isPromoted.value).toBe(false);
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+        expect(api.createCookbook).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.textContent).toContain('Podaj tytuł.');
+    });
+
+    it('trimuje dane, zachowuje flagi i blokuje drugie wysłanie', () => {
+        const request = new Subject<{ data: unknown }>();
+        api.createCookbook.mockReturnValue(request);
+        const fixture = createComponent();
+        fixture.componentInstance.form.patchValue({
+            title: '  Zupy  ',
+            description: '  Domowe  ',
+            isPublished: true,
+            isPromoted: true,
+        });
+        fixture.componentInstance.save();
+        fixture.componentInstance.save();
+        expect(api.createCookbook).toHaveBeenCalledTimes(1);
+        expect(api.createCookbook).toHaveBeenCalledWith({
+            title: 'Zupy',
+            description: 'Domowe',
+            is_published: true,
+            is_promoted: true,
+        });
+        request.next({ data: {} });
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('pokazuje konflikt i błąd zapisu bez zamknięcia dialogu', () => {
+        const fixture = createComponent();
+        fixture.componentInstance.form.controls.title.setValue('Zupy');
+        api.createCookbook.mockReturnValueOnce(throwError(() => ({ status: 409 })));
+        fixture.componentInstance.save();
+        expect(fixture.componentInstance.errorMessage()).toBe(
+            'Książka o tym tytule już istnieje.'
+        );
+        expect(dialogRef.close).not.toHaveBeenCalled();
+
+        api.createCookbook.mockReturnValueOnce(throwError(() => ({ status: 500 })));
+        fixture.componentInstance.save();
+        expect(fixture.componentInstance.errorMessage()).toBe('Nie udało się zapisać książki.');
+    });
+
+    it('anulowanie zamyka dialog bez zapisu', () => {
+        const fixture = createComponent();
+        fixture.componentInstance.cancel();
+        expect(dialogRef.close).toHaveBeenCalledWith();
+        expect(api.createCookbook).not.toHaveBeenCalled();
+    });
+});

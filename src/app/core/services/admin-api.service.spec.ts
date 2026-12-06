@@ -15,6 +15,8 @@ import {
     AdminRecipeIngredientsNormalizationResponseDto,
     GetAdminUsersResponseDto,
     UpdateAdminUserRoleResponseDto,
+    GetAdminCookbooksResponseDto,
+    CreateAdminCookbookResponseDto,
 } from '../../../../shared/contracts/types';
 
 interface MockSupabaseService {
@@ -123,6 +125,71 @@ describe('AdminApiService', () => {
                     })
                 )
             ).rejects.toThrow('Nie udało się pobrać listy użytkowników');
+        });
+    });
+
+    describe('cookbooks()', () => {
+        const cookbookResponse: GetAdminCookbooksResponseDto = { data: [] };
+        const createdResponse: CreateAdminCookbookResponseDto = {
+            data: {
+                id: 1,
+                title: 'Zupy',
+                description: '',
+                is_published: false,
+                is_promoted: false,
+                created_at: '2026-12-06T12:00:00.000Z',
+            },
+        };
+
+        it('wywołuje listę i tworzenie przez funkcję admin', async () => {
+            mockSupabaseService.functions.invoke
+                .mockResolvedValueOnce({ data: cookbookResponse, error: null })
+                .mockResolvedValueOnce({ data: createdResponse, error: null });
+
+            await expect(firstValueFrom(service.getCookbooks())).resolves.toEqual(cookbookResponse);
+            await expect(
+                firstValueFrom(
+                    service.createCookbook({
+                        title: ' Zupy ',
+                        description: '',
+                        is_published: false,
+                        is_promoted: true,
+                    })
+                )
+            ).resolves.toEqual(createdResponse);
+            expect(mockSupabaseService.functions.invoke).toHaveBeenNthCalledWith(
+                1,
+                'admin/cookbooks',
+                { method: 'GET' }
+            );
+            expect(mockSupabaseService.functions.invoke).toHaveBeenNthCalledWith(
+                2,
+                'admin/cookbooks',
+                {
+                    method: 'POST',
+                    body: {
+                        title: ' Zupy ',
+                        description: '',
+                        is_published: false,
+                        is_promoted: true,
+                    },
+                }
+            );
+        });
+
+        it('przekazuje błąd konfliktu oraz błąd pustej odpowiedzi', async () => {
+            mockSupabaseService.functions.invoke.mockResolvedValue({
+                data: null,
+                error: { message: 'Conflict', status: 409 },
+            });
+            await expect(firstValueFrom(service.createCookbook({ title: 'Zupy' }))).rejects.toMatchObject({
+                status: 409,
+            });
+
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: null, error: null });
+            await expect(firstValueFrom(service.getCookbooks())).rejects.toThrow(
+                'Nie udało się pobrać książek kucharskich'
+            );
         });
     });
 

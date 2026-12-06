@@ -91,6 +91,19 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"cookbooks": {
+                  Row: {
+                    "created_at": string,"created_by": string,"description": string,"id": number,"is_promoted": boolean,"is_published": boolean,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"description"?: string,"id"?: number,"is_promoted"?: boolean,"is_published"?: boolean,"title": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"description"?: string,"id"?: number,"is_promoted"?: boolean,"is_published"?: boolean,"title"?: string
+                  }
+                  Relationships: [
+                  ]
                 },"feature_flags": {
                   Row: {
                     "mode": string,"name": string,"updated_at": string

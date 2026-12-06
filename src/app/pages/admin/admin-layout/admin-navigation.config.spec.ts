@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ADMIN_NAV_ITEMS } from './admin-navigation.config';
 
 describe('ADMIN_NAV_ITEMS', () => {
-    it('zawiera pozycję przepisów publicznych', () => {
+    it('zawiera pozycję przepisów publicznych i książek kucharskich', () => {
         const item = ADMIN_NAV_ITEMS.find((navItem) => navItem.route === '/admin/recipes');
         expect(item).toMatchObject({
             label: 'Przepisy publiczne',
@@ -15,6 +15,7 @@ describe('ADMIN_NAV_ITEMS', () => {
             '/admin/dashboard',
             '/admin/users',
             '/admin/recipes',
+            '/admin/cookbooks',
         ]);
         expect(new Set(ADMIN_NAV_ITEMS.map((navItem) => navItem.route)).size).toBe(
             ADMIN_NAV_ITEMS.length
@@ -28,6 +29,11 @@ describe('ADMIN_NAV_ITEMS', () => {
             label: 'Użytkownicy',
             route: '/admin/users',
             icon: 'group',
+        });
+        expect(ADMIN_NAV_ITEMS.at(-1)).toMatchObject({
+            label: 'Książki kucharskie',
+            route: '/admin/cookbooks',
+            icon: 'menu_book',
         });
     });
 });

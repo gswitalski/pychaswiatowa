@@ -900,6 +900,34 @@ export interface AdminHealthDto {
     checked_at: string;
 }
 
+/** DTO for a single cookbook in the admin list. */
+export interface AdminCookbookDto {
+    id: number;
+    title: string;
+    description: string;
+    is_published: boolean;
+    is_promoted: boolean;
+    created_at: string;
+}
+
+/** Response for GET /admin/cookbooks. */
+export interface GetAdminCookbooksResponseDto {
+    data: AdminCookbookDto[];
+}
+
+/** Command model for POST /admin/cookbooks. */
+export interface CreateAdminCookbookCommand {
+    title: string;
+    description?: string;
+    is_published?: boolean;
+    is_promoted?: boolean;
+}
+
+/** Response for POST /admin/cookbooks. */
+export interface CreateAdminCookbookResponseDto {
+    data: AdminCookbookDto;
+}
+
 /**
  * Allowed sort fields for GET /admin/users endpoint.
  */

@@ -33,6 +33,21 @@ describe('gość na /admin/recipes', () => {
     });
 });
 
+describe('gość na /admin/cookbooks', () => {
+    it('otrzymuje przekierowanie do logowania z returnUrl', () => {
+        const guestGroup = routes.find((route) =>
+            route.children?.some((route) => route.path === 'admin/cookbooks')
+        );
+        expect(guestGroup?.canMatch).toContain(guestOnlyMatchGuard);
+        const cookbookRoute = guestGroup?.children?.find((route) => route.path === 'admin/cookbooks');
+        expect(cookbookRoute?.pathMatch).toBe('full');
+        expect(cookbookRoute?.redirectTo).toBeTypeOf('function');
+        expect((cookbookRoute?.redirectTo as () => string)()).toBe(
+            '/login?returnUrl=%2Fadmin%2Fcookbooks'
+        );
+    });
+});
+
 describe('gość na szczegółach przepisu', () => {
     it('zachowuje variant i pozostałe query params', () => {
         const recipeRoute = routes

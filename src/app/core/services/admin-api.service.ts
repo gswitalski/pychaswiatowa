@@ -5,6 +5,9 @@ import {
     AdminSummaryDto,
     AppRole,
     AdminRecipeIngredientsNormalizationResponseDto,
+    CreateAdminCookbookCommand,
+    CreateAdminCookbookResponseDto,
+    GetAdminCookbooksResponseDto,
     GetAdminRecipeIngredientsResponseDto,
     GetAdminRecipesQueryDto,
     GetAdminRecipesResponseDto,
@@ -187,6 +190,57 @@ export class AdminApiService {
 
                 if (!response.data) {
                     throw new Error('Nie udało się pobrać podsumowania panelu administracyjnego');
+                }
+
+                return response.data;
+            })
+        );
+    }
+
+    getCookbooks(): Observable<GetAdminCookbooksResponseDto> {
+        return from(
+            this.supabase.functions.invoke<GetAdminCookbooksResponseDto>('admin/cookbooks', {
+                method: 'GET',
+            })
+        ).pipe(
+            map((response) => {
+                if (response.error) {
+                    const error = new Error(
+                        response.error.message || 'Błąd pobierania książek kucharskich'
+                    ) as Error & { status?: number };
+                    error.status = this.extractStatusFromError(response.error) ?? 500;
+                    throw error;
+                }
+
+                if (!response.data) {
+                    throw new Error('Nie udało się pobrać książek kucharskich');
+                }
+
+                return response.data;
+            })
+        );
+    }
+
+    createCookbook(
+        command: CreateAdminCookbookCommand
+    ): Observable<CreateAdminCookbookResponseDto> {
+        return from(
+            this.supabase.functions.invoke<CreateAdminCookbookResponseDto>('admin/cookbooks', {
+                method: 'POST',
+                body: command,
+            })
+        ).pipe(
+            map((response) => {
+                if (response.error) {
+                    const error = new Error(
+                        response.error.message || 'Błąd zapisywania książki kucharskiej'
+                    ) as Error & { status?: number };
+                    error.status = this.extractStatusFromError(response.error) ?? 500;
+                    throw error;
+                }
+
+                if (!response.data) {
+                    throw new Error('Nie udało się zapisać książki kucharskiej');
                 }
 
                 return response.data;

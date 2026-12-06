@@ -1,0 +1,52 @@
+<section class="admin-cookbooks-page" aria-labelledby="cookbooks-title">
+    <header class="page-header">
+        <h1 id="cookbooks-title">{{ title }}</h1>
+        <button
+            #createButton
+            mat-flat-button
+            color="primary"
+            type="button"
+            (click)="openCreateDialog(createButton)"
+        >
+            <mat-icon aria-hidden="true">add</mat-icon>
+            Dodaj książkę
+        </button>
+    </header>
+
+    @if (isInitialLoading()) {
+        <p class="status-message" role="status" aria-live="polite">Ładowanie książek...</p>
+    } @else if (errorMessage()) {
+        <div class="status-message error-message" role="alert" aria-live="assertive">
+            <p>{{ errorMessage() }}</p>
+            <button mat-stroked-button type="button" (click)="retry()">Ponów</button>
+        </div>
+    } @else if (rows().length === 0) {
+        <p class="status-message" role="status" aria-live="polite">
+            Nie ma jeszcze książek kucharskich.
+        </p>
+    } @else {
+        <div class="table-wrapper" [class.refreshing]="isRefreshing()">
+            <table aria-label="Lista książek kucharskich">
+                <caption class="visually-hidden">Lista książek kucharskich</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Tytuł</th>
+                        <th scope="col">Opis</th>
+                        <th scope="col">Opublikowana</th>
+                        <th scope="col">Promowana</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of rows(); track row.id) {
+                        <tr>
+                            <td>{{ row.title }}</td>
+                            <td>{{ row.description }}</td>
+                            <td>{{ row.is_published ? 'Tak' : 'Nie' }}</td>
+                            <td>{{ row.is_promoted ? 'Tak' : 'Nie' }}</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

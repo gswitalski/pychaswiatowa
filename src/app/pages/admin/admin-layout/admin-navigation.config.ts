@@ -25,4 +25,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItemVm[] = [
         matchingRoutes: ['/admin/recipes'],
         ariaLabel: 'Przejdź do sekcji przepisów publicznych',
     },
+    {
+        label: 'Książki kucharskie',
+        route: '/admin/cookbooks',
+        icon: 'menu_book',
+        matchMode: 'exact',
+        matchingRoutes: ['/admin/cookbooks'],
+        ariaLabel: 'Przejdź do sekcji książek kucharskich',
+    },
 ];

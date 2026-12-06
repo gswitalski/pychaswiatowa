@@ -19,6 +19,8 @@ import {
     type AdminHealthDto,
     type AdminSummaryDto,
     getAdminHealth,
+    createAdminCookbook,
+    getAdminCookbooks,
     getAdminSummary,
     getAdminUsers,
     updateUserRole,
@@ -26,6 +28,9 @@ import {
 import {
     type GetAdminUsersResponseDto,
     parseAndValidateAdminUserRoleBody,
+    parseAndValidateAdminCookbookBody,
+    type CreateAdminCookbookResponseDto,
+    type GetAdminCookbooksResponseDto,
     type UpdateAdminUserRoleResponseDto,
     validateAdminUserRoleParams,
     validateAdminUsersQuery,
@@ -110,6 +115,36 @@ export async function handleGetAdminUsers(req: Request): Promise<Response> {
     }
 }
 
+export async function handleGetAdminCookbooks(req: Request): Promise<Response> {
+    try {
+        const { userId } = await requireAdminContext(req);
+        const response: GetAdminCookbooksResponseDto = await getAdminCookbooks();
+        logger.info("[admin] GET /admin/cookbooks completed", { userId });
+        return createSuccessResponse(response);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+export async function handlePostAdminCookbook(req: Request): Promise<Response> {
+    try {
+        const { userId } = await requireAdminContext(req);
+        const command = await parseAndValidateAdminCookbookBody(req);
+        const response: CreateAdminCookbookResponseDto =
+            await createAdminCookbook({
+                adminUserId: userId,
+                command,
+            });
+        logger.info("[admin] POST /admin/cookbooks completed", {
+            userId,
+            cookbookId: response.data.id,
+        });
+        return createSuccessResponse(response, 201);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
 export async function handlePatchAdminUserRole(
     req: Request,
     targetUserId: string,
@@ -185,6 +220,16 @@ export async function adminRouter(req: Request): Promise<Response> {
             return handleGetAdminUsers(req);
         }
         return createMethodNotAllowedResponse(method, "GET, OPTIONS");
+    }
+
+    if (subPath === "/cookbooks") {
+        if (method === "GET") {
+            return handleGetAdminCookbooks(req);
+        }
+        if (method === "POST") {
+            return handlePostAdminCookbook(req);
+        }
+        return createMethodNotAllowedResponse(method, "GET, POST, OPTIONS");
     }
 
     const recipeIngredientsNormalizeMatch = subPath.match(

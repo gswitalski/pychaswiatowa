@@ -1,0 +1,31 @@
+mat-dialog-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: min(420px, 70vw);
+    max-height: none;
+    overflow: visible;
+}
+
+::ng-deep .cdk-overlay-pane.admin-cookbook-dialog {
+    .mat-mdc-dialog-container,
+    .mat-mdc-dialog-inner-container,
+    .mat-mdc-dialog-surface {
+        height: auto;
+        max-height: calc(100dvh - 32px);
+    }
+
+    .mat-mdc-dialog-surface {
+        overflow-y: auto;
+    }
+}
+
+.form-error {
+    color: var(--mat-sys-error);
+}
+
+@media (max-width: 600px) {
+    mat-dialog-content {
+        min-width: 0;
+    }
+}

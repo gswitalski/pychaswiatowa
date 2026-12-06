@@ -110,7 +110,7 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 ## Trasy frontendu (`path` z plików `*.routes.ts`, bez zagnieżdżenia)
 
 - `src/app/app.routes.ts`: (root), explore, pricing, checkout/success, checkout/cancel, checkout, legal/subscription, legal/terms, legal/privacy, legal/publisher, dashboard, my-recipies, my-recipes, recipes, collections, shopping, admin, settings, register, register/verify-sent, login, auth/callback, auth/complete-profile, email-confirmed, email-confirmation-invalid, forbidden, admin/dashboard, admin/users, admin/recipes, recipes/:id
-- `src/app/pages/admin/admin.routes.ts`: (root), dashboard, users, recipes
+- `src/app/pages/admin/admin.routes.ts`: (root), dashboard, users, recipes, cookbooks
 - `src/app/pages/collections/collections.routes.ts`: (root), :id
 - `src/app/pages/recipes/recipes.routes.ts`: (root), new, start, assist, import, :id/edit/assist, :id/edit
 
@@ -128,11 +128,11 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ## Strony (`src/app/pages`): admin, auth, checkout, collections, dashboard, explore, forbidden, landing, legal, login, pricing, recipes, register, settings, shopping
 
-## Migracje: 112 plików, ostatnie 5
+## Migracje: 113 plików, ostatnie 5
 
-- `20261203214500_ps121_collection_favorite.sql`
 - `20261203220000_ps123_collection_cover.sql`
 - `20261204183400_enqueue_normalized_ingredients_refresh_user_id.sql`
 - `20261204230000_ps126_admin_normalized_ingredients_refresh.sql`
 - `20261204235500_ps126_admin_normalized_ingredients_refresh_pending.sql`
+- `20261206153000_ps130_admin_cookbooks.sql`
 

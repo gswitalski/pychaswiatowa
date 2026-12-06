@@ -1,0 +1,41 @@
+<h2 mat-dialog-title>Nowa książka</h2>
+<form [formGroup]="form" (ngSubmit)="save()">
+    <mat-dialog-content>
+        <mat-form-field appearance="outline">
+            <mat-label>Tytuł</mat-label>
+            <input matInput formControlName="title" maxlength="100" />
+            @if (form.controls.title.hasError('required')) {
+                <mat-error>Podaj tytuł.</mat-error>
+            } @else if (form.controls.title.hasError('maxlength')) {
+                <mat-error>Tytuł może mieć najwyżej 100 znaków.</mat-error>
+            }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+            <mat-label>Opis (opcjonalny)</mat-label>
+            <textarea matInput formControlName="description" maxlength="500" rows="4"></textarea>
+            @if (form.controls.description.hasError('maxlength')) {
+                <mat-error>Opis może mieć najwyżej 500 znaków.</mat-error>
+            }
+        </mat-form-field>
+
+        <mat-checkbox formControlName="isPublished">Opublikowana</mat-checkbox>
+        <mat-checkbox formControlName="isPromoted">Promowana</mat-checkbox>
+
+        @if (errorMessage()) {
+            <p class="form-error" role="alert" aria-live="assertive">{{ errorMessage() }}</p>
+        }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+        <button mat-button type="button" (click)="cancel()" [disabled]="isSaving()">Anuluj</button>
+        <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            [disabled]="isSaving()"
+            [attr.aria-busy]="isSaving()"
+        >
+            {{ isSaving() ? 'Zapisywanie...' : 'Zapisz' }}
+        </button>
+    </mat-dialog-actions>
+</form>

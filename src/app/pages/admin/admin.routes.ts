@@ -34,6 +34,13 @@ export const adminRoutes: Routes = [
                         (m) => m.AdminRecipesPageComponent
                     ),
             },
+            {
+                path: 'cookbooks',
+                loadComponent: () =>
+                    import('./admin-cookbooks/admin-cookbooks-page.component').then(
+                        (m) => m.AdminCookbooksPageComponent
+                    ),
+            },
         ],
     },
 ];

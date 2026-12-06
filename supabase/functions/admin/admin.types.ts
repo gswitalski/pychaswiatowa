@@ -79,6 +79,30 @@ export interface UpdateAdminUserAiCreditsResponseDto {
     updated_at: string | null;
 }
 
+export interface AdminCookbookDto {
+    id: number;
+    title: string;
+    description: string;
+    is_published: boolean;
+    is_promoted: boolean;
+    created_at: string;
+}
+
+export interface GetAdminCookbooksResponseDto {
+    data: AdminCookbookDto[];
+}
+
+export interface CreateAdminCookbookCommand {
+    title: string;
+    description: string;
+    is_published: boolean;
+    is_promoted: boolean;
+}
+
+export interface CreateAdminCookbookResponseDto {
+    data: AdminCookbookDto;
+}
+
 const APP_ROLES = ["user", "premium", "admin"] as const;
 const MAX_SMALLINT = 32767;
 
@@ -136,6 +160,48 @@ export const AdminUserAiCreditsBodySchema = z.object({
         });
     }
 });
+
+export const AdminCookbookBodySchema = z.object({
+    title: z.string()
+        .trim()
+        .min(1, "Podaj tytuł.")
+        .max(100, "Tytuł może mieć najwyżej 100 znaków."),
+    description: z.string()
+        .trim()
+        .max(500, "Opis może mieć najwyżej 500 znaków.")
+        .optional()
+        .transform((value) => value ?? ""),
+    is_published: z.boolean().optional().default(false),
+    is_promoted: z.boolean().optional().default(false),
+}).strict();
+
+export async function parseAndValidateAdminCookbookBody(
+    req: Request,
+): Promise<CreateAdminCookbookCommand> {
+    let body: unknown;
+    try {
+        body = await req.json();
+    } catch {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Nieprawidłowe dane żądania.",
+        );
+    }
+
+    const validationResult = AdminCookbookBodySchema.safeParse(body);
+    if (!validationResult.success) {
+        logger.warn("[admin] Invalid cookbook body", {
+            issues: validationResult.error.issues,
+        });
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            validationResult.error.issues[0]?.message ??
+                "Nieprawidłowe dane książki kucharskiej.",
+        );
+    }
+
+    return validationResult.data;
+}
 
 export function validateAdminUserRoleParams(userId: string): string {
     const validationResult = AdminUserRoleParamsSchema.safeParse(userId);

@@ -11,12 +11,42 @@ import { syncAiCreditsForRole } from "../_shared/ai-credits-sync.ts";
 import {
     ADMIN_USERS_SORT_FIELDS,
     type AdminUserListItemDto,
+    type AdminCookbookDto,
+    type CreateAdminCookbookCommand,
+    type CreateAdminCookbookResponseDto,
+    type GetAdminCookbooksResponseDto,
     type AdminUsersSortBy,
     type GetAdminUsersQueryDto,
     type GetAdminUsersResponseDto,
     type SortDirection,
     type UpdateAdminUserRoleResponseDto,
 } from "./admin.types.ts";
+
+const ADMIN_COOKBOOK_SELECT =
+    "id, title, description, is_published, is_promoted, created_at";
+
+interface AdminCookbookRow {
+    id: number | string | null;
+    title: string | null;
+    description: string | null;
+    is_published: boolean | null;
+    is_promoted: boolean | null;
+    created_at: string | null;
+}
+
+interface AdminCookbookQuery extends PromiseLike<{
+    data: AdminCookbookRow[] | AdminCookbookRow | null;
+    error: RpcErrorShape | null;
+}> {
+    select(columns: string): AdminCookbookQuery;
+    order(column: string, options: { ascending: boolean }): AdminCookbookQuery;
+    insert(values: Record<string, unknown>): AdminCookbookQuery;
+    single(): Promise<{ data: AdminCookbookRow | null; error: RpcErrorShape | null }>;
+}
+
+export interface AdminCookbookClient {
+    from(table: string): AdminCookbookQuery;
+}
 
 const DEFAULT_ADMIN_USERS_PAGE = 1;
 const DEFAULT_ADMIN_USERS_PAGE_SIZE = 25;
@@ -106,6 +136,28 @@ function toSafeNonNegativeNumber(value: number | string | null): number {
     }
 
     return Math.max(0, Math.floor(parsed));
+}
+
+function mapCookbookRow(row: AdminCookbookRow): AdminCookbookDto {
+    if (
+        row.id === null || row.title === null || row.description === null ||
+        row.is_published === null || row.is_promoted === null ||
+        row.created_at === null
+    ) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Invalid cookbook row received from database",
+        );
+    }
+
+    return {
+        id: typeof row.id === "number" ? row.id : Number(row.id),
+        title: row.title,
+        description: row.description,
+        is_published: row.is_published,
+        is_promoted: row.is_promoted,
+        created_at: row.created_at,
+    };
 }
 
 function normalizeAdminUsersQuery(
@@ -300,6 +352,78 @@ export async function getAdminHealth(): Promise<AdminHealthDto> {
         status: "ok",
         checked_at: new Date().toISOString(),
     };
+}
+
+export async function getAdminCookbooks(params: {
+    client?: AdminCookbookClient;
+} = {}): Promise<GetAdminCookbooksResponseDto> {
+    const client = params.client ??
+        (createServiceRoleClient() as unknown as AdminCookbookClient);
+    const { data, error } = await client
+        .from("cookbooks")
+        .select(ADMIN_COOKBOOK_SELECT)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
+
+    if (error) {
+        logger.error("[admin] Failed to fetch cookbooks", {
+            errorCode: error.code,
+            errorMessage: error.message,
+        });
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Failed to fetch admin cookbooks",
+        );
+    }
+
+    const rows = (data ?? []) as unknown as AdminCookbookRow[];
+    return { data: rows.map(mapCookbookRow) };
+}
+
+export async function createAdminCookbook(params: {
+    adminUserId: string;
+    command: CreateAdminCookbookCommand;
+    client?: AdminCookbookClient;
+}): Promise<CreateAdminCookbookResponseDto> {
+    const client = params.client ??
+        (createServiceRoleClient() as unknown as AdminCookbookClient);
+    const { data, error } = await client
+        .from("cookbooks")
+        .insert({
+            title: params.command.title,
+            description: params.command.description,
+            is_published: params.command.is_published,
+            is_promoted: params.command.is_promoted,
+            created_by: params.adminUserId,
+        })
+        .select(ADMIN_COOKBOOK_SELECT)
+        .single();
+
+    if (error) {
+        if (error.code === "23505") {
+            throw new ApplicationError(
+                "CONFLICT",
+                "Książka o tym tytule już istnieje.",
+            );
+        }
+        logger.error("[admin] Failed to create cookbook", {
+            errorCode: error.code,
+            errorMessage: error.message,
+        });
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Failed to create admin cookbook",
+        );
+    }
+
+    if (!data) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Empty cookbook insert response",
+        );
+    }
+
+    return { data: mapCookbookRow(data) };
 }
 
 export async function getAdminUsers(

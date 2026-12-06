@@ -409,6 +409,14 @@ export const routes: Routes = [
                 pathMatch: 'full',
             },
             {
+                path: 'admin/cookbooks',
+                redirectTo: () => {
+                    // Redirect guests to login with return URL
+                    return '/login?returnUrl=%2Fadmin%2Fcookbooks';
+                },
+                pathMatch: 'full',
+            },
+            {
                 path: 'recipes/:id',
                 redirectTo: (route) => {
                     // Przekierowanie ze starej ścieżki /recipes/:id na /explore/recipes/:id dla gości
