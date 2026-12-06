@@ -1,0 +1,247 @@
+import 'zone.js';
+import 'zone.js/testing';
+import '@angular/compiler';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { TestBed } from '@angular/core/testing';
+import {
+    BrowserDynamicTestingModule,
+    platformBrowserDynamicTesting,
+} from '@angular/platform-browser-dynamic/testing';
+import { ActivatedRoute, Router } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { of, Subject, throwError } from 'rxjs';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CdkDragDrop } from '@angular/cdk/drag-drop';
+import type {
+    AdminCookbookDto,
+    AdminCookbookRecipeDto,
+} from '../../../../../shared/contracts/types';
+import { AdminApiService } from '../../../core/services/admin-api.service';
+import { AdminCookbookDetailPageComponent } from './admin-cookbook-detail-page.component';
+
+const cookbook: AdminCookbookDto = {
+    id: 7,
+    title: 'Zupy',
+    description: 'Domowe przepisy',
+    is_published: false,
+    is_promoted: true,
+    created_at: '2026-12-06T12:00:00.000Z',
+};
+
+const recipe = (id: number, title = `Przepis ${id}`): AdminCookbookRecipeDto => ({
+    recipe_id: id,
+    title,
+    variant_name: null,
+    author_username: null,
+    is_public: true,
+    is_deleted: false,
+    position: id,
+});
+
+describe('AdminCookbookDetailPageComponent', () => {
+    let api: Record<string, ReturnType<typeof vi.fn>>;
+    let router: {
+        navigate: ReturnType<typeof vi.fn>;
+        createUrlTree: ReturnType<typeof vi.fn>;
+        serializeUrl: ReturnType<typeof vi.fn>;
+        events: ReturnType<typeof of>;
+    };
+    let dialog: { open: ReturnType<typeof vi.fn> };
+    let afterClosed: Subject<unknown>;
+    let route: { snapshot: { paramMap: Map<string, string> } };
+
+    beforeAll(() => {
+        TestBed.resetTestEnvironment();
+        TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
+    });
+
+    beforeEach(async () => {
+        afterClosed = new Subject();
+        api = {
+            getCookbookDetails: vi.fn().mockReturnValue(of({
+                data: { cookbook, recipes: [recipe(1), recipe(2)] },
+            })),
+            removeCookbookRecipe: vi.fn().mockReturnValue(of({})),
+            reorderCookbookRecipes: vi.fn().mockReturnValue(of({})),
+            searchCookbookRecipes: vi.fn(),
+            addCookbookRecipes: vi.fn(),
+        };
+        router = {
+            navigate: vi.fn(),
+            createUrlTree: vi.fn().mockReturnValue('/admin/cookbooks'),
+            serializeUrl: vi.fn().mockReturnValue('/admin/cookbooks'),
+            events: of(),
+        };
+        route = { snapshot: { paramMap: new Map([['id', '7']]) } };
+        dialog = {
+            open: vi.fn().mockReturnValue({ afterClosed: () => afterClosed }),
+        };
+        await TestBed.configureTestingModule({
+            imports: [AdminCookbookDetailPageComponent, NoopAnimationsModule],
+            providers: [
+                { provide: AdminApiService, useValue: api },
+                { provide: ActivatedRoute, useValue: route },
+                { provide: Router, useValue: router },
+                { provide: MatDialog, useValue: dialog },
+            ],
+        }).compileComponents();
+    });
+
+    function createComponent() {
+        const fixture = TestBed.createComponent(AdminCookbookDetailPageComponent);
+        (fixture.componentInstance as unknown as { dialog: typeof dialog }).dialog = dialog;
+        fixture.detectChanges();
+        return fixture;
+    }
+
+    it('pokazuje metadane readonly, flagi i dostępne statusy przepisów', () => {
+        api.getCookbookDetails.mockReturnValueOnce(of({
+            data: {
+                cookbook,
+                recipes: [
+                    { ...recipe(1), variant_name: null, author_username: null },
+                    { ...recipe(2), is_public: false },
+                    { ...recipe(3), is_deleted: true, is_public: false },
+                ],
+            },
+        }));
+        const fixture = createComponent();
+        const text = fixture.nativeElement.textContent;
+        expect(text).toContain('Domowe przepisy');
+        expect(text).toContain('Wróć do listy książek');
+        expect(text).toContain('Dodaj przepisy do książki');
+        expect(text).not.toContain('Opublikowana:');
+        expect(text).not.toContain('Promowana:');
+        const flags = fixture.nativeElement.querySelectorAll('.flag');
+        expect(flags[0].textContent).toContain('Opublikowana');
+        expect(flags[0].classList.contains('flag-on')).toBe(false);
+        expect(flags[0].getAttribute('aria-label')).toBe('Książka jest szkicem');
+        expect(flags[1].textContent).toContain('Promowana');
+        expect(flags[1].classList.contains('flag-on')).toBe(true);
+        expect(flags[1].getAttribute('aria-label')).toBe('Książka jest promowana');
+        expect(text).toContain('Podstawowa');
+        expect(text).toContain('Nieznany autor');
+        expect(text).toContain('Przepis nie jest już publiczny');
+        expect(text).toContain('Przepis został usunięty');
+        expect(fixture.nativeElement.querySelectorAll('input, select').length).toBe(0);
+        expect(fixture.nativeElement.textContent).not.toContain('W górę');
+        expect(fixture.nativeElement.textContent).not.toContain('W dół');
+        expect(fixture.nativeElement.querySelector('[aria-label="Przesuń w górę: Przepis 1 · Podstawowa"]')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('[aria-label="Przesuń w dół: Przepis 2 · Podstawowa"]')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('a[href="/explore/recipes/1-przepis-1"]')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('a[href="/explore/recipes/2-przepis-2"]')).toBeNull();
+    });
+
+    it('obsługuje loading, pustkę, błąd z retry i nieprawidłowe id', () => {
+        const pending = new Subject<unknown>();
+        api.getCookbookDetails.mockReturnValueOnce(pending);
+        const loading = createComponent();
+        expect(loading.nativeElement.textContent).toContain('Ładowanie książki...');
+        expect(loading.nativeElement.querySelector('button[disabled]')).toBeTruthy();
+
+        api.getCookbookDetails.mockReturnValueOnce(of({ data: { cookbook, recipes: [] } }));
+        pending.error({ status: 500 });
+        loading.componentInstance.load();
+        loading.detectChanges();
+        expect(loading.nativeElement.textContent).toContain('Ta książka nie ma jeszcze przepisów.');
+
+        const failed = createComponent();
+        api.getCookbookDetails.mockReturnValueOnce(throwError(() => ({ status: 500 })));
+        failed.componentInstance.load();
+        failed.detectChanges();
+        expect(failed.nativeElement.textContent).toContain('Nie udało się wczytać książki.');
+        expect(failed.nativeElement.textContent).toContain('Ponów');
+
+    });
+
+    it('kieruje 401 i 403 oraz nie wchodzi dla niepoprawnego id', () => {
+        api.getCookbookDetails.mockReturnValueOnce(throwError(() => ({ status: 401 })));
+        createComponent();
+        expect(router.navigate).toHaveBeenCalledWith(['/login'], {
+            queryParams: { returnUrl: '/admin/cookbooks/7' },
+        });
+
+        api.getCookbookDetails.mockReturnValueOnce(throwError(() => ({ status: 403 })));
+        const forbidden = createComponent();
+        expect(router.navigate).toHaveBeenCalledWith(['/forbidden']);
+        expect(forbidden.componentInstance.cookbook()).toBeNull();
+
+        route.snapshot.paramMap = new Map([['id', 'abc']]);
+        const invalid = TestBed.createComponent(AdminCookbookDetailPageComponent);
+        invalid.detectChanges();
+        expect(api.getCookbookDetails).toHaveBeenCalledTimes(2);
+        expect(invalid.nativeElement.textContent).toContain('Nie znaleziono książki.');
+    });
+
+    it('ignoruje spóźnioną odpowiedź i potwierdza dialog usunięcia', () => {
+        const first = new Subject<{ data: { cookbook: AdminCookbookDto; recipes: AdminCookbookRecipeDto[] } }>();
+        const second = new Subject<{ data: { cookbook: AdminCookbookDto; recipes: AdminCookbookRecipeDto[] } }>();
+        api.getCookbookDetails.mockReturnValueOnce(first).mockReturnValueOnce(second);
+        const fixture = createComponent();
+        fixture.componentInstance.load();
+        second.next({ data: { cookbook, recipes: [recipe(2)] } });
+        first.next({ data: { cookbook, recipes: [recipe(1)] } });
+        expect(fixture.componentInstance.recipes().map((item) => item.recipe_id)).toEqual([2]);
+
+        fixture.componentInstance.remove(recipe(2));
+        expect(dialog.open).toHaveBeenCalled();
+        afterClosed.next(true);
+        expect(api.removeCookbookRecipe).toHaveBeenCalledWith(7, 2);
+        expect(fixture.componentInstance.recipes()).toEqual([]);
+    });
+
+    it('usuwa tylko wskazany wiersz i pokazuje błąd usuwania', () => {
+        const fixture = createComponent();
+        fixture.componentInstance.recipes.set([recipe(1), recipe(2)]);
+        fixture.componentInstance.remove(recipe(1));
+        afterClosed.next(false);
+        expect(api.removeCookbookRecipe).not.toHaveBeenCalled();
+
+        fixture.componentInstance.remove(recipe(1));
+        afterClosed.next(true);
+        expect(fixture.componentInstance.recipes().map((item) => item.recipe_id)).toEqual([2]);
+
+        afterClosed = new Subject();
+        dialog.open.mockReturnValue({ afterClosed: () => afterClosed });
+        api.removeCookbookRecipe.mockReturnValueOnce(throwError(() => new Error('fail')));
+        fixture.componentInstance.remove(recipe(2));
+        afterClosed.next(true);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.message()).toBe('Nie udało się usunąć przepisu z książki.');
+    });
+
+    it('przesuwa elementy, blokuje skrajne pozycje i wykonuje rollback', () => {
+        const fixture = createComponent();
+        const items = [recipe(1), recipe(2), recipe(3)];
+        fixture.componentInstance.recipes.set(items);
+        fixture.componentInstance.move(items[0], -1);
+        expect(api.reorderCookbookRecipes).not.toHaveBeenCalled();
+        fixture.componentInstance.move(items[1], -1);
+        expect(api.reorderCookbookRecipes).toHaveBeenCalledWith(7, { recipe_ids: [2, 1, 3] });
+        expect(fixture.componentInstance.recipes().map((item) => item.recipe_id)).toEqual([2, 1, 3]);
+
+        const failed = new Subject<unknown>();
+        api.reorderCookbookRecipes.mockReturnValueOnce(failed);
+        fixture.componentInstance.move(fixture.componentInstance.recipes()[0], 1);
+        expect(fixture.componentInstance.recipes().map((item) => item.recipe_id)).toEqual([1, 2, 3]);
+        failed.error(new Error('fail'));
+        expect(fixture.componentInstance.recipes().map((item) => item.recipe_id)).toEqual([2, 1, 3]);
+        expect(fixture.componentInstance.message()).toBe('Nie udało się zapisać kolejności.');
+
+        fixture.componentInstance.drop({
+            previousIndex: 0,
+            currentIndex: 0,
+        } as CdkDragDrop<AdminCookbookRecipeDto[]>);
+        expect(api.reorderCookbookRecipes).toHaveBeenCalledTimes(2);
+    });
+
+    it('po dodaniu ogłasza sukces, gdy spis się odświeży', () => {
+        const fixture = createComponent();
+        const button = fixture.nativeElement.querySelector('button');
+        fixture.componentInstance.openAddDialog(button);
+        afterClosed.next({ added: true });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Dodano przepisy.');
+        expect(fixture.componentInstance.cookbook()?.is_published).toBe(false);
+    });
+});

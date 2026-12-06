@@ -20,6 +20,13 @@ import {
     type GetAdminUsersResponseDto,
     type SortDirection,
     type UpdateAdminUserRoleResponseDto,
+    type AdminCookbookDetailsDto,
+    type AdminCookbookRecipeDto,
+    type AdminCookbookRecipeSearchDto,
+    type AddAdminCookbookRecipesCommand,
+    type AddAdminCookbookRecipesResponseDto,
+    type ReorderAdminCookbookRecipesCommand,
+    type SearchAdminCookbookRecipesResponseDto,
 } from "./admin.types.ts";
 
 const ADMIN_COOKBOOK_SELECT =
@@ -41,12 +48,21 @@ interface AdminCookbookQuery extends PromiseLike<{
     select(columns: string): AdminCookbookQuery;
     order(column: string, options: { ascending: boolean }): AdminCookbookQuery;
     insert(values: Record<string, unknown>): AdminCookbookQuery;
+    eq(column: string, value: unknown): AdminCookbookQuery;
     single(): Promise<{ data: AdminCookbookRow | null; error: RpcErrorShape | null }>;
 }
 
 export interface AdminCookbookClient {
     from(table: string): AdminCookbookQuery;
+    rpc?: (
+        functionName: string,
+        args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: RpcErrorShape | null }>;
 }
+
+type AdminCookbookRpcClient = AdminCookbookClient & {
+    rpc: NonNullable<AdminCookbookClient["rpc"]>;
+};
 
 const DEFAULT_ADMIN_USERS_PAGE = 1;
 const DEFAULT_ADMIN_USERS_PAGE_SIZE = 25;
@@ -504,4 +520,193 @@ export async function updateUserRole(params: {
     return {
         user: mapAdminUpdateUserRoleRowToDto(rows[0]),
     };
+}
+
+interface AdminCookbookRecipeRpcRow {
+    recipe_id: number | string;
+    title: string | null;
+    variant_name: string | null;
+    author_username: string | null;
+    is_public: boolean;
+    is_deleted: boolean;
+    position: number | string;
+}
+
+function mapCookbookRecipe(row: AdminCookbookRecipeRpcRow): AdminCookbookRecipeDto {
+    return {
+        recipe_id: Number(row.recipe_id),
+        title: row.title,
+        variant_name: row.variant_name,
+        author_username: row.author_username,
+        is_public: row.is_public,
+        is_deleted: row.is_deleted,
+        position: Number(row.position),
+    };
+}
+
+function mapRpcDomainError(error: RpcErrorShape, fallback: string): never {
+    const message = error.message ?? "";
+    if (message.includes("NOT_FOUND")) {
+        throw new ApplicationError("NOT_FOUND", "Nie znaleziono książki.");
+    }
+    if (message.includes("VALIDATION_ERROR")) {
+        throw new ApplicationError("VALIDATION_ERROR", "Nieprawidłowa lista przepisów.");
+    }
+    if (message.includes("CONFLICT")) {
+        throw new ApplicationError("CONFLICT", fallback);
+    }
+    logger.error("[admin] Cookbook RPC failed", { errorCode: error.code, message });
+    throw new ApplicationError("INTERNAL_ERROR", fallback);
+}
+
+function cookbookClient(): AdminCookbookClient & {
+    rpc: NonNullable<AdminCookbookClient["rpc"]>;
+} {
+    return createServiceRoleClient() as unknown as AdminCookbookClient & {
+        rpc: NonNullable<AdminCookbookClient["rpc"]>;
+    };
+}
+
+function mapCookbookDetails(raw: unknown): AdminCookbookDetailsDto {
+    if (!raw || typeof raw !== "object") {
+        throw new ApplicationError("INTERNAL_ERROR", "Nieprawidłowa odpowiedź książki.");
+    }
+    const value = raw as {
+        cookbook?: AdminCookbookRow;
+        recipes?: AdminCookbookRecipeRpcRow[];
+    };
+    if (!value.cookbook || !Array.isArray(value.recipes)) {
+        throw new ApplicationError("INTERNAL_ERROR", "Nieprawidłowa odpowiedź książki.");
+    }
+    return {
+        cookbook: mapCookbookRow(value.cookbook),
+        recipes: value.recipes.map(mapCookbookRecipe),
+    };
+}
+
+export async function getAdminCookbookDetails(params: {
+    cookbookId: number;
+    client?: AdminCookbookClient;
+}): Promise<AdminCookbookDetailsDto> {
+    const client = (params.client ?? cookbookClient()) as AdminCookbookRpcClient;
+    const { data, error } = await client.rpc(
+        "admin_get_cookbook_with_recipes",
+        { p_cookbook_id: params.cookbookId },
+    );
+    if (error) {
+        mapRpcDomainError(error, "Nie udało się wczytać książki.");
+    }
+    return mapCookbookDetails(data);
+}
+
+export async function searchAdminCookbookRecipes(params: {
+    cookbookId: number;
+    title: string;
+    client?: AdminCookbookClient;
+}): Promise<SearchAdminCookbookRecipesResponseDto> {
+    const client = (params.client ?? cookbookClient()) as AdminCookbookRpcClient;
+    const { data: cookbook, error: cookbookLookupError } = await client
+        .from("cookbooks")
+        .select("id")
+        .eq("id", params.cookbookId)
+        .single();
+    if (cookbookLookupError) {
+        if (cookbookLookupError.code === "PGRST116") {
+            throw new ApplicationError("NOT_FOUND", "Nie znaleziono książki.");
+        }
+        throw new ApplicationError("INTERNAL_ERROR", "Nie udało się wyszukać przepisów.");
+    }
+    if (!cookbook) {
+        throw new ApplicationError("NOT_FOUND", "Nie znaleziono książki.");
+    }
+    const { data: searchData, error } = await client.rpc(
+        "admin_search_public_recipe_variants",
+        { p_title: params.title },
+    );
+    if (error) {
+        mapRpcDomainError(error, "Nie udało się wyszukać przepisów.");
+    }
+    const { data: cookbookData, error: cookbookError } = await client
+        .from("cookbook_recipes")
+        .select("recipe_id")
+        .eq("cookbook_id", params.cookbookId);
+    if (cookbookError) {
+        throw new ApplicationError("INTERNAL_ERROR", "Nie udało się wyszukać przepisów.");
+    }
+    const ids = new Set(
+        ((cookbookData ?? []) as unknown as Array<{ recipe_id: number | string }>)
+            .map((row) => Number(row.recipe_id)),
+    );
+    const rows = (searchData ?? []) as Array<{
+        id: number | string;
+        title: string;
+        variant_name: string;
+        author_username: string | null;
+        has_more: boolean;
+    }>;
+    return {
+        data: rows.map((row): AdminCookbookRecipeSearchDto => ({
+            id: Number(row.id),
+            title: row.title,
+            variant_name: row.variant_name,
+            author_username: row.author_username,
+            in_cookbook: ids.has(Number(row.id)),
+        })),
+        has_more: rows.some((row) => row.has_more),
+    };
+}
+
+export async function addAdminCookbookRecipes(params: {
+    cookbookId: number;
+    command: AddAdminCookbookRecipesCommand;
+    client?: AdminCookbookClient;
+}): Promise<AddAdminCookbookRecipesResponseDto> {
+    const client = (params.client ?? cookbookClient()) as AdminCookbookRpcClient;
+    const { data, error } = await client.rpc("admin_add_cookbook_recipes", {
+        p_cookbook_id: params.cookbookId,
+        p_recipe_ids: params.command.recipe_ids,
+    });
+    if (error) {
+        mapRpcDomainError(
+            error,
+            "Nie udało się dodać przepisów. Część zaznaczonych nie jest już dostępna albo jest już w książce.",
+        );
+    }
+    const details = await getAdminCookbookDetails({
+        cookbookId: params.cookbookId,
+        client,
+    });
+    const added = (data as { added_recipe_ids?: number[] } | null)?.added_recipe_ids ??
+        params.command.recipe_ids;
+    return { data: details, added_recipe_ids: added.map(Number) };
+}
+
+export async function removeAdminCookbookRecipe(params: {
+    cookbookId: number;
+    recipeId: number;
+    client?: AdminCookbookClient;
+}): Promise<void> {
+    const client = (params.client ?? cookbookClient()) as AdminCookbookRpcClient;
+    const { error } = await client.rpc("admin_remove_cookbook_recipe", {
+        p_cookbook_id: params.cookbookId,
+        p_recipe_id: params.recipeId,
+    });
+    if (error) {
+        mapRpcDomainError(error, "Nie udało się usunąć przepisu z książki.");
+    }
+}
+
+export async function reorderAdminCookbookRecipes(params: {
+    cookbookId: number;
+    command: ReorderAdminCookbookRecipesCommand;
+    client?: AdminCookbookClient;
+}): Promise<void> {
+    const client = (params.client ?? cookbookClient()) as AdminCookbookRpcClient;
+    const { error } = await client.rpc("admin_reorder_cookbook_recipes", {
+        p_cookbook_id: params.cookbookId,
+        p_recipe_ids: params.command.recipe_ids,
+    });
+    if (error) {
+        mapRpcDomainError(error, "Nie udało się zapisać kolejności.");
+    }
 }

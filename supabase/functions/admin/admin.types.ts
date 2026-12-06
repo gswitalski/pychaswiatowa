@@ -103,6 +103,51 @@ export interface CreateAdminCookbookResponseDto {
     data: AdminCookbookDto;
 }
 
+export interface AdminCookbookRecipeDto {
+    recipe_id: number;
+    title: string | null;
+    variant_name: string | null;
+    author_username: string | null;
+    is_public: boolean;
+    is_deleted: boolean;
+    position: number;
+}
+
+export interface AdminCookbookDetailsDto {
+    cookbook: AdminCookbookDto;
+    recipes: AdminCookbookRecipeDto[];
+}
+
+export interface GetAdminCookbookDetailsResponseDto {
+    data: AdminCookbookDetailsDto;
+}
+
+export interface AdminCookbookRecipeSearchDto {
+    id: number;
+    title: string;
+    variant_name: string;
+    author_username: string | null;
+    in_cookbook: boolean;
+}
+
+export interface SearchAdminCookbookRecipesResponseDto {
+    data: AdminCookbookRecipeSearchDto[];
+    has_more: boolean;
+}
+
+export interface AddAdminCookbookRecipesCommand {
+    recipe_ids: number[];
+}
+
+export interface AddAdminCookbookRecipesResponseDto {
+    data: AdminCookbookDetailsDto;
+    added_recipe_ids: number[];
+}
+
+export interface ReorderAdminCookbookRecipesCommand {
+    recipe_ids: number[];
+}
+
 const APP_ROLES = ["user", "premium", "admin"] as const;
 const MAX_SMALLINT = 32767;
 
@@ -174,6 +219,100 @@ export const AdminCookbookBodySchema = z.object({
     is_published: z.boolean().optional().default(false),
     is_promoted: z.boolean().optional().default(false),
 }).strict();
+
+export const AdminCookbookIdSchema = z.string()
+    .regex(/^\d+$/, "Nieprawidłowy identyfikator książki.")
+    .transform(Number)
+    .refine((value) => Number.isSafeInteger(value) && value > 0, {
+        message: "Nieprawidłowy identyfikator książki.",
+    });
+
+const RecipeIdsSchema = z.array(
+    z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+).min(1).max(25).refine(
+    (ids) => new Set(ids).size === ids.length,
+    "Identyfikatory przepisów muszą być unikalne.",
+);
+
+export const AdminCookbookRecipesBodySchema = z.object({
+    recipe_ids: RecipeIdsSchema,
+}).strict();
+
+export const AdminCookbookOrderBodySchema = z.object({
+    recipe_ids: z.array(
+        z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    ).refine(
+        (ids) => new Set(ids).size === ids.length,
+        "Identyfikatory przepisów muszą być unikalne.",
+    ),
+}).strict();
+
+export function validateAdminCookbookId(value: string): number {
+    const result = AdminCookbookIdSchema.safeParse(value);
+    if (!result.success) {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Nieprawidłowy identyfikator książki.",
+        );
+    }
+    return result.data;
+}
+
+export function validateAdminRecipeId(value: string): number {
+    const result = AdminCookbookIdSchema.safeParse(value);
+    if (!result.success) {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Nieprawidłowy identyfikator przepisu.",
+        );
+    }
+    return result.data;
+}
+
+async function parseRecipeIdsBody(
+    req: Request,
+    schema: typeof AdminCookbookRecipesBodySchema | typeof AdminCookbookOrderBodySchema,
+): Promise<{ recipe_ids: number[] }> {
+    let body: unknown;
+    try {
+        body = await req.json();
+    } catch {
+        throw new ApplicationError("VALIDATION_ERROR", "Nieprawidłowe dane żądania.");
+    }
+    const result = schema.safeParse(body);
+    if (!result.success) {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            result.error.issues[0]?.message ?? "Nieprawidłowa lista przepisów.",
+        );
+    }
+    return result.data;
+}
+
+export function parseAdminCookbookRecipesBody(
+    req: Request,
+): Promise<AddAdminCookbookRecipesCommand> {
+    return parseRecipeIdsBody(req, AdminCookbookRecipesBodySchema);
+}
+
+export function parseAdminCookbookOrderBody(
+    req: Request,
+): Promise<ReorderAdminCookbookRecipesCommand> {
+    return parseRecipeIdsBody(req, AdminCookbookOrderBodySchema);
+}
+
+export function validateAdminCookbookSearch(
+    params: URLSearchParams,
+): string {
+    const title = (params.get("title") ?? "").trim();
+    if (title.length < 2) {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Wpisz co najmniej 2 znaki.",
+        );
+    }
+    return title;
+}
 
 export async function parseAndValidateAdminCookbookBody(
     req: Request,

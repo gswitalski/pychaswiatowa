@@ -1,0 +1,44 @@
+<h2 mat-dialog-title>Dodaj przepisy</h2>
+<form [formGroup]="form" (ngSubmit)="add()">
+    <mat-dialog-content>
+        <mat-form-field appearance="outline">
+            <mat-label>Tytuł przepisu</mat-label>
+            <input matInput formControlName="title" />
+        </mat-form-field>
+
+        @if (titleControl.value.trim().length > 0 && titleControl.value.trim().length < 2) {
+            <p class="message" role="alert">Wpisz co najmniej 2 znaki.</p>
+        } @else if (isSearching()) {
+            <p class="message" role="status">Szukanie...</p>
+        } @else if (errorMessage()) {
+            <p class="message error" role="alert">{{ errorMessage() }}</p>
+        } @else if (results().length === 0 && titleControl.value.trim().length >= 2) {
+            <p class="message" role="status">Brak przepisów o tym tytule.</p>
+        } @else {
+            @if (hasMore()) {
+                <p class="message" role="status">Doprecyzuj tytuł. Znaleziono więcej przepisów.</p>
+            }
+            <div class="results">
+                @for (recipe of results(); track recipe.id) {
+                    <mat-checkbox
+                        [checked]="isSelected(recipe.id)"
+                        [disabled]="recipe.in_cookbook || isSaving()"
+                        (change)="toggle(recipe, $event.checked)"
+                    >
+                        <span class="result-title">{{ recipe.title }}</span>
+                        <span>{{ recipe.variant_name }} · {{ recipe.author_username ?? 'Nieznany autor' }}</span>
+                        @if (recipe.in_cookbook) {
+                            <small>Już w książce</small>
+                        }
+                    </mat-checkbox>
+                }
+            </div>
+        }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+        <button mat-button type="button" (click)="cancel()" [disabled]="isSaving()">Anuluj</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="!selectedIds().length || isSaving()" [attr.aria-busy]="isSaving()">
+            {{ isSaving() ? 'Dodawanie...' : 'Dodaj' }}
+        </button>
+    </mat-dialog-actions>
+</form>

@@ -8,6 +8,7 @@ import {
     platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
 import { Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,12 +35,17 @@ describe('AdminCookbooksPageComponent', () => {
 
     beforeEach(async () => {
         api = { getCookbooks: vi.fn().mockReturnValue(of({ data: [row] })) };
-        router = { navigate: vi.fn() };
+        router = {
+            navigate: vi.fn(),
+            createUrlTree: vi.fn().mockReturnValue('/admin/cookbooks'),
+            serializeUrl: vi.fn().mockReturnValue('/admin/cookbooks'),
+        };
         await TestBed.configureTestingModule({
             imports: [AdminCookbooksPageComponent, NoopAnimationsModule],
             providers: [
                 { provide: AdminApiService, useValue: api },
                 { provide: Router, useValue: router },
+                { provide: ActivatedRoute, useValue: {} },
                 { provide: MatDialog, useValue: { open: vi.fn() } },
             ],
         }).compileComponents();
@@ -60,7 +66,8 @@ describe('AdminCookbooksPageComponent', () => {
         expect(fixture.nativeElement.textContent).toContain('Zupy');
         expect(fixture.nativeElement.textContent).toContain('Promowana');
         expect(fixture.nativeElement.textContent).toContain('Tak');
-        expect(fixture.nativeElement.querySelectorAll('a, input, select').length).toBe(0);
+        expect(fixture.nativeElement.querySelector('a[href="/admin/cookbooks/1"]')).toBeTruthy();
+        expect(fixture.nativeElement.querySelectorAll('input, select').length).toBe(0);
     });
 
     it('pokazuje pusty stan, błąd i ponowienie', () => {

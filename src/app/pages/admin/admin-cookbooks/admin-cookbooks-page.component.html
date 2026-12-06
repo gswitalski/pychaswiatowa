@@ -39,7 +39,14 @@
                 <tbody>
                     @for (row of rows(); track row.id) {
                         <tr>
-                            <td>{{ row.title }}</td>
+                            <td>
+                                <a
+                                    [href]="'/admin/cookbooks/' + row.id"
+                                    [attr.aria-label]="'Otwórz książkę ' + row.title"
+                                >
+                                    {{ row.title }}
+                                </a>
+                            </td>
                             <td>{{ row.description }}</td>
                             <td>{{ row.is_published ? 'Tak' : 'Nie' }}</td>
                             <td>{{ row.is_promoted ? 'Tak' : 'Nie' }}</td>

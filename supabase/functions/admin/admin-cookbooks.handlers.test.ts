@@ -20,3 +20,41 @@ Deno.test("cookbook router rejects unsupported methods", async () => {
     assertEquals(result.status, 405);
     assertEquals(result.headers.get("Allow"), "GET, POST, OPTIONS");
 });
+
+Deno.test("PS-131 cookbook routes require admin context before executing handlers", async () => {
+    const requests = [
+        new Request("http://localhost/admin/cookbooks/4"),
+        new Request("http://localhost/admin/cookbooks/4/recipes?title=zu"),
+        new Request("http://localhost/admin/cookbooks/4/recipes", {
+            method: "POST",
+            body: JSON.stringify({ recipe_ids: [8] }),
+        }),
+        new Request("http://localhost/admin/cookbooks/4/recipes/8", {
+            method: "DELETE",
+        }),
+        new Request("http://localhost/admin/cookbooks/4/recipes/order", {
+            method: "PUT",
+            body: JSON.stringify({ recipe_ids: [8] }),
+        }),
+    ];
+    for (const request of requests) {
+        const result = await adminRouter(request);
+        assertEquals(result.status, 401);
+        assertEquals((await result.json()).code, "UNAUTHORIZED");
+    }
+});
+
+Deno.test("PS-131 cookbook routes expose method-specific status and allow headers", async () => {
+    const cases = [
+        ["http://localhost/admin/cookbooks/4", "POST", "GET, OPTIONS"],
+        ["http://localhost/admin/cookbooks/4/recipes", "PATCH", "GET, POST, OPTIONS"],
+        ["http://localhost/admin/cookbooks/4/recipes/8", "GET", "DELETE, OPTIONS"],
+        ["http://localhost/admin/cookbooks/4/recipes/order", "GET", "PUT, OPTIONS"],
+    ] as const;
+    for (const [url, method, allow] of cases) {
+        const result = await adminRouter(new Request(url, { method }));
+        assertEquals(result.status, 405);
+        assertEquals(result.headers.get("Allow"), allow);
+        assertEquals((await result.json()).code, "METHOD_NOT_ALLOWED");
+    }
+});

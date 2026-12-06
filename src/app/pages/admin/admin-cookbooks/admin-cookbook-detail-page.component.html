@@ -1,0 +1,119 @@
+<section class="detail-page" aria-labelledby="cookbook-detail-title">
+    <a class="back-link" mat-flat-button routerLink="/admin/cookbooks">
+        <mat-icon aria-hidden="true">arrow_back</mat-icon>
+        Wróć do listy książek
+    </a>
+
+    @if (pageState() === 'not-found') {
+        <div class="status-message" role="alert">Nie znaleziono książki.</div>
+    } @else {
+        <header class="page-header">
+            <div>
+                <h1 id="cookbook-detail-title">{{ cookbook()?.title ?? 'Książka kucharska' }}</h1>
+                @if (cookbook()) {
+                    <div class="flags" aria-label="Flagi książki">
+                        <span
+                            class="flag"
+                            [class.flag-on]="cookbook()?.is_published"
+                            [attr.aria-label]="cookbook()?.is_published ? 'Książka jest opublikowana' : 'Książka jest szkicem'"
+                        >
+                            <mat-icon aria-hidden="true">{{ cookbook()?.is_published ? 'public' : 'public_off' }}</mat-icon>
+                            Opublikowana
+                        </span>
+                        <span
+                            class="flag"
+                            [class.flag-on]="cookbook()?.is_promoted"
+                            [attr.aria-label]="cookbook()?.is_promoted ? 'Książka jest promowana' : 'Książka nie jest promowana'"
+                        >
+                            <mat-icon aria-hidden="true">{{ cookbook()?.is_promoted ? 'star' : 'star_border' }}</mat-icon>
+                            Promowana
+                        </span>
+                    </div>
+                }
+                @if (cookbook()?.description) {
+                    <p class="description">{{ cookbook()?.description }}</p>
+                }
+            </div>
+            <button
+                #addButton
+                mat-flat-button
+                color="primary"
+                type="button"
+                (click)="openAddDialog(addButton)"
+                [disabled]="pageState() !== 'ready'"
+            >
+                Dodaj przepisy do książki
+            </button>
+        </header>
+
+        @if (pageState() === 'loading') {
+            <p class="status-message" role="status">Ładowanie książki...</p>
+        } @else if (pageState() === 'error') {
+            <div class="status-message error-message" role="alert">
+                <p>Nie udało się wczytać książki.</p>
+                <button mat-stroked-button type="button" (click)="load()">Ponów</button>
+            </div>
+        } @else {
+            @if (message()) {
+                <p class="status-message" role="status" aria-live="polite">{{ message() }}</p>
+            }
+            @if (recipes().length === 0) {
+                <p class="status-message" role="status">Ta książka nie ma jeszcze przepisów.</p>
+            } @else {
+                <div
+                    class="recipe-list"
+                    cdkDropList
+                    [cdkDropListData]="recipes()"
+                    (cdkDropListDropped)="drop($event)"
+                    [attr.aria-busy]="isReordering()"
+                >
+                    @for (recipe of recipes(); track recipe.recipe_id; let index = $index) {
+                        <article class="recipe-row" cdkDrag>
+                            <button mat-icon-button cdkDragHandle type="button" aria-label="Przeciągnij przepis">
+                                <mat-icon aria-hidden="true">drag_indicator</mat-icon>
+                            </button>
+                            <div class="recipe-info">
+                                @if (recipe.is_deleted) {
+                                    <strong>{{ recipe.title ?? 'Przepis' }}</strong>
+                                    <span class="unavailable">Przepis został usunięty</span>
+                                } @else if (!recipe.is_public) {
+                                    <strong>{{ recipe.title ?? 'Przepis' }}</strong>
+                                    <span class="unavailable">Przepis nie jest już publiczny</span>
+                                } @else {
+                                    <a [href]="recipeLink(recipe)" target="_blank" rel="noopener">
+                                        {{ recipe.title ?? 'Przepis' }}
+                                    </a>
+                                }
+                                <span>{{ recipe.variant_name ?? 'Podstawowa' }}</span>
+                                <span>{{ recipe.author_username ?? 'Nieznany autor' }}</span>
+                            </div>
+                            <div class="row-actions">
+                                <button
+                                    mat-icon-button
+                                    type="button"
+                                    [disabled]="index === 0 || isReordering()"
+                                    (click)="move(recipe, -1)"
+                                    [attr.aria-label]="'Przesuń w górę: ' + (recipe.title ?? 'Przepis') + ' · ' + (recipe.variant_name ?? 'Podstawowa')"
+                                >
+                                    <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+                                </button>
+                                <button
+                                    mat-icon-button
+                                    type="button"
+                                    [disabled]="index === recipes().length - 1 || isReordering()"
+                                    (click)="move(recipe, 1)"
+                                    [attr.aria-label]="'Przesuń w dół: ' + (recipe.title ?? 'Przepis') + ' · ' + (recipe.variant_name ?? 'Podstawowa')"
+                                >
+                                    <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+                                </button>
+                                <button mat-button color="warn" type="button" [disabled]="deletingRecipeId() !== null" (click)="remove(recipe)">
+                                    Usuń
+                                </button>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        }
+    }
+</section>

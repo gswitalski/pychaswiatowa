@@ -35,6 +35,13 @@ export const adminRoutes: Routes = [
                     ),
             },
             {
+                path: 'cookbooks/:id',
+                loadComponent: () =>
+                    import('./admin-cookbooks/admin-cookbook-detail-page.component').then(
+                        (m) => m.AdminCookbookDetailPageComponent
+                    ),
+            },
+            {
                 path: 'cookbooks',
                 loadComponent: () =>
                     import('./admin-cookbooks/admin-cookbooks-page.component').then(

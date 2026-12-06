@@ -1,7 +1,14 @@
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { ApplicationError } from "../_shared/errors.ts";
 import {
     AdminCookbookBodySchema,
+    AdminCookbookOrderBodySchema,
+    AdminCookbookRecipesBodySchema,
+    validateAdminCookbookId,
+    validateAdminCookbookSearch,
+    validateAdminRecipeId,
+    parseAdminCookbookRecipesBody,
+    parseAdminCookbookOrderBody,
     parseAndValidateAdminCookbookBody,
 } from "./admin.types.ts";
 
@@ -66,4 +73,66 @@ Deno.test("cookbook body parser returns 400 validation errors", async () => {
         assertEquals(thrown.code, "VALIDATION_ERROR");
         assertEquals(thrown.message, "Podaj tytuł.");
     }
+});
+
+Deno.test("PS-131 validates cookbook and recipe path identifiers", () => {
+    assertEquals(validateAdminCookbookId("12"), 12);
+    assertEquals(validateAdminRecipeId("7"), 7);
+    for (const value of ["", "0", "-1", "1.5", "abc", "9007199254740992"]) {
+        let thrown = false;
+        try {
+            validateAdminCookbookId(value);
+        } catch (error) {
+            thrown = error instanceof ApplicationError &&
+                error.code === "VALIDATION_ERROR" &&
+                error.message === "Nieprawidłowy identyfikator książki.";
+        }
+        assertEquals(thrown, true);
+    }
+});
+
+Deno.test("PS-131 validates search query and cookbook recipe bodies", async () => {
+    assertEquals(
+        validateAdminCookbookSearch(new URLSearchParams("title=  Żur  ")),
+        "Żur",
+    );
+    for (const params of [new URLSearchParams(), new URLSearchParams("title=x")]) {
+        let thrown = false;
+        try {
+            validateAdminCookbookSearch(params);
+        } catch (error) {
+            thrown = error instanceof ApplicationError &&
+                error.code === "VALIDATION_ERROR" &&
+                error.message === "Wpisz co najmniej 2 znaki.";
+        }
+        assertEquals(thrown, true);
+    }
+
+    assertEquals(
+        AdminCookbookRecipesBodySchema.safeParse({ recipe_ids: [1, 2] }).success,
+        true,
+    );
+    assertEquals(
+        AdminCookbookRecipesBodySchema.safeParse({ recipe_ids: [1, 1] }).success,
+        false,
+    );
+    assertEquals(
+        AdminCookbookOrderBodySchema.safeParse({ recipe_ids: [1, 1] }).success,
+        false,
+    );
+    assertEquals(
+        (await parseAdminCookbookRecipesBody(new Request("http://localhost", {
+            method: "POST",
+            body: JSON.stringify({ recipe_ids: [3, 4] }),
+        }))).recipe_ids,
+        [3, 4],
+    );
+    await assertRejects(
+        () => parseAdminCookbookOrderBody(new Request("http://localhost", {
+            method: "PUT",
+            body: JSON.stringify({ recipe_ids: [3, 3] }),
+        })),
+        ApplicationError,
+        "Identyfikatory przepisów muszą być unikalne.",
+    );
 });

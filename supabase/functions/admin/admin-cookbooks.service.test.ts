@@ -4,6 +4,11 @@ import {
     createAdminCookbook,
     getAdminCookbooks,
     type AdminCookbookClient,
+    getAdminCookbookDetails,
+    searchAdminCookbookRecipes,
+    addAdminCookbookRecipes,
+    removeAdminCookbookRecipe,
+    reorderAdminCookbookRecipes,
 } from "./admin.service.ts";
 
 function createClient(
@@ -68,5 +73,183 @@ Deno.test("maps unique title violation to conflict", async () => {
             }),
         ApplicationError,
         "Książka o tym tytule już istnieje.",
+    );
+});
+
+function createPs131Client(options: {
+    rpcResults?: Array<{ data: unknown; error: null | { code?: string; message: string } }>;
+    queryResults?: Array<{ data: unknown; error: null | { code?: string; message: string } }>;
+}) {
+    const rpcResults = [...(options.rpcResults ?? [])];
+    const queryResults = [...(options.queryResults ?? [])];
+    const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+    const query = {
+        select: () => query,
+        order: () => query,
+        eq: () => query,
+        insert: () => query,
+        single: async () => queryResults.shift() ?? { data: null, error: null },
+        then: (
+            resolve: (value: unknown) => unknown,
+            reject?: (reason: unknown) => unknown,
+        ) => Promise.resolve(
+            queryResults.shift() ?? { data: [], error: null },
+        ).then(resolve, reject),
+    };
+    const client = {
+        from: () => query,
+        rpc: async (name: string, args: Record<string, unknown>) => {
+            calls.push({ name, args });
+            return rpcResults.shift() ?? { data: null, error: null };
+        },
+    } as unknown as AdminCookbookClient;
+    return { client, calls };
+}
+
+const cookbook = {
+    id: 4,
+    title: "Zupy",
+    description: "",
+    is_published: true,
+    is_promoted: false,
+    created_at: "2026-12-06T12:00:00Z",
+};
+
+Deno.test("PS-131 maps cookbook RPC details, order, null author and state flags", async () => {
+    const { client, calls } = createPs131Client({
+        rpcResults: [{
+            data: {
+                cookbook,
+                recipes: [{
+                    recipe_id: "8",
+                    title: "Barszcz",
+                    variant_name: "Podstawowa",
+                    author_username: null,
+                    is_public: false,
+                    is_deleted: true,
+                    position: "0",
+                }],
+            },
+            error: null,
+        }],
+    });
+    const result = await getAdminCookbookDetails({ cookbookId: 4, client });
+    assertEquals(result.recipes[0], {
+        recipe_id: 8,
+        title: "Barszcz",
+        variant_name: "Podstawowa",
+        author_username: null,
+        is_public: false,
+        is_deleted: true,
+        position: 0,
+    });
+    assertEquals(calls[0], {
+        name: "admin_get_cookbook_with_recipes",
+        args: { p_cookbook_id: 4 },
+    });
+});
+
+Deno.test("PS-131 maps public search and marks existing recipes", async () => {
+    const { client, calls } = createPs131Client({
+        queryResults: [
+            { data: { id: 4 }, error: null },
+            { data: [{ recipe_id: "8" }], error: null },
+        ],
+        rpcResults: [{
+            data: [{
+                id: "8",
+                title: "Barszcz",
+                variant_name: "Podstawowa",
+                author_username: null,
+                has_more: true,
+            }],
+            error: null,
+        }],
+    });
+    const result = await searchAdminCookbookRecipes({
+        cookbookId: 4,
+        title: "bar",
+        client,
+    });
+    assertEquals(result, {
+        data: [{
+            id: 8,
+            title: "Barszcz",
+            variant_name: "Podstawowa",
+            author_username: null,
+            in_cookbook: true,
+        }],
+        has_more: true,
+    });
+    assertEquals(calls[0].name, "admin_search_public_recipe_variants");
+});
+
+Deno.test("PS-131 maps atomic add, idempotent remove and reorder RPC calls", async () => {
+    const { client, calls } = createPs131Client({
+        rpcResults: [
+            { data: { added_recipe_ids: ["8", "9"] }, error: null },
+            {
+                data: { cookbook, recipes: [] },
+                error: null,
+            },
+            { data: null, error: null },
+            { data: null, error: null },
+        ],
+    });
+    const added = await addAdminCookbookRecipes({
+        cookbookId: 4,
+        command: { recipe_ids: [8, 9] },
+        client,
+    });
+    await removeAdminCookbookRecipe({ cookbookId: 4, recipeId: 8, client });
+    await reorderAdminCookbookRecipes({
+        cookbookId: 4,
+        command: { recipe_ids: [9] },
+        client,
+    });
+    assertEquals(added.added_recipe_ids, [8, 9]);
+    assertEquals(calls.map((call) => call.name), [
+        "admin_add_cookbook_recipes",
+        "admin_get_cookbook_with_recipes",
+        "admin_remove_cookbook_recipe",
+        "admin_reorder_cookbook_recipes",
+    ]);
+    assertEquals(calls[0].args, {
+        p_cookbook_id: 4,
+        p_recipe_ids: [8, 9],
+    });
+});
+
+Deno.test("PS-131 maps conflict and not-found RPC errors to HTTP domain errors", async () => {
+    const { client: conflictClient } = createPs131Client({
+        rpcResults: [{
+            data: null,
+            error: { message: "CONFLICT: Recipe already belongs to cookbook" },
+        }],
+    });
+    await assertRejects(
+        () => addAdminCookbookRecipes({
+            cookbookId: 4,
+            command: { recipe_ids: [8] },
+            client: conflictClient,
+        }),
+        ApplicationError,
+        "Nie udało się dodać przepisów. Część zaznaczonych nie jest już dostępna albo jest już w książce.",
+    );
+
+    const { client: notFoundClient } = createPs131Client({
+        rpcResults: [{
+            data: null,
+            error: { message: "NOT_FOUND: Cookbook not found" },
+        }],
+    });
+    await assertRejects(
+        () => removeAdminCookbookRecipe({
+            cookbookId: 99,
+            recipeId: 8,
+            client: notFoundClient,
+        }),
+        ApplicationError,
+        "Nie znaleziono książki.",
     );
 });

@@ -1,0 +1,37 @@
+mat-dialog-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 180px;
+}
+
+mat-form-field {
+    width: 100%;
+}
+
+.message {
+    margin: 0;
+}
+
+.error {
+    color: var(--mat-sys-error);
+}
+
+.results {
+    display: grid;
+    gap: 0.5rem;
+}
+
+mat-checkbox {
+    align-items: flex-start;
+}
+
+.result-title {
+    display: block;
+    font-weight: 600;
+}
+
+small {
+    color: var(--mat-sys-on-surface-variant);
+    display: block;
+}

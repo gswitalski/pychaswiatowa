@@ -1,0 +1,196 @@
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    inject,
+    OnInit,
+    signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { AdminCookbookDto, AdminCookbookRecipeDto } from '../../../../../shared/contracts/types';
+import { AdminApiService } from '../../../core/services/admin-api.service';
+import { SlugService } from '../../../shared/services/slug.service';
+import {
+    AdminCookbookRecipeDialogComponent,
+    AdminCookbookRecipeDialogResult,
+} from './admin-cookbook-recipe-dialog.component';
+
+type PageState = 'loading' | 'ready' | 'error' | 'not-found';
+
+@Component({
+    selector: 'pych-admin-cookbook-detail-page',
+    standalone: true,
+    imports: [
+        DragDropModule,
+        MatButtonModule,
+        MatDialogModule,
+        MatIconModule,
+        MatProgressSpinnerModule,
+        RouterLink,
+    ],
+    templateUrl: './admin-cookbook-detail-page.component.html',
+    styleUrl: './admin-cookbook-detail-page.component.scss',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AdminCookbookDetailPageComponent implements OnInit {
+    private readonly api = inject(AdminApiService);
+    private readonly route = inject(ActivatedRoute);
+    private readonly router = inject(Router);
+    private readonly dialog = inject(MatDialog);
+    private readonly slugService = inject(SlugService);
+    private readonly destroyRef = inject(DestroyRef);
+    private requestId = 0;
+
+    readonly cookbook = signal<AdminCookbookDto | null>(null);
+    readonly recipes = signal<AdminCookbookRecipeDto[]>([]);
+    readonly pageState = signal<PageState>('loading');
+    readonly isReordering = signal(false);
+    readonly deletingRecipeId = signal<number | null>(null);
+    readonly message = signal<string | null>(null);
+    readonly cookbookId = signal(0);
+
+    ngOnInit(): void {
+        const id = Number(this.route.snapshot.paramMap.get('id'));
+        if (!Number.isInteger(id) || id <= 0) {
+            this.pageState.set('not-found');
+            return;
+        }
+        this.cookbookId.set(id);
+        this.load();
+    }
+
+    load(successMessage: string | null = null): void {
+        const id = this.cookbookId();
+        if (!id) return;
+        const requestId = ++this.requestId;
+        this.pageState.set('loading');
+        this.message.set(null);
+        this.api.getCookbookDetails(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: (response) => {
+                if (requestId !== this.requestId) return;
+                this.cookbook.set(response.data.cookbook);
+                this.recipes.set(response.data.recipes);
+                this.pageState.set('ready');
+                this.message.set(successMessage);
+            },
+            error: (error: Error & { status?: number }) => {
+                if (requestId !== this.requestId) return;
+                if (error.status === 401) {
+                    this.router.navigate(['/login'], {
+                        queryParams: { returnUrl: `/admin/cookbooks/${id}` },
+                    });
+                    return;
+                }
+                if (error.status === 403) {
+                    this.router.navigate(['/forbidden']);
+                    return;
+                }
+                this.pageState.set(error.status === 404 ? 'not-found' : 'error');
+            },
+        });
+    }
+
+    openAddDialog(trigger: { focus: () => void }): void {
+        if (this.pageState() !== 'ready') return;
+        const ref = this.dialog.open(AdminCookbookRecipeDialogComponent, {
+            width: 'min(720px, calc(100vw - 32px))',
+            maxWidth: '100vw',
+            data: { cookbookId: this.cookbookId(), existingIds: this.recipes().map((r) => r.recipe_id) },
+        });
+        ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((result: AdminCookbookRecipeDialogResult | undefined) => {
+            trigger.focus();
+            if (result?.added) {
+                this.load('Dodano przepisy.');
+            }
+        });
+    }
+
+    remove(recipe: AdminCookbookRecipeDto): void {
+        if (this.deletingRecipeId() !== null) return;
+        const ref = this.dialog.open(AdminCookbookConfirmDialogComponent, {
+            width: 'min(480px, calc(100vw - 32px))',
+            data: {
+                title: 'Usuń z książki',
+                message: `Czy na pewno chcesz usunąć „${recipe.title ?? 'Przepis'} · ${recipe.variant_name ?? 'Podstawowa'}” z tej książki?`,
+            },
+        });
+        ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((confirmed) => {
+            if (!confirmed) return;
+            this.deletingRecipeId.set(recipe.recipe_id);
+            this.api.removeCookbookRecipe(this.cookbookId(), recipe.recipe_id)
+                .pipe(takeUntilDestroyed(this.destroyRef))
+                .subscribe({
+                    next: () => {
+                        this.recipes.update((items) => items.filter((item) => item.recipe_id !== recipe.recipe_id));
+                        this.deletingRecipeId.set(null);
+                        this.message.set('Przepis został usunięty z książki.');
+                    },
+                    error: () => {
+                        this.deletingRecipeId.set(null);
+                        this.message.set('Nie udało się usunąć przepisu z książki.');
+                    },
+                });
+        });
+    }
+
+    move(recipe: AdminCookbookRecipeDto, direction: -1 | 1): void {
+        const current = this.recipes();
+        const index = current.indexOf(recipe);
+        const target = index + direction;
+        if (index < 0 || target < 0 || target >= current.length || this.isReordering()) return;
+        const next = [...current];
+        moveItemInArray(next, index, target);
+        this.saveOrder(next, current);
+    }
+
+    drop(event: CdkDragDrop<AdminCookbookRecipeDto[]>): void {
+        if (event.previousIndex === event.currentIndex || this.isReordering()) return;
+        const previous = this.recipes();
+        const next = [...previous];
+        moveItemInArray(next, event.previousIndex, event.currentIndex);
+        this.saveOrder(next, previous);
+    }
+
+    recipeLink(recipe: AdminCookbookRecipeDto): string {
+        return `/explore/recipes/${recipe.recipe_id}-${this.slugService.slugify(recipe.title ?? 'przepis')}`;
+    }
+
+    private saveOrder(next: AdminCookbookRecipeDto[], previous: AdminCookbookRecipeDto[]): void {
+        this.recipes.set(next);
+        this.isReordering.set(true);
+        this.api.reorderCookbookRecipes(this.cookbookId(), {
+            recipe_ids: next.map((recipe) => recipe.recipe_id),
+        }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: () => this.isReordering.set(false),
+            error: () => {
+                this.recipes.set(previous);
+                this.isReordering.set(false);
+                this.message.set('Nie udało się zapisać kolejności.');
+            },
+        });
+    }
+}
+
+@Component({
+    selector: 'pych-admin-cookbook-confirm-dialog',
+    standalone: true,
+    imports: [MatButtonModule, MatDialogModule],
+    template: `
+        <h2 mat-dialog-title>{{ data.title }}</h2>
+        <mat-dialog-content>{{ data.message }}</mat-dialog-content>
+        <mat-dialog-actions align="end">
+            <button mat-button [mat-dialog-close]="false">Anuluj</button>
+            <button mat-flat-button color="warn" [mat-dialog-close]="true">Usuń</button>
+        </mat-dialog-actions>
+    `,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AdminCookbookConfirmDialogComponent {
+    readonly data = inject<{ title: string; message: string }>(MAT_DIALOG_DATA);
+}

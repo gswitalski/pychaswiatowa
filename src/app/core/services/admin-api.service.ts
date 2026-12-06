@@ -7,12 +7,17 @@ import {
     AdminRecipeIngredientsNormalizationResponseDto,
     CreateAdminCookbookCommand,
     CreateAdminCookbookResponseDto,
+    GetAdminCookbookDetailsResponseDto,
     GetAdminCookbooksResponseDto,
     GetAdminRecipeIngredientsResponseDto,
     GetAdminRecipesQueryDto,
     GetAdminRecipesResponseDto,
     GetAdminUsersQueryDto,
     GetAdminUsersResponseDto,
+    SearchAdminCookbookRecipesResponseDto,
+    AddAdminCookbookRecipesCommand,
+    AddAdminCookbookRecipesResponseDto,
+    ReorderAdminCookbookRecipesCommand,
     UpdateAdminUserAiCreditsCommand,
     UpdateAdminUserAiCreditsResponseDto,
     UpdateAdminUserRoleResponseDto,
@@ -248,6 +253,58 @@ export class AdminApiService {
         );
     }
 
+    getCookbookDetails(id: number): Observable<GetAdminCookbookDetailsResponseDto> {
+        return this.invokeAdmin<GetAdminCookbookDetailsResponseDto>(
+            `admin/cookbooks/${id}`,
+            { method: 'GET' },
+            'Nie udało się pobrać książki kucharskiej'
+        );
+    }
+
+    searchCookbookRecipes(
+        id: number,
+        title: string
+    ): Observable<SearchAdminCookbookRecipesResponseDto> {
+        const query = new URLSearchParams({ title: title.trim() }).toString();
+        return this.invokeAdmin<SearchAdminCookbookRecipesResponseDto>(
+            `admin/cookbooks/${id}/recipes?${query}`,
+            { method: 'GET' },
+            'Nie udało się wyszukać przepisów'
+        );
+    }
+
+    addCookbookRecipes(
+        id: number,
+        command: AddAdminCookbookRecipesCommand
+    ): Observable<AddAdminCookbookRecipesResponseDto> {
+        return this.invokeAdmin<AddAdminCookbookRecipesResponseDto>(
+            `admin/cookbooks/${id}/recipes`,
+            { method: 'POST', body: command },
+            'Nie udało się dodać przepisów'
+        );
+    }
+
+    removeCookbookRecipe(id: number, recipeId: number): Observable<void> {
+        return this.invokeAdmin<void>(
+            `admin/cookbooks/${id}/recipes/${recipeId}`,
+            { method: 'DELETE' },
+            'Nie udało się usunąć przepisu z książki',
+            false
+        );
+    }
+
+    reorderCookbookRecipes(
+        id: number,
+        command: ReorderAdminCookbookRecipesCommand
+    ): Observable<void> {
+        return this.invokeAdmin<void>(
+            `admin/cookbooks/${id}/recipes/order`,
+            { method: 'PUT', body: command },
+            'Nie udało się zapisać kolejności',
+            false
+        );
+    }
+
     updateUserRole(userId: string, appRole: AppRole): Observable<UpdateAdminUserRoleResponseDto> {
         return from(
             this.supabase.functions.invoke<UpdateAdminUserRoleResponseDto>(
@@ -344,5 +401,36 @@ export class AdminApiService {
         if (error.status) return error.status;
         if (error.context?.status) return error.context.status;
         return null;
+    }
+
+    private invokeAdmin<T>(
+        endpoint: string,
+        options: {
+            method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+            body?: unknown;
+        },
+        fallbackMessage: string,
+        requireData = true
+    ): Observable<T> {
+        return from(
+            this.supabase.functions.invoke<T>(endpoint, {
+                ...options,
+                body: options.body as Record<string, unknown> | undefined,
+            })
+        ).pipe(
+            map((response) => {
+                if (response.error) {
+                    const error = new Error(response.error.message || fallbackMessage) as Error & {
+                        status?: number;
+                    };
+                    error.status = this.extractStatusFromError(response.error) ?? 500;
+                    throw error;
+                }
+                if (requireData && !response.data) {
+                    throw new Error(fallbackMessage);
+                }
+                return response.data as T;
+            })
+        );
     }
 }

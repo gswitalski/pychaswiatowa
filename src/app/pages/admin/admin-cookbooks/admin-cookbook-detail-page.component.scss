@@ -1,0 +1,152 @@
+.detail-page {
+    margin: 0 auto;
+    max-width: 1100px;
+    padding: 1.5rem 2rem 3rem;
+}
+
+.back-link {
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+    margin-bottom: 1.25rem;
+}
+
+.page-header {
+    align-items: flex-start;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+    margin: 0 0 2rem;
+}
+
+h1 {
+    margin: 0;
+}
+
+.flags,
+.recipe-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.flags {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.flag {
+    align-items: center;
+    background: var(--mat-sys-surface-container-high);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 999px;
+    color: var(--mat-sys-on-surface-variant);
+    display: inline-flex;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    gap: 0.35rem;
+    min-height: 2rem;
+    padding: 0.15rem 0.75rem 0.15rem 0.4rem;
+}
+
+.flag mat-icon {
+    color: var(--mat-sys-outline);
+    font-size: 1.125rem;
+    height: 1.125rem;
+    width: 1.125rem;
+}
+
+.flag-on {
+    background: var(--mat-sys-primary-container);
+    border-color: transparent;
+    color: var(--mat-sys-on-primary-container);
+}
+
+.flag-on mat-icon {
+    color: var(--mat-sys-on-primary-container);
+}
+
+.description {
+    color: var(--mat-sys-on-surface-variant);
+    margin: 0.75rem 0 0;
+}
+
+.status-message {
+    margin: 2rem 0;
+}
+
+.error-message {
+    align-items: center;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+}
+
+.recipe-list {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.recipe-row {
+    align-items: center;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+}
+
+.cdk-drag-handle,
+.cdk-drag-handle mat-icon {
+    cursor: grab;
+}
+
+.cdk-drag-handle:active,
+.cdk-drag-dragging .cdk-drag-handle,
+.cdk-drag-dragging .cdk-drag-handle mat-icon {
+    cursor: grabbing;
+}
+
+.recipe-info {
+    flex: 1;
+}
+
+.recipe-info a {
+    color: var(--mat-sys-primary);
+    font-weight: 600;
+}
+
+.recipe-info span {
+    color: var(--mat-sys-on-surface-variant);
+}
+
+.unavailable {
+    color: var(--mat-sys-error) !important;
+}
+
+.row-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+@media (max-width: 960px) {
+    .detail-page {
+        padding: 1rem 1rem 3rem;
+    }
+
+    .page-header {
+        align-items: flex-start;
+    }
+
+    .recipe-row {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .row-actions {
+        margin-left: 2.5rem;
+        width: calc(100% - 2.5rem);
+    }
+}

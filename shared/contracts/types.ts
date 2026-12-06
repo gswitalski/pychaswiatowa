@@ -928,6 +928,51 @@ export interface CreateAdminCookbookResponseDto {
     data: AdminCookbookDto;
 }
 
+export interface AdminCookbookRecipeDto {
+    recipe_id: number;
+    title: string | null;
+    variant_name: string | null;
+    author_username: string | null;
+    is_public: boolean;
+    is_deleted: boolean;
+    position: number;
+}
+
+export interface AdminCookbookDetailsDto {
+    cookbook: AdminCookbookDto;
+    recipes: AdminCookbookRecipeDto[];
+}
+
+export interface GetAdminCookbookDetailsResponseDto {
+    data: AdminCookbookDetailsDto;
+}
+
+export interface AdminCookbookRecipeSearchDto {
+    id: number;
+    title: string;
+    variant_name: string;
+    author_username: string | null;
+    in_cookbook: boolean;
+}
+
+export interface SearchAdminCookbookRecipesResponseDto {
+    data: AdminCookbookRecipeSearchDto[];
+    has_more: boolean;
+}
+
+export interface AddAdminCookbookRecipesCommand {
+    recipe_ids: number[];
+}
+
+export interface AddAdminCookbookRecipesResponseDto {
+    data: AdminCookbookDetailsDto;
+    added_recipe_ids: number[];
+}
+
+export interface ReorderAdminCookbookRecipesCommand {
+    recipe_ids: number[];
+}
+
 /**
  * Allowed sort fields for GET /admin/users endpoint.
  */
