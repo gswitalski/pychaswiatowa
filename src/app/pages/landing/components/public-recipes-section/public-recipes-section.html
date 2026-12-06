@@ -31,7 +31,7 @@
     }
 
     <!-- Stan: Pusta lista (bez błędu) -->
-    @if (!isLoading() && !errorMessage() && recipes().length === 0) {
+    @if (showEmptyState() && !isLoading() && !errorMessage() && recipes().length === 0) {
         <div class="empty-state">
             <p class="empty-message">Brak przepisów do wyświetlenia</p>
         </div>

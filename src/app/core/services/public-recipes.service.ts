@@ -42,6 +42,10 @@ export interface GetPublicRecipesFeedParams {
     want_to_try?: 'true';
 }
 
+export interface GetTryRandomRecipesResponse {
+    data: PublicRecipeListItemDto[];
+}
+
 /**
  * Serwis do komunikacji z publicznym API przepisów.
  * Używany dla gości (niezalogowanych użytkowników).
@@ -106,6 +110,39 @@ export class PublicRecipesService {
                     data: [],
                     pagination: { currentPage: 1, totalPages: 0, totalItems: 0 },
                 };
+            })
+        );
+    }
+
+    /**
+     * Pobiera losowe przepisy do sekcji „Wypróbuj”.
+     * Wywołuje GET /functions/v1/public/recipes/try.
+     */
+    getTryRandomRecipes(
+        excludeIds: number[],
+        limit = 8
+    ): Observable<GetTryRandomRecipesResponse> {
+        const queryParams = new URLSearchParams();
+        queryParams.append('limit', limit.toString());
+
+        excludeIds.forEach((id) => queryParams.append('exclude_ids', id.toString()));
+
+        return from(
+            this.supabase.functions.invoke<GetTryRandomRecipesResponse>(
+                `public/recipes/try?${queryParams.toString()}`,
+                {
+                    method: 'GET',
+                }
+            )
+        ).pipe(
+            map((response) => {
+                if (response.error) {
+                    throw new Error(
+                        response.error.message || 'Błąd pobierania losowych przepisów'
+                    );
+                }
+
+                return response.data ?? { data: [] };
             })
         );
     }

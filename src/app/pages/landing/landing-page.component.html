@@ -22,6 +22,18 @@
             }
         }
 
+        <!-- Wypróbuj -->
+        @if (shouldRenderSection('tryRandom')) {
+            <pych-public-recipes-section
+                [title]="'Wypróbuj'"
+                [recipes]="sectionsState().tryRandom.data"
+                [isLoading]="sectionsState().tryRandom.isLoading"
+                [errorMessage]="sectionsState().tryRandom.errorMessage"
+                [showEmptyState]="false"
+                (retry)="onSectionRetry('tryRandom')"
+            />
+        }
+
         <!-- Najnowsze -->
         <pych-public-recipes-section
             [title]="getSectionTitle('newest')"

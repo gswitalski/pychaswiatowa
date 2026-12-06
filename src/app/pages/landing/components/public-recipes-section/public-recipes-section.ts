@@ -38,6 +38,9 @@ export class PublicRecipesSectionComponent {
     /** Komunikat błędu (null = brak błędu) */
     errorMessage = input<string | null>(null);
 
+    /** Czy pokazywać komunikat dla poprawnej, pustej odpowiedzi */
+    showEmptyState = input<boolean>(true);
+
     /** Emitowane gdy użytkownik kliknie "Spróbuj ponownie" */
     retry = output<void>();
 

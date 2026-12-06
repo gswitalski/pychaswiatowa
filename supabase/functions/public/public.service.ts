@@ -6,7 +6,11 @@
 import { TypedSupabaseClient } from '../_shared/supabase-client.ts';
 import { ApplicationError } from '../_shared/errors.ts';
 import { logger } from '../_shared/logger.ts';
-import { GetPublicRecipesQuery, GetPublicRecipesFeedQuery } from './public.types.ts';
+import {
+    GetPublicRecipesQuery,
+    GetPublicRecipesFeedQuery,
+    GetTryRandomRecipesQuery,
+} from './public.types.ts';
 import {
     decodeCursor,
     buildFiltersHash,
@@ -22,6 +26,7 @@ import {
 } from '../_shared/recipe-list-grouping.ts';
 import { buildRatingFields, getMyRatingsMap } from '../_shared/recipe-ratings.ts';
 import { getMyRecipeNote } from '../_shared/recipe-notes.ts';
+import { selectTryRandomRecipes, type TryRandomCandidate } from './try-random.ts';
 
 /**
  * Returns recipe IDs matching the requested personal flags.
@@ -615,6 +620,105 @@ async function getRecipeIdsInPlan(
         // Non-blocking: return empty set
         return new Set<number>();
     }
+}
+
+/**
+ * Selects a fresh, non-paginated set for the home page "Try" section.
+ * Personal exclusion reads are deliberately fail-closed.
+ */
+export async function getTryRandomRecipes(
+    client: TypedSupabaseClient,
+    query: GetTryRandomRecipesQuery,
+    userId: string | null = null,
+): Promise<{ data: PublicRecipeListItemDto[] }> {
+    const { data: groupingAllowed, error: groupingError } = await client.rpc('recipe_variants_allowed', {
+        p_is_admin: false,
+    });
+    if (groupingError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to resolve recipe grouping feature');
+    }
+
+    let dbQuery = client
+        .from('recipe_details')
+        .select(RECIPE_SELECT_COLUMNS)
+        .is('deleted_at', null);
+
+    if (userId === null) {
+        dbQuery = dbQuery.eq('visibility', 'PUBLIC');
+    } else {
+        dbQuery = dbQuery.or(`visibility.eq.PUBLIC,user_id.eq.${userId}`);
+    }
+
+    const { data, error } = await dbQuery.limit(1000);
+    if (error) {
+        logger.error('Database error while fetching try-random candidates', {
+            errorCode: error.code,
+            errorMessage: error.message,
+            userId: userId ?? 'anonymous',
+        });
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch try-random recipes');
+    }
+
+    const candidates = (data ?? []) as unknown as TryRandomCandidate[];
+    const excludedRecipeIds = new Set<number>();
+    if (userId !== null) {
+        const [flagsResult, collectionsResult] = await Promise.all([
+            client
+                .from('user_recipe_flags')
+                .select('recipe_id, is_favorite')
+                .eq('user_id', userId)
+                .eq('is_favorite', true),
+            client
+                .from('recipe_collections')
+                .select('recipe_id, collections!inner(user_id)')
+                .eq('collections.user_id', userId),
+        ]);
+
+        if (flagsResult.error || collectionsResult.error) {
+            logger.error('Database error while fetching try-random exclusions', {
+                userId,
+                flagsError: flagsResult.error?.code,
+                collectionsError: collectionsResult.error?.code,
+            });
+            throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch try-random exclusions');
+        }
+
+        for (const row of flagsResult.data ?? []) {
+            excludedRecipeIds.add(row.recipe_id);
+        }
+        for (const row of collectionsResult.data ?? []) {
+            excludedRecipeIds.add((row as { recipe_id: number }).recipe_id);
+        }
+    }
+
+    const selection = selectTryRandomRecipes(candidates, {
+        limit: query.limit,
+        excludeIds: query.excludeIds,
+        excludedRecipeIds,
+    });
+    if (selection.rows.length === 0) {
+        return { data: [] };
+    }
+
+    const groupingMetadata = groupingAllowed
+        ? new Map(selection.groups.map((group) => [group.representative.id, group]))
+        : new Map();
+    const result = await buildRecipeListResponse(
+        client,
+        selection.rows as unknown as RecipeDetailsRow[],
+        new Map(),
+        false,
+        userId,
+        { currentPage: 1, totalPages: 1, totalItems: selection.rows.length },
+        groupingMetadata,
+    );
+
+    return {
+        data: result.data.map(({ is_favorite: _isFavorite, ...recipe }) => ({
+            ...recipe,
+            in_my_collections: false,
+        })),
+    };
 }
 
 /**

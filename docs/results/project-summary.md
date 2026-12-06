@@ -51,6 +51,7 @@ summary bez ponownej weryfikacji);
 | PS-125 | Przycisk „Składniki” na liście przepisów w panelu admina (dwie listy w oknie, `GET /admin/recipes/{id}/ingredients`) | zaimplementowane, niezweryfikowane | smoke z kontami admina, `deno lint` (istniejące problemy), test w przeglądarce |
 | PS-126 | Ponowna normalizacja składników z okna „Składniki” w panelu admina (przycisk z potwierdzeniem, także przy normalizacji w toku, `POST /admin/recipes/{id}/ingredients/normalize`, odpytywanie statusu) | zaimplementowane, niezweryfikowane | smoke z kontami admina, obserwacja workera (`RETRY`→`DONE`/`FAILED`), `deno lint` (istniejące problemy), test w przeglądarce |
 | PS-128 | Moje ulubione kolekcje na stronie domowej | zakończone | — |
+| PS-129 | Sekcja „Wypróbuj” na stronie głównej (do 8 losowych przepisów, `GET /public/recipes/try`) | zaimplementowane, niezweryfikowane | smoke z kontami |
 
 Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tylko dla
 `service_role`; inne funkcje admin/RPC z niepełnym `revoke` nie zostały zinwentaryzowane

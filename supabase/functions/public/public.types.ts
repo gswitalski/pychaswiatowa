@@ -96,6 +96,12 @@ export interface GetPublicRecipesFeedQuery {
     wantToTry?: boolean;
 }
 
+/** Query parameters for GET /public/recipes/try. */
+export interface GetTryRandomRecipesQuery {
+    limit: number;
+    excludeIds: number[];
+}
+
 /**
  * Match source for search relevance.
  * Indicates which field provided the best match.

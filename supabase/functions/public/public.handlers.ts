@@ -7,8 +7,18 @@ import { z } from 'npm:zod@3.22.4';
 import { createServiceRoleClient, getOptionalAuthenticatedUser } from '../_shared/supabase-client.ts';
 import { ApplicationError, handleError } from '../_shared/errors.ts';
 import { logger } from '../_shared/logger.ts';
-import { getPublicRecipes, getPublicRecipeById, getPublicRecipesFeed } from './public.service.ts';
-import { GetPublicRecipesQuery, GetPublicRecipeByIdParams, GetPublicRecipesFeedQuery } from './public.types.ts';
+import {
+    getPublicRecipes,
+    getPublicRecipeById,
+    getPublicRecipesFeed,
+    getTryRandomRecipes,
+} from './public.service.ts';
+import {
+    GetPublicRecipesQuery,
+    GetPublicRecipeByIdParams,
+    GetPublicRecipesFeedQuery,
+    GetTryRandomRecipesQuery,
+} from './public.types.ts';
 
 /**
  * Zod schema for validating query parameters for GET /public/recipes.
@@ -287,6 +297,37 @@ const GetPublicRecipesFeedQuerySchema = z.object({
     }),
 });
 
+const TryRandomRecipeIdSchema = z.string().regex(/^\d+$/, 'Recipe ID must be a positive integer')
+    .transform(Number)
+    .refine((value) => value > 0, 'Recipe ID must be a positive integer');
+
+const GetTryRandomRecipesQuerySchema = z.object({
+    limit: z.string().optional().default('8').transform((value) => {
+        const number = Number(value);
+        if (!Number.isInteger(number) || number < 1 || number > 8) {
+            throw new Error('Limit must be an integer between 1 and 8');
+        }
+        return number;
+    }),
+    exclude_ids: z.array(TryRandomRecipeIdSchema).max(16, 'At most 16 exclude IDs are allowed')
+        .superRefine((ids, context) => {
+            if (new Set(ids).size !== ids.length) {
+                context.addIssue({ code: z.ZodIssueCode.custom, message: 'Exclude IDs must be unique' });
+            }
+        }),
+});
+
+export function parseTryRandomRecipesQuery(rawParams: {
+    limit?: string;
+    exclude_ids: string[];
+}): GetTryRandomRecipesQuery {
+    const parsed = GetTryRandomRecipesQuerySchema.parse(rawParams);
+    return {
+        limit: parsed.limit,
+        excludeIds: parsed.exclude_ids,
+    };
+}
+
 /**
  * Zod schema for validating recipe ID from path parameter.
  */
@@ -338,6 +379,16 @@ function createCachedResponse<T>(data: T, isAuthenticated: boolean, status = 200
     return new Response(JSON.stringify(data), {
         status,
         headers,
+    });
+}
+
+function createNoStoreResponse<T>(data: T): Response {
+    return new Response(JSON.stringify(data), {
+        status: 200,
+        headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+        },
     });
 }
 
@@ -441,6 +492,43 @@ export async function handleGetPublicRecipes(req: Request): Promise<Response> {
         });
 
         return createCachedResponse(result, userId !== null);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+/** Handles GET /public/recipes/try. */
+export async function handleGetTryRandomRecipes(req: Request): Promise<Response> {
+    try {
+        const user = await getOptionalAuthenticatedUser(req);
+        const url = new URL(req.url);
+        const rawParams = {
+            limit: url.searchParams.get('limit') || undefined,
+            exclude_ids: url.searchParams.getAll('exclude_ids'),
+        };
+        let validatedParams;
+        try {
+            validatedParams = GetTryRandomRecipesQuerySchema.parse(rawParams);
+        } catch (error) {
+            if (error instanceof z.ZodError) {
+                throw new ApplicationError('VALIDATION_ERROR', error.errors[0].message);
+            }
+            if (error instanceof Error) {
+                throw new ApplicationError('VALIDATION_ERROR', error.message);
+            }
+            throw error;
+        }
+
+        const query: GetTryRandomRecipesQuery = {
+            limit: validatedParams.limit,
+            excludeIds: validatedParams.exclude_ids,
+        };
+        const result = await getTryRandomRecipes(
+            createServiceRoleClient(),
+            query,
+            user?.id ?? null,
+        );
+        return createNoStoreResponse(result);
     } catch (error) {
         return handleError(error);
     }
@@ -654,6 +742,11 @@ export async function publicRouter(req: Request): Promise<Response> {
     // CRITICAL: Check this BEFORE /public/recipes/{id} to avoid matching "feed" as an ID
     if (subPath === '/recipes/feed' && method === 'GET') {
         return handleGetPublicRecipesFeed(req);
+    }
+
+    // Must precede /public/recipes/{id}; otherwise "try" is parsed as an ID.
+    if (subPath === '/recipes/try' && method === 'GET') {
+        return handleGetTryRandomRecipes(req);
     }
 
     // Route: GET /public/recipes/{id}

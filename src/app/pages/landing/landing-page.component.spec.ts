@@ -6,7 +6,7 @@ import {
     platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../core/services/auth.service';
 import { CollectionsApiService } from '../../core/services/collections-api.service';
@@ -36,6 +36,7 @@ describe('LandingPageComponent — ulubione kolekcje', () => {
                     provide: PublicRecipesService,
                     useValue: {
                         getPublicRecipes: vi.fn().mockReturnValue(of({ data: [], pagination: {} })),
+                        getTryRandomRecipes: vi.fn().mockReturnValue(of({ data: [] })),
                     },
                 },
             ],
@@ -72,5 +73,52 @@ describe('LandingPageComponent — ulubione kolekcje', () => {
         create();
         expect(fixture.nativeElement.querySelector('pych-favorite-collections-section')).toBeNull();
         expect(fixture.nativeElement.querySelector('pych-public-recipes-section')).toBeTruthy();
+    });
+
+    it('czeka z losowaniem na zakończenie najnowszych i przekazuje pokazane ID', () => {
+        const newest = new Subject<{ data: { id: number; name: string }[] }>();
+        const tryRandom = vi.fn().mockReturnValue(of({ data: [] }));
+        const publicRecipes = TestBed.inject(PublicRecipesService) as unknown as {
+            getPublicRecipes: ReturnType<typeof vi.fn>;
+            getTryRandomRecipes: ReturnType<typeof vi.fn>;
+        };
+        publicRecipes.getPublicRecipes.mockReturnValue(newest);
+        publicRecipes.getTryRandomRecipes = tryRandom;
+
+        create();
+        expect(tryRandom).not.toHaveBeenCalled();
+
+        newest.next({
+            data: [
+                { id: 11, name: 'Zupa' },
+                { id: 12, name: 'Curry' },
+            ],
+        });
+
+        expect(tryRandom).toHaveBeenCalledWith([11, 12]);
+    });
+
+    it('ignoruje spóźnioną odpowiedź losowania po ponowieniu', () => {
+        const newest = new Subject<{ data: { id: number; name: string }[] }>();
+        const firstTry = new Subject<{ data: { id: number; name: string }[] }>();
+        const secondTry = new Subject<{ data: { id: number; name: string }[] }>();
+        const tryRandom = vi.fn()
+            .mockReturnValueOnce(firstTry)
+            .mockReturnValueOnce(secondTry);
+        const publicRecipes = TestBed.inject(PublicRecipesService) as unknown as {
+            getPublicRecipes: ReturnType<typeof vi.fn>;
+            getTryRandomRecipes: ReturnType<typeof vi.fn>;
+        };
+        publicRecipes.getPublicRecipes.mockReturnValue(newest);
+        publicRecipes.getTryRandomRecipes = tryRandom;
+
+        create();
+        newest.next({ data: [{ id: 11, name: 'Zupa' }] });
+        fixture.componentInstance.onSectionRetry('tryRandom');
+
+        secondTry.next({ data: [{ id: 22, name: 'Drugie' }] });
+        firstTry.next({ data: [{ id: 21, name: 'Pierwsze' }] });
+
+        expect(fixture.componentInstance.sectionsState().tryRandom.data[0]?.id).toBe(22);
     });
 });

@@ -28,7 +28,7 @@ import { FavoriteCollectionsSectionComponent } from './components/favorite-colle
 /**
  * Klucze sekcji na landing page
  */
-type LandingSectionKey = 'newest' | 'featured' | 'seasonal';
+type LandingSectionKey = 'newest' | 'tryRandom' | 'featured' | 'seasonal';
 
 /**
  * Stan asynchroniczny dla sekcji
@@ -110,9 +110,13 @@ export class LandingPageComponent implements OnInit {
      */
     sectionsState = signal<Record<LandingSectionKey, AsyncSectionState<RecipeCardData[]>>>({
         newest: { data: [], isLoading: true, errorMessage: null },
+        tryRandom: { data: [], isLoading: true, errorMessage: null },
         featured: { data: [], isLoading: true, errorMessage: null },
         seasonal: { data: [], isLoading: true, errorMessage: null },
     });
+
+    private newestRequestId = 0;
+    private tryRandomRequestId = 0;
 
     ngOnInit(): void {
         this.loadAllSections();
@@ -155,6 +159,11 @@ export class LandingPageComponent implements OnInit {
      * Obsługa retry dla konkretnej sekcji
      */
     onSectionRetry(sectionKey: LandingSectionKey): void {
+        if (sectionKey === 'tryRandom') {
+            this.loadTryRandom(this.getNewestRecipeIds());
+            return;
+        }
+
         this.loadSection(sectionKey);
     }
 
@@ -169,9 +178,7 @@ export class LandingPageComponent implements OnInit {
      * Ładuje wszystkie sekcje równolegle
      */
     private loadAllSections(): void {
-        this.sectionsConfig.forEach((config) => {
-            this.loadSection(config.key);
-        });
+        this.loadSection('newest');
     }
 
     /**
@@ -192,11 +199,17 @@ export class LandingPageComponent implements OnInit {
         }));
 
         // Pobierz dane z API
+        const requestId = ++this.newestRequestId;
+
         this.publicRecipesService
             .getPublicRecipes(config.query)
             .pipe(
                 take(1),
                 catchError((error) => {
+                    if (requestId !== this.newestRequestId) {
+                        return of(null);
+                    }
+
                     // Obsługa błędu
                     this.sectionsState.update((state) => ({
                         ...state,
@@ -206,11 +219,12 @@ export class LandingPageComponent implements OnInit {
                             errorMessage: error?.message || 'Nie udało się pobrać przepisów',
                         },
                     }));
+                    this.loadTryRandom(this.getNewestRecipeIds());
                     return of(null);
                 }),
             )
             .subscribe((response) => {
-                if (!response) return; // Błąd już obsłużony w catchError
+                if (!response || requestId !== this.newestRequestId) return;
 
                 // Mapowanie DTO na RecipeCardData
                 const recipes = response.data.map((dto) => this.mapToCardData(dto));
@@ -224,7 +238,64 @@ export class LandingPageComponent implements OnInit {
                         errorMessage: null,
                     },
                 }));
+                this.loadTryRandom(recipes.map((recipe) => recipe.id));
             });
+    }
+
+    private loadTryRandom(excludeIds: number[]): void {
+        const requestId = ++this.tryRandomRequestId;
+
+        this.sectionsState.update((state) => ({
+            ...state,
+            tryRandom: {
+                ...state.tryRandom,
+                isLoading: true,
+                errorMessage: null,
+            },
+        }));
+
+        this.publicRecipesService
+            .getTryRandomRecipes(excludeIds)
+            .pipe(
+                take(1),
+                catchError((error) => {
+                    if (requestId !== this.tryRandomRequestId) {
+                        return of(null);
+                    }
+
+                    this.sectionsState.update((state) => ({
+                        ...state,
+                        tryRandom: {
+                            data: state.tryRandom.data,
+                            isLoading: false,
+                            errorMessage: error?.message || 'Nie udało się pobrać przepisów',
+                        },
+                    }));
+                    return of(null);
+                }),
+            )
+            .subscribe((response) => {
+                if (!response || requestId !== this.tryRandomRequestId) return;
+
+                const recipes = response.data.map((dto) => this.mapToCardData(dto));
+                this.sectionsState.update((state) => ({
+                    ...state,
+                    tryRandom: {
+                        data: recipes,
+                        isLoading: false,
+                        errorMessage: null,
+                    },
+                }));
+            });
+    }
+
+    private getNewestRecipeIds(): number[] {
+        return this.sectionsState().newest.data.map((recipe) => recipe.id);
+    }
+
+    shouldRenderSection(sectionKey: LandingSectionKey): boolean {
+        const state = this.sectionsState()[sectionKey];
+        return state.isLoading || Boolean(state.errorMessage) || state.data.length > 0;
     }
 
     /**

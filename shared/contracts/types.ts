@@ -233,6 +233,11 @@ export interface PublicRecipeListItemDto {
     matching_variant_overflow?: number;
 }
 
+/** Response for GET /public/recipes/try. */
+export interface TryRandomRecipesResponseDto {
+    data: PublicRecipeListItemDto[];
+}
+
 /**
  * DTO for detailed view of a single public recipe.
  * Used for anonymous access to full recipe details (no authentication required).
