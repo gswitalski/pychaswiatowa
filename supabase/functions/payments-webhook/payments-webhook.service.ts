@@ -252,7 +252,7 @@ async function handlePaidCheckoutSession(params: {
         p_auto_renew: purchase.autoRenew,
         p_period_start: purchase.periodStart.toISOString(),
         p_period_end: purchase.periodEnd.toISOString(),
-        p_provider_subscription_id: purchase.providerSubscriptionId,
+        p_provider_subscription_id: purchase.providerSubscriptionId as string,
         p_payment: purchase.payment as unknown as Json,
     });
     if (error) {
@@ -407,9 +407,9 @@ async function handleInvoiceDocumentBackfill(
     const document = extractInvoiceDocument(invoice);
     const { data, error } = await client.rpc('billing_attach_invoice_document', {
         p_provider_invoice_id: invoice.id,
-        p_number: document.number,
-        p_url: document.url,
-        p_pdf_url: document.pdfUrl,
+        p_number: document.number as string,
+        p_url: document.url as string,
+        p_pdf_url: document.pdfUrl as string,
     });
     if (error) {
         throw error;

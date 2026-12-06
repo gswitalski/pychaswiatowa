@@ -60,3 +60,34 @@ Deno.test('payments webhook service: uzupełnia dokument pierwszej faktury', asy
     assertEquals(result, 'processed');
     assertEquals(calledFunction, 'billing_attach_invoice_document');
 });
+
+Deno.test('payments webhook service: dołącza fakturę bez numeru i adresów dokumentu', async () => {
+    let calledFunction = '';
+    let calledArgs: Record<string, unknown> | undefined;
+    const client = {
+        rpc: (functionName: string, args: Record<string, unknown>) => {
+            calledFunction = functionName;
+            calledArgs = args;
+            return Promise.resolve({ data: 1, error: null });
+        },
+    } as unknown as TypedSupabaseClient;
+    const result = await processStripeEvent({
+        event: {
+            type: 'invoice.paid',
+            data: {
+                object: {
+                    id: 'in_missing_document',
+                    billing_reason: 'subscription_update',
+                },
+            },
+        } as Stripe.Event,
+        stripe: unusedStripe,
+        client,
+    });
+
+    assertEquals(result, 'processed');
+    assertEquals(calledFunction, 'billing_attach_invoice_document');
+    assertEquals(calledArgs?.p_number, null);
+    assertEquals(calledArgs?.p_url, null);
+    assertEquals(calledArgs?.p_pdf_url, null);
+});
