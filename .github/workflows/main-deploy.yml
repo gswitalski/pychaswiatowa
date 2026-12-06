@@ -202,3 +202,22 @@ jobs:
           firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_PYCHASWIATOWA_PROD }}'
           channelId: live
           projectId: pychaswiatowa
+
+  notify:
+    name: 📲 Powiadomienie
+    needs: [deploy-frontend]
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wyślij push na telefon
+        continue-on-error: true
+        env:
+          NTFY_TOPIC: ps-deploy
+          NTFY_TITLE: Produkcja wdrożona
+        run: |
+          curl -fsS \
+            -H "Title: ${NTFY_TITLE}" \
+            -H "Tags: white_check_mark" \
+            -H "Click: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            -d "${GITHUB_REF_NAME} (${GITHUB_SHA::7}) jest na produkcji. Wypchnął ${GITHUB_ACTOR}." \
+            "https://ntfy.sh/${NTFY_TOPIC}"
