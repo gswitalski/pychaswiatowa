@@ -72,6 +72,18 @@
                             <button mat-icon-button cdkDragHandle type="button" aria-label="Przeciągnij przepis">
                                 <mat-icon aria-hidden="true">drag_indicator</mat-icon>
                             </button>
+                            <div class="recipe-thumbnail">
+                                @if (recipeImageUrl(recipe); as imageUrl) {
+                                    <img
+                                        [src]="imageUrl"
+                                        alt=""
+                                        aria-hidden="true"
+                                        (error)="onRecipeImageError(recipe.recipe_id)"
+                                    />
+                                } @else {
+                                    <mat-icon aria-hidden="true">restaurant_menu</mat-icon>
+                                }
+                            </div>
                             <div class="recipe-info">
                                 @if (recipe.is_deleted) {
                                     <strong>{{ recipe.title ?? 'Przepis' }}</strong>

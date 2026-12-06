@@ -527,6 +527,7 @@ interface AdminCookbookRecipeRpcRow {
     title: string | null;
     variant_name: string | null;
     author_username: string | null;
+    image_path: string | null;
     is_public: boolean;
     is_deleted: boolean;
     position: number | string;
@@ -538,6 +539,7 @@ function mapCookbookRecipe(row: AdminCookbookRecipeRpcRow): AdminCookbookRecipeD
         title: row.title,
         variant_name: row.variant_name,
         author_username: row.author_username,
+        image_path: row.image_path,
         is_public: row.is_public,
         is_deleted: row.is_deleted,
         position: Number(row.position),

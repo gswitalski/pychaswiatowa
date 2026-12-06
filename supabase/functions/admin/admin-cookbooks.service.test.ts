@@ -125,6 +125,7 @@ Deno.test("PS-131 maps cookbook RPC details, order, null author and state flags"
                     title: "Barszcz",
                     variant_name: "Podstawowa",
                     author_username: null,
+                    image_path: "user/8/barszcz.webp",
                     is_public: false,
                     is_deleted: true,
                     position: "0",
@@ -139,6 +140,7 @@ Deno.test("PS-131 maps cookbook RPC details, order, null author and state flags"
         title: "Barszcz",
         variant_name: "Podstawowa",
         author_username: null,
+        image_path: "user/8/barszcz.webp",
         is_public: false,
         is_deleted: true,
         position: 0,
@@ -147,6 +149,57 @@ Deno.test("PS-131 maps cookbook RPC details, order, null author and state flags"
         name: "admin_get_cookbook_with_recipes",
         args: { p_cookbook_id: 4 },
     });
+});
+
+Deno.test("PS-133 preserves variant-specific image paths and null values", async () => {
+    const { client } = createPs131Client({
+        rpcResults: [{
+            data: {
+                cookbook,
+                recipes: [
+                    {
+                        recipe_id: 8,
+                        title: "Barszcz",
+                        variant_name: "Podstawowa",
+                        author_username: null,
+                        image_path: "user/8/barszcz.webp",
+                        is_public: true,
+                        is_deleted: false,
+                        position: 0,
+                    },
+                    {
+                        recipe_id: 9,
+                        title: "Barszcz",
+                        variant_name: "Wegańska",
+                        author_username: null,
+                        image_path: "user/9/barszcz-vegan.webp",
+                        is_public: true,
+                        is_deleted: false,
+                        position: 1,
+                    },
+                    {
+                        recipe_id: 10,
+                        title: null,
+                        variant_name: null,
+                        author_username: null,
+                        image_path: null,
+                        is_public: false,
+                        is_deleted: true,
+                        position: 2,
+                    },
+                ],
+            },
+            error: null,
+        }],
+    });
+
+    const result = await getAdminCookbookDetails({ cookbookId: 4, client });
+
+    assertEquals(result.recipes.map((recipe) => recipe.image_path), [
+        "user/8/barszcz.webp",
+        "user/9/barszcz-vegan.webp",
+        null,
+    ]);
 });
 
 Deno.test("PS-131 maps public search and marks existing recipes", async () => {
@@ -189,7 +242,19 @@ Deno.test("PS-131 maps atomic add, idempotent remove and reorder RPC calls", asy
         rpcResults: [
             { data: { added_recipe_ids: ["8", "9"] }, error: null },
             {
-                data: { cookbook, recipes: [] },
+                data: {
+                    cookbook,
+                    recipes: [{
+                        recipe_id: 8,
+                        title: "Barszcz",
+                        variant_name: "Podstawowa",
+                        author_username: null,
+                        image_path: "user/8/barszcz.webp",
+                        is_public: true,
+                        is_deleted: false,
+                        position: 0,
+                    }],
+                },
                 error: null,
             },
             { data: null, error: null },
@@ -208,6 +273,7 @@ Deno.test("PS-131 maps atomic add, idempotent remove and reorder RPC calls", asy
         client,
     });
     assertEquals(added.added_recipe_ids, [8, 9]);
+    assertEquals(added.data.recipes[0].image_path, "user/8/barszcz.webp");
     assertEquals(calls.map((call) => call.name), [
         "admin_add_cookbook_recipes",
         "admin_get_cookbook_with_recipes",

@@ -11,6 +11,7 @@ import {
     parseAdminCookbookOrderBody,
     parseAndValidateAdminCookbookBody,
 } from "./admin.types.ts";
+import type { AdminCookbookRecipeDto } from "./admin.types.ts";
 
 Deno.test("cookbook schema trims text and applies flag defaults", () => {
     const result = AdminCookbookBodySchema.safeParse({
@@ -135,4 +136,19 @@ Deno.test("PS-131 validates search query and cookbook recipe bodies", async () =
         ApplicationError,
         "Identyfikatory przepisów muszą być unikalne.",
     );
+});
+
+Deno.test("PS-133 cookbook recipe DTO requires nullable image_path", () => {
+    const recipe: AdminCookbookRecipeDto = {
+        recipe_id: 7,
+        title: "Żurek",
+        variant_name: "Wegański",
+        author_username: null,
+        image_path: null,
+        is_public: true,
+        is_deleted: false,
+        position: 0,
+    };
+
+    assertEquals(recipe.image_path, null);
 });

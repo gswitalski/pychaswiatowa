@@ -17,6 +17,7 @@ import type {
     AdminCookbookRecipeDto,
 } from '../../../../../shared/contracts/types';
 import { AdminApiService } from '../../../core/services/admin-api.service';
+import { SupabaseService } from '../../../core/services/supabase.service';
 import { AdminCookbookDetailPageComponent } from './admin-cookbook-detail-page.component';
 
 const cookbook: AdminCookbookDto = {
@@ -28,11 +29,12 @@ const cookbook: AdminCookbookDto = {
     created_at: '2026-12-06T12:00:00.000Z',
 };
 
-const recipe = (id: number, title = `Przepis ${id}`): AdminCookbookRecipeDto => ({
+const recipe = (id: number, title = `Przepis ${id}`, image_path: string | null = null): AdminCookbookRecipeDto => ({
     recipe_id: id,
     title,
     variant_name: null,
     author_username: null,
+    image_path,
     is_public: true,
     is_deleted: false,
     position: id,
@@ -47,6 +49,7 @@ describe('AdminCookbookDetailPageComponent', () => {
         events: ReturnType<typeof of>;
     };
     let dialog: { open: ReturnType<typeof vi.fn> };
+    let storageFrom: ReturnType<typeof vi.fn>;
     let afterClosed: Subject<unknown>;
     let route: { snapshot: { paramMap: Map<string, string> } };
 
@@ -57,6 +60,11 @@ describe('AdminCookbookDetailPageComponent', () => {
 
     beforeEach(async () => {
         afterClosed = new Subject();
+        storageFrom = vi.fn().mockReturnValue({
+            getPublicUrl: vi.fn((path: string) => ({
+                data: { publicUrl: `https://cdn.test/recipe-images/${path}` },
+            })),
+        });
         api = {
             getCookbookDetails: vi.fn().mockReturnValue(of({
                 data: { cookbook, recipes: [recipe(1), recipe(2)] },
@@ -83,6 +91,7 @@ describe('AdminCookbookDetailPageComponent', () => {
                 { provide: ActivatedRoute, useValue: route },
                 { provide: Router, useValue: router },
                 { provide: MatDialog, useValue: dialog },
+                { provide: SupabaseService, useValue: { storage: { from: storageFrom } } },
             ],
         }).compileComponents();
     });
@@ -130,6 +139,87 @@ describe('AdminCookbookDetailPageComponent', () => {
         expect(fixture.nativeElement.querySelector('[aria-label="Przesuń w dół: Przepis 2 · Podstawowa"]')).toBeTruthy();
         expect(fixture.nativeElement.querySelector('a[href="/explore/recipes/1-przepis-1"]')).toBeTruthy();
         expect(fixture.nativeElement.querySelector('a[href="/explore/recipes/2-przepis-2"]')).toBeNull();
+    });
+
+    it('renderuje miniaturę lub placeholder między uchwytem a informacjami', () => {
+        api.getCookbookDetails.mockReturnValueOnce(of({
+            data: { cookbook, recipes: [recipe(1, 'Ten sam', 'one.webp'), recipe(2, 'Ten sam')] },
+        }));
+        const fixture = createComponent();
+        const rows = fixture.nativeElement.querySelectorAll('.recipe-row');
+        const firstChildren = rows[0].children;
+        expect(firstChildren[1].classList.contains('recipe-thumbnail')).toBe(true);
+        expect(firstChildren[2].classList.contains('recipe-info')).toBe(true);
+        expect(rows[0].querySelector('img')?.getAttribute('src')).toBe(
+            'https://cdn.test/recipe-images/one.webp',
+        );
+        expect(rows[1].querySelector('.recipe-thumbnail mat-icon')?.textContent.trim()).toBe('restaurant_menu');
+        expect(rows[0].querySelector('a')).toBeTruthy();
+        expect(rows[0].querySelector('.row-actions')).toBeTruthy();
+    });
+
+    it('obsługuje pełne adresy, białe ścieżki i błąd tylko jednej miniatury', () => {
+        api.getCookbookDetails.mockReturnValueOnce(of({
+            data: {
+                cookbook,
+                recipes: [
+                    recipe(1, 'HTTP', ' https://images.test/a.webp '),
+                    recipe(2, 'HTTP', 'http://images.test/b.webp'),
+                    recipe(3, 'Puste', '   '),
+                ],
+            },
+        }));
+        const fixture = createComponent();
+        const images = fixture.nativeElement.querySelectorAll('.recipe-thumbnail img');
+        expect(images[0].getAttribute('src')).toBe('https://images.test/a.webp');
+        expect(images[1].getAttribute('src')).toBe('http://images.test/b.webp');
+        expect(storageFrom).not.toHaveBeenCalled();
+
+        images[0].dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelectorAll('.recipe-thumbnail img').length).toBe(1);
+        expect(fixture.nativeElement.querySelectorAll('.recipe-thumbnail mat-icon').length).toBe(2);
+        expect(fixture.nativeElement.textContent).toContain('HTTP');
+        expect(fixture.componentInstance.pageState()).toBe('ready');
+    });
+
+    it('czyści błędy miniaturek po odświeżeniu i nie renderuje ich w dialogu wyszukiwania', () => {
+        const fixture = createComponent();
+        fixture.componentInstance.onRecipeImageError(1);
+        expect(fixture.componentInstance.recipeImageUrl(recipe(1, 'A', 'a.webp'))).toBeNull();
+        fixture.componentInstance.load();
+        expect(fixture.componentInstance.imageLoadErrors().size).toBe(0);
+
+        fixture.componentInstance.openAddDialog(fixture.nativeElement.querySelector('button'));
+        expect(dialog.open).toHaveBeenCalled();
+        expect(fixture.nativeElement.querySelectorAll('.recipe-dialog img').length).toBe(0);
+    });
+
+    it('zachowuje miniatury dla niedostępnych przepisów i przy zmianie kolejności', () => {
+        api.getCookbookDetails.mockReturnValueOnce(of({
+            data: {
+                cookbook,
+                recipes: [
+                    { ...recipe(1, 'Niepubliczny', 'private.webp'), is_public: false },
+                    { ...recipe(2, 'Usunięty'), is_deleted: true, is_public: false },
+                ],
+            },
+        }));
+        const fixture = createComponent();
+        const rows = fixture.nativeElement.querySelectorAll('.recipe-row');
+        expect(rows[0].querySelector('img')?.getAttribute('src')).toContain('private.webp');
+        expect(rows[0].querySelector('a')).toBeNull();
+        expect(rows[0].textContent).toContain('Przepis nie jest już publiczny');
+        expect(rows[1].querySelector('.recipe-thumbnail mat-icon')).toBeTruthy();
+        expect(rows[1].querySelector('a')).toBeNull();
+        expect(rows[1].textContent).toContain('Przepis został usunięty');
+
+        const items = fixture.componentInstance.recipes();
+        fixture.componentInstance.move(items[1], -1);
+        expect(fixture.componentInstance.recipes().map((item) => item.image_path)).toEqual([
+            null,
+            'private.webp',
+        ]);
     });
 
     it('obsługuje loading, pustkę, błąd z retry i nieprawidłowe id', () => {

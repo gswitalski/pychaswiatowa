@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AdminCookbookDto, AdminCookbookRecipeDto } from '../../../../../shared/contracts/types';
 import { AdminApiService } from '../../../core/services/admin-api.service';
+import { SupabaseService } from '../../../core/services/supabase.service';
 import { SlugService } from '../../../shared/services/slug.service';
 import {
     AdminCookbookRecipeDialogComponent,
@@ -43,6 +44,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
     private readonly dialog = inject(MatDialog);
+    private readonly supabase = inject(SupabaseService);
     private readonly slugService = inject(SlugService);
     private readonly destroyRef = inject(DestroyRef);
     private requestId = 0;
@@ -54,6 +56,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
     readonly deletingRecipeId = signal<number | null>(null);
     readonly message = signal<string | null>(null);
     readonly cookbookId = signal(0);
+    readonly imageLoadErrors = signal<Set<number>>(new Set());
 
     ngOnInit(): void {
         const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -76,6 +79,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
                 if (requestId !== this.requestId) return;
                 this.cookbook.set(response.data.cookbook);
                 this.recipes.set(response.data.recipes);
+                this.imageLoadErrors.set(new Set());
                 this.pageState.set('ready');
                 this.message.set(successMessage);
             },
@@ -159,6 +163,33 @@ export class AdminCookbookDetailPageComponent implements OnInit {
 
     recipeLink(recipe: AdminCookbookRecipeDto): string {
         return `/explore/recipes/${recipe.recipe_id}-${this.slugService.slugify(recipe.title ?? 'przepis')}`;
+    }
+
+    recipeImageUrl(recipe: AdminCookbookRecipeDto): string | null {
+        if (this.imageLoadErrors().has(recipe.recipe_id)) {
+            return null;
+        }
+
+        const path = recipe.image_path?.trim() ?? '';
+        if (!path) {
+            return null;
+        }
+        if (path.startsWith('http://') || path.startsWith('https://')) {
+            return path;
+        }
+
+        const { data } = this.supabase.storage
+            .from('recipe-images')
+            .getPublicUrl(path);
+        return data?.publicUrl || null;
+    }
+
+    onRecipeImageError(recipeId: number): void {
+        this.imageLoadErrors.update((errors) => {
+            const next = new Set(errors);
+            next.add(recipeId);
+            return next;
+        });
     }
 
     private saveOrder(next: AdminCookbookRecipeDto[], previous: AdminCookbookRecipeDto[]): void {
