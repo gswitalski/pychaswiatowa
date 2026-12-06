@@ -17,6 +17,7 @@ import {
     UpdateAdminUserRoleResponseDto,
     GetAdminCookbooksResponseDto,
     CreateAdminCookbookResponseDto,
+    UpdateAdminCookbookFlagResponseDto,
 } from '../../../../shared/contracts/types';
 
 interface MockSupabaseService {
@@ -189,6 +190,26 @@ describe('AdminApiService', () => {
             mockSupabaseService.functions.invoke.mockResolvedValue({ data: null, error: null });
             await expect(firstValueFrom(service.getCookbooks())).rejects.toThrow(
                 'Nie udało się pobrać książek kucharskich'
+            );
+        });
+
+        it('wysyła PATCH flagi przez funkcję admin', async () => {
+            const response: UpdateAdminCookbookFlagResponseDto = {
+                data: { id: 1, flag: 'is_promoted', value: true },
+            };
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: response, error: null });
+
+            await expect(
+                firstValueFrom(
+                    service.updateCookbookFlag(1, { flag: 'is_promoted', value: true })
+                )
+            ).resolves.toEqual(response);
+            expect(mockSupabaseService.functions.invoke).toHaveBeenCalledWith(
+                'admin/cookbooks/1/flags',
+                {
+                    method: 'PATCH',
+                    body: { flag: 'is_promoted', value: true },
+                }
             );
         });
     });

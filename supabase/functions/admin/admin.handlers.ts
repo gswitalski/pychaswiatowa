@@ -10,6 +10,11 @@ import {
     handleGetAdminUserAiCredits,
     handlePatchAdminUserAiCredits,
 } from "./admin-ai-credits.handlers.ts";
+import { updateAdminCookbookFlag } from "./admin-cookbook-flags.service.ts";
+import {
+    parseAdminCookbookFlagBody,
+    type UpdateAdminCookbookFlagResponseDto,
+} from "./admin-cookbook-flags.types.ts";
 import {
     handleGetAdminRecipeIngredients,
     handleGetAdminRecipes,
@@ -153,6 +158,27 @@ export async function handlePostAdminCookbook(req: Request): Promise<Response> {
             cookbookId: response.data.id,
         });
         return createSuccessResponse(response, 201);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+export async function handlePatchAdminCookbookFlag(
+    req: Request,
+    rawCookbookId: string,
+): Promise<Response> {
+    try {
+        const { userId } = await requireAdminContext(req);
+        const cookbookId = validateAdminCookbookId(rawCookbookId);
+        const command = await parseAdminCookbookFlagBody(req);
+        const response: UpdateAdminCookbookFlagResponseDto =
+            await updateAdminCookbookFlag({ cookbookId, command });
+        logger.info("[admin] PATCH /admin/cookbooks/:id/flags completed", {
+            userId,
+            cookbookId,
+            flag: command.flag,
+        });
+        return createSuccessResponse(response);
     } catch (error) {
         return handleError(error);
     }
@@ -324,6 +350,19 @@ export async function adminRouter(req: Request): Promise<Response> {
             return handlePostAdminCookbook(req);
         }
         return createMethodNotAllowedResponse(method, "GET, POST, OPTIONS");
+    }
+
+    const cookbookFlagsMatch = subPath.match(
+        /^\/cookbooks\/([^/]+)\/flags$/,
+    );
+    if (cookbookFlagsMatch) {
+        if (method === "PATCH") {
+            return handlePatchAdminCookbookFlag(
+                req,
+                cookbookFlagsMatch[1],
+            );
+        }
+        return createMethodNotAllowedResponse(method, "PATCH, OPTIONS");
     }
 
     const cookbookOrderMatch = subPath.match(

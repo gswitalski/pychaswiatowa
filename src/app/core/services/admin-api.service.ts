@@ -21,6 +21,8 @@ import {
     UpdateAdminUserAiCreditsCommand,
     UpdateAdminUserAiCreditsResponseDto,
     UpdateAdminUserRoleResponseDto,
+    UpdateAdminCookbookFlagCommand,
+    UpdateAdminCookbookFlagResponseDto,
 } from '../../../../shared/contracts/types';
 
 @Injectable({
@@ -250,6 +252,17 @@ export class AdminApiService {
 
                 return response.data;
             })
+        );
+    }
+
+    updateCookbookFlag(
+        id: number,
+        command: UpdateAdminCookbookFlagCommand
+    ): Observable<UpdateAdminCookbookFlagResponseDto> {
+        return this.invokeAdmin<UpdateAdminCookbookFlagResponseDto>(
+            `admin/cookbooks/${id}/flags`,
+            { method: 'PATCH', body: command },
+            'Nie udało się zmienić flagi.'
         );
     }
 

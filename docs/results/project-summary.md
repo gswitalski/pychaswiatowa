@@ -54,6 +54,7 @@ summary bez ponownej weryfikacji);
 | PS-129 | Sekcja „Wypróbuj” na stronie głównej (do 8 losowych przepisów, `GET /public/recipes/try`) | zaimplementowane, niezweryfikowane | smoke z kontami |
 | PS-130 | Utworzenie pustej książki kucharskiej w panelu admina (lista i okno „Dodaj książkę”, `GET`/`POST /admin/cookbooks`) | zaimplementowane, niezweryfikowane | smoke z kontami admina, `deno lint` (istniejące problemy), test w przeglądarce jako administrator (brak konta) |
 | PS-131 | Dodawanie wariantów przepisów do książki (strona `/admin/cookbooks/:id`, spis, wyszukiwanie publicznych, kolejność) | zaimplementowane, niezweryfikowane | smoke z kontami admina, test mutacyjny ACL, `deno lint` (istniejące problemy) |
+| PS-132 | Checkboxy publikacji i promocji na liście książek w panelu admina (`PATCH /admin/cookbooks/:id/flags`) | zaimplementowane, niezweryfikowane | smoke ze skryptu z kontami admina, ręczne wyścigi i błąd zapisu, `deno lint` (istniejące problemy) |
 
 Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tylko dla
 `service_role`; inne funkcje admin/RPC z niepełnym `revoke` nie zostały zinwentaryzowane

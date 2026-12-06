@@ -25,7 +25,7 @@ const row = {
 };
 
 describe('AdminCookbooksPageComponent', () => {
-    let api: { getCookbooks: ReturnType<typeof vi.fn> };
+    let api: { getCookbooks: ReturnType<typeof vi.fn>; updateCookbookFlag: ReturnType<typeof vi.fn> };
     let router: { navigate: ReturnType<typeof vi.fn> };
 
     beforeAll(() => {
@@ -34,7 +34,12 @@ describe('AdminCookbooksPageComponent', () => {
     });
 
     beforeEach(async () => {
-        api = { getCookbooks: vi.fn().mockReturnValue(of({ data: [row] })) };
+        api = {
+            getCookbooks: vi.fn().mockReturnValue(of({ data: [row] })),
+            updateCookbookFlag: vi.fn().mockReturnValue(
+                of({ data: { id: row.id, flag: 'is_published', value: true } })
+            ),
+        };
         router = {
             navigate: vi.fn(),
             createUrlTree: vi.fn().mockReturnValue('/admin/cookbooks'),
@@ -60,14 +65,19 @@ describe('AdminCookbooksPageComponent', () => {
         return fixture;
     }
 
-    it('ładuje listę, pokazuje wiersz tylko do odczytu i zachowuje przycisk', () => {
+    it('ładuje listę z checkboxami zgodnymi z flagami i zachowuje kolejność', () => {
         const fixture = createComponent();
         expect(fixture.nativeElement.textContent).toContain('Książki kucharskie');
         expect(fixture.nativeElement.textContent).toContain('Zupy');
         expect(fixture.nativeElement.textContent).toContain('Promowana');
-        expect(fixture.nativeElement.textContent).toContain('Tak');
+        expect(fixture.nativeElement.textContent).not.toContain('Tak');
+        expect(fixture.nativeElement.textContent).not.toContain('Nie');
         expect(fixture.nativeElement.querySelector('a[href="/admin/cookbooks/1"]')).toBeTruthy();
-        expect(fixture.nativeElement.querySelectorAll('input, select').length).toBe(0);
+        const checkboxes = fixture.nativeElement.querySelectorAll('mat-checkbox');
+        expect(checkboxes.length).toBe(2);
+        const checkboxInputs = fixture.nativeElement.querySelectorAll('input[type="checkbox"]');
+        expect(checkboxInputs[0].getAttribute('aria-label')).toBe('Opublikowana, Zupy');
+        expect(checkboxInputs[1].getAttribute('aria-label')).toBe('Promowana, Zupy');
     });
 
     it('pokazuje pusty stan, błąd i ponowienie', () => {
@@ -101,5 +111,70 @@ describe('AdminCookbooksPageComponent', () => {
         second.next({ data: [{ ...row, id: 2, title: 'Nowsza' }] });
         first.next({ data: [{ ...row, id: 3, title: 'Spóźniona' }] });
         expect(fixture.componentInstance.rows()[0].title).toBe('Nowsza');
+    });
+
+    it('optymistycznie zapisuje jedną flagę i blokuje ponowne przełączenie tej komórki', () => {
+        const request = new Subject<{
+            data: { id: number; flag: 'is_published' | 'is_promoted'; value: boolean };
+        }>();
+        api.updateCookbookFlag.mockReturnValue(request);
+        const fixture = createComponent();
+
+        fixture.componentInstance.toggleFlag(fixture.componentInstance.rows()[0], 'is_published');
+        fixture.detectChanges();
+        fixture.componentInstance.toggleFlag(fixture.componentInstance.rows()[0], 'is_published');
+
+        expect(fixture.componentInstance.rows()[0].is_published).toBe(true);
+        expect(fixture.componentInstance.rows()[0].is_promoted).toBe(true);
+        expect(api.updateCookbookFlag).toHaveBeenCalledTimes(1);
+        expect(fixture.nativeElement.querySelector('input[type="checkbox"]').hasAttribute('disabled')).toBe(
+            true
+        );
+
+        request.next({ data: { id: 1, flag: 'is_published', value: true } });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.rows()[0].is_promoted).toBe(true);
+    });
+
+    it('cofa zmianę po błędzie, zachowuje komunikat po sukcesie i obsługuje 404', () => {
+        const failed = new Subject<never>();
+        api.updateCookbookFlag.mockReturnValue(failed);
+        const fixture = createComponent();
+        fixture.componentInstance.toggleFlag(fixture.componentInstance.rows()[0], 'is_published');
+        failed.error({ status: 500 });
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.rows()[0].is_published).toBe(false);
+        expect(fixture.nativeElement.textContent).toContain('Nie udało się zmienić flagi.');
+
+        const success = new Subject<{
+            data: { id: number; flag: 'is_published'; value: boolean };
+        }>();
+        api.updateCookbookFlag.mockReturnValue(success);
+        fixture.componentInstance.toggleFlag(fixture.componentInstance.rows()[0], 'is_published');
+        success.next({ data: { id: 1, flag: 'is_published', value: true } });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Nie udało się zmienić flagi.');
+
+        api.getCookbooks.mockReturnValue(of({ data: [] }));
+        api.updateCookbookFlag.mockReturnValue(throwError(() => ({ status: 404 })));
+        fixture.componentInstance.toggleFlag(fixture.componentInstance.rows()[0], 'is_promoted');
+        fixture.detectChanges();
+        expect(fixture.componentInstance.saveErrorMessage()).toBe('Nie znaleziono książki.');
+        expect(api.getCookbooks).toHaveBeenCalledTimes(2);
+    });
+
+    it('nawiguje dla 401 i 403 podczas zapisu', () => {
+        api.updateCookbookFlag.mockReturnValue(throwError(() => ({ status: 401 })));
+        const fixture = createComponent();
+        fixture.componentInstance.toggleFlag(fixture.componentInstance.rows()[0], 'is_published');
+        expect(router.navigate).toHaveBeenCalledWith(['/login'], {
+            queryParams: { returnUrl: '/admin/cookbooks' },
+        });
+
+        router.navigate.mockClear();
+        api.updateCookbookFlag.mockReturnValue(throwError(() => ({ status: 403 })));
+        fixture.componentInstance.toggleFlag(fixture.componentInstance.rows()[0], 'is_promoted');
+        expect(router.navigate).toHaveBeenCalledWith(['/forbidden']);
     });
 });

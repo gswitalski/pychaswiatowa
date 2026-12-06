@@ -13,6 +13,12 @@
         </button>
     </header>
 
+    @if (saveErrorMessage()) {
+        <p class="save-error-message" role="alert" aria-live="assertive">
+            {{ saveErrorMessage() }}
+        </p>
+    }
+
     @if (isInitialLoading()) {
         <p class="status-message" role="status" aria-live="polite">Ładowanie książek...</p>
     } @else if (errorMessage()) {
@@ -48,8 +54,22 @@
                                 </a>
                             </td>
                             <td>{{ row.description }}</td>
-                            <td>{{ row.is_published ? 'Tak' : 'Nie' }}</td>
-                            <td>{{ row.is_promoted ? 'Tak' : 'Nie' }}</td>
+                            <td class="flag-cell">
+                                <mat-checkbox
+                                    [checked]="row.is_published"
+                                    [disabled]="isFlagSaving(row.id, 'is_published')"
+                                    aria-label="Opublikowana, {{ row.title }}"
+                                    (change)="toggleFlag(row, 'is_published')"
+                                ></mat-checkbox>
+                            </td>
+                            <td class="flag-cell">
+                                <mat-checkbox
+                                    [checked]="row.is_promoted"
+                                    [disabled]="isFlagSaving(row.id, 'is_promoted')"
+                                    aria-label="Promowana, {{ row.title }}"
+                                    (change)="toggleFlag(row, 'is_promoted')"
+                                ></mat-checkbox>
+                            </td>
                         </tr>
                     }
                 </tbody>
