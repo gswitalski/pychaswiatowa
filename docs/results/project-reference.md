@@ -1,6 +1,6 @@
 # PychaŚwiatowa — referencja wygenerowana z kodu
 
-Wygenerowano: 2026-12-06 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
+Wygenerowano: 2026-12-07 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
 Źródła: `shared/types/database.types.ts`, `supabase/functions`, `src/app/**/*.routes.ts`,
 `src/app/core/guards`, `supabase/migrations`. Wzorce ścieżek Edge Functions są wyciągnięte
 z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.

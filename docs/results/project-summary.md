@@ -56,6 +56,7 @@ summary bez ponownej weryfikacji);
 | PS-131 | Dodawanie wariantów przepisów do książki (strona `/admin/cookbooks/:id`, spis, wyszukiwanie publicznych, kolejność) | zaimplementowane, niezweryfikowane | smoke z kontami admina, test mutacyjny ACL, `deno lint` (istniejące problemy) |
 | PS-132 | Checkboxy publikacji i promocji na liście książek w panelu admina (`PATCH /admin/cookbooks/:id/flags`) | zaimplementowane, niezweryfikowane | smoke ze skryptu z kontami admina, ręczne wyścigi i błąd zapisu, `deno lint` (istniejące problemy) |
 | PS-133 | Miniatury zdjęć przepisów na spisie książki w panelu admina (między uchwytem a tytułem, placeholder bez zdjęcia) | zaimplementowane, niezweryfikowane | smoke z kontami admina, `deno lint` (istniejące problemy), test w przeglądarce jako administrator (brak konta) |
+| PS-113 | Tytuł zakładki: nazwa przepisu na szczegółach, „PychaŚwiatowa” poza nimi | zakończone | — |
 
 Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tylko dla
 `service_role`; inne funkcje admin/RPC z niepełnym `revoke` nie zostały zinwentaryzowane

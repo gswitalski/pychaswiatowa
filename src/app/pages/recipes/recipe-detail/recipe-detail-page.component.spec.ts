@@ -10,6 +10,7 @@ import { RecipesService } from '../services/recipes.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { MyPlanService } from '../../../core/services/my-plan.service';
 import { SlugService } from '../../../shared/services/slug.service';
+import { BrowserTabTitleService, BRAND_TITLE } from '../../../core/services/browser-tab-title.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import type { RecipeDetailDto } from '../../../../../shared/contracts/types';
@@ -80,6 +81,7 @@ describe('RecipeDetailPageComponent — ochrona przed spóźnioną odpowiedzią'
                 { provide: SupabaseService, useValue: { auth: { getSession: vi.fn() } } },
                 { provide: MyPlanService, useValue: { planChanges: new Subject() } },
                 { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
                 { provide: MatSnackBar, useValue: { open: vi.fn() } },
                 { provide: MatDialog, useValue: { open: vi.fn() } },
             ],
@@ -96,5 +98,76 @@ describe('RecipeDetailPageComponent — ochrona przed spóźnioną odpowiedzią'
         requests.get(1)!.next(recipe(1));
 
         expect(component.recipe()?.id).toBe(2);
+    });
+
+    it('ustawia tytuł z przyciętej nazwy po udanej odpowiedzi', () => {
+        const request = new Subject<RecipeDetailDto>();
+        const setRecipeTitle = vi.fn();
+
+        TestBed.configureTestingModule({
+            imports: [RecipeDetailPageComponent],
+            providers: [
+                {
+                    provide: ActivatedRoute,
+                    useValue: {
+                        snapshot: { queryParams: {}, paramMap: { get: () => null } },
+                        paramMap: new Subject(),
+                        queryParamMap: new Subject(),
+                    },
+                },
+                { provide: Router, useValue: { createUrlTree: vi.fn(), navigateByUrl: vi.fn() } },
+                { provide: RecipesService, useValue: { getRecipeById: vi.fn(() => request.asObservable()) } },
+                { provide: SupabaseService, useValue: { auth: { getSession: vi.fn() } } },
+                { provide: MyPlanService, useValue: { planChanges: new Subject() } },
+                { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
+            ],
+        });
+        const component = TestBed.createComponent(RecipeDetailPageComponent).componentInstance as unknown as {
+            loadRecipe(id: number, slug?: string): void;
+        };
+
+        component.loadRecipe(1, 'zupa');
+        request.next({ ...recipe(1), name: '  Żurek  ' });
+
+        expect(setRecipeTitle).toHaveBeenCalledWith('  Żurek  ');
+    });
+
+    it('wraca do marki po błędzie ładowania', () => {
+        const request = new Subject<RecipeDetailDto>();
+        const setBrandTitle = vi.fn();
+
+        TestBed.configureTestingModule({
+            imports: [RecipeDetailPageComponent],
+            providers: [
+                {
+                    provide: ActivatedRoute,
+                    useValue: {
+                        snapshot: { queryParams: {}, paramMap: { get: () => null } },
+                        paramMap: new Subject(),
+                        queryParamMap: new Subject(),
+                    },
+                },
+                { provide: Router, useValue: { createUrlTree: vi.fn(), navigateByUrl: vi.fn() } },
+                { provide: RecipesService, useValue: { getRecipeById: vi.fn(() => request.asObservable()) } },
+                { provide: SupabaseService, useValue: { auth: { getSession: vi.fn() } } },
+                { provide: MyPlanService, useValue: { planChanges: new Subject() } },
+                { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle, setRecipeTitle: vi.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
+            ],
+        });
+        const component = TestBed.createComponent(RecipeDetailPageComponent).componentInstance as unknown as {
+            loadRecipe(id: number, slug?: string): void;
+        };
+
+        component.loadRecipe(1, 'zupa');
+        request.error({ message: 'not found', status: 404 });
+
+        expect(setBrandTitle).toHaveBeenCalled();
+        expect(BRAND_TITLE).toBe('PychaŚwiatowa');
     });
 });

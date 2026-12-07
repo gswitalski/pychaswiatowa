@@ -17,6 +17,7 @@ import { ExploreRecipesService } from '../../../core/services/explore-recipes.se
 import { RecipesService } from '../../recipes/services/recipes.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { MyPlanService } from '../../../core/services/my-plan.service';
+import { BrowserTabTitleService } from '../../../core/services/browser-tab-title.service';
 import { SlugService } from '../../../shared/services/slug.service';
 import {
     RecipeDetailDto,
@@ -76,6 +77,7 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
     private readonly recipesService = inject(RecipesService);
     private readonly supabase = inject(SupabaseService);
     private readonly myPlanService = inject(MyPlanService);
+    private readonly browserTabTitleService = inject(BrowserTabTitleService);
     private readonly slugService = inject(SlugService);
     private readonly snackBar = inject(MatSnackBar);
     private readonly dialog = inject(MatDialog);
@@ -238,6 +240,7 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
                 const expectedSlug = this.slugService.slugify(recipe.name ?? 'przepis');
                 
                 if (slug !== expectedSlug) {
+                    this.browserTabTitleService.setBrandTitle();
                     // Nawiguj do kanonicznego URL z replaceUrl
                     const resolvedPathId =
                         recipe.variant_resolution?.reason === 'VARIANT_DELETED' && recipe.id !== id
@@ -258,6 +261,7 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
                     recipe,
                     isLoading: false,
                 }));
+                this.browserTabTitleService.setRecipeTitle(recipe.name);
                 if (recipe.variant_resolution) {
                     this.router.navigate([], {
                         queryParams: { variant: null },
@@ -320,6 +324,7 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
             error: apiError,
             isLoading: false,
         }));
+        this.browserTabTitleService.setBrandTitle();
     }
 
     private handleInvalidId(): void {
@@ -331,6 +336,7 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
                 status: 400,
             },
         }));
+        this.browserTabTitleService.setBrandTitle();
     }
 
     onEdit(): void {
