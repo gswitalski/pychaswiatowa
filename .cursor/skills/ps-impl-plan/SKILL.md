@@ -56,4 +56,6 @@ jedno zdanie „Nie dotyczy: {powód}” (poniżej 1,5 KB). Skrypt etapu pominie
 implementację tej warstwy.
 
 ## Limity
-Każdy plan ≤ ~10 KB. Bez przepisywania historyjki. Bez planowania testów E2E.
+Każdy plan ≤ ~10 KB. Bez przepisywania historyjki. Bez planowania testów
+Playwright (`e2e/**`). Przejście ekranu w przeglądarce i tak wykonuje implementer
+widoków; nie opisuj go jako testu E2E.

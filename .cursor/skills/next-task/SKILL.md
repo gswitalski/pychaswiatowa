@@ -32,7 +32,9 @@ kończy.
 4. `git push` wymaga potwierdzenia użytkownika przez hook `guard-shell`; nie
    próbuj go obchodzić. Nigdy `--force` ani `git reset --hard`.
 5. Reviewerzy (`ps-code-reviewer`, `ps-analysis-reviewer`) i retrospektywa nie
-   należą do procesu. Tylko testy jednostkowe (Vitest, `deno test`), bez E2E.
+   należą do procesu. Testy jednostkowe: Vitest i `deno test`. Nie pisz ani nie
+   uruchamiaj Playwright (`e2e/**`). Zmieniony ekran i tak przechodzisz w
+   przeglądarce (`ps-feature-conventions`).
 6. Jira służy do **odczytu**; jedyna dozwolona zmiana to przejście zadania na
    „W toku” (etap 2). Pozostałe statusy zmienia użytkownik.
 
@@ -97,6 +99,11 @@ kończy.
    Brak Deno lokalnie lub inny brak narzędzia: status `WYMAGA_WERYFIKACJI` z
    powodem (nie `PASS`). `FAIL` napraw (subagent właściwej warstwy), uruchom
    test ponownie; nie przechodź do etapu 5 z `FAIL` ani `NIE_WYKONANO`.
+   - Przeglądarka, gdy zmianę widać na ekranie: nie powtarzaj jej, jeśli
+     subagent ma już `PASS` dla bieżącego diffa. Inaczej wykonaj ją sam
+     (`ps-feature-conventions`, sekcja „Weryfikacja w przeglądarce”). Brak
+     ekranu: „nie dotyczy”. `FAIL` i `NIE_WYKONANO` blokują etap 5 tak samo
+     jak testy.
 5. **Testy dla zmian.** Historyjka: Vitest i `deno test` dla nowego kodu
    dodają implementery zgodnie z planami; bug: jeden test regresyjny w
    istniejącym pliku testowym. Upewnij się, że testy powstały, zanim

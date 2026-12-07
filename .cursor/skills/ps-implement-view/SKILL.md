@@ -8,7 +8,10 @@ Wykonaj plan widoków z `docs/results/impl-plans/views/` na podstawie aktualnych
 kontraktów (`shared/contracts/types.ts`). Historyjkę czytaj tylko we fragmentach
 wskazanych przez plan. Używaj standalone components, `inject`, sygnałów,
 `OnPush`, nowego control flow i serwisów wywołujących Edge Functions. Dodaj
-testy jednostkowe Vitest sukcesu, błędów i stanów brzegowych; nie twórz testów
-E2E. Uruchom `npm run lint`, `npm run test:run` i `npm run build`. Po
-zakończeniu hook `subagentStop` powtarza te komendy i zwraca błędy do poprawy.
-Po każdej rundzie poprawek przeczytaj pełny diff.
+testy jednostkowe Vitest sukcesu, błędów i stanów brzegowych. Nie twórz testów
+Playwright (`e2e/**`). Uruchom `npm run lint`, `npm run test:run` i `npm run build`.
+Potem, zanim zakończysz, wykonaj weryfikację w przeglądarce według
+`ps-feature-conventions` (sekcja „Weryfikacja w przeglądarce”): zaloguj się
+właściwą rolą i przejdź zmieniony przepływ. Hook `subagentStop` powtarza tylko
+lint, Vitest i build — przeglądarki nie otwiera. Po rundzie poprawek z hooka
+przeczytaj pełny diff i powtórz przeglądarkę, gdy poprawka zmienia ekran.

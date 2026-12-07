@@ -1,4 +1,7 @@
-﻿$ErrorActionPreference = 'Continue'
+﻿# Lint, typecheck, Vitest, build i deno. Przeglądarki ten skrypt nie uruchamia
+# (nie ma MCP). Zmieniony ekran przechodzi agent przed zakończeniem, według
+# ps-feature-conventions, sekcja „Weryfikacja w przeglądarce”.
+$ErrorActionPreference = 'Continue'
 $payloadText = [Console]::In.ReadToEnd()
 
 $files = @(git diff --name-only HEAD) + @(git ls-files --others --exclude-standard) |

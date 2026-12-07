@@ -32,11 +32,45 @@ function Test-Port {
     }
 }
 
+function Read-TestAccounts {
+    $map = @{}
+    if (-not (Test-Path '.env.local')) { return $map }
+    foreach ($line in (Get-Content '.env.local' -Encoding UTF8)) {
+        if ($line -match '^\s*#' -or $line -notmatch '=') { continue }
+        $parts = $line -split '=', 2
+        $key = $parts[0].Trim()
+        $value = $parts[1].Trim().Trim('"').Trim("'")
+        if ($key) { $map[$key] = $value }
+    }
+    return $map
+}
+
+function Test-FilledAccount {
+    param($Map, [string]$EmailKey, [string]$PasswordKey)
+    return [bool]($Map[$EmailKey] -and $Map[$PasswordKey])
+}
+
+function Add-AccountLine {
+    param($Map, [string]$Purpose)
+    $user = Test-FilledAccount $Map 'TEST_USER_EMAIL' 'TEST_USER_PASSWORD'
+    $premium = Test-FilledAccount $Map 'TEST_PREMIUM_EMAIL' 'TEST_PREMIUM_PASSWORD'
+    $admin = Test-FilledAccount $Map 'TEST_ADMIN_EMAIL' 'TEST_ADMIN_PASSWORD'
+    $script:lines.Add(
+        "Konta w .env.local (${Purpose}): zwykły=$(if ($user) { 'TAK' } else { 'NIE' }) premium=$(if ($premium) { 'TAK' } else { 'NIE' }) admin=$(if ($admin) { 'TAK' } else { 'NIE' })"
+    )
+    return [pscustomobject]@{ User = $user; Premium = $premium; Admin = $admin }
+}
+
 if ($Stage -eq 'views') {
     $node = Get-ToolVersion 'node' @('--version')
     if (-not $node) { $missing.Add('node') }
     if (-not (Test-Path 'node_modules')) { $missing.Add('node_modules (npm install)') }
     $lines.Add("Node: $(if ($node) { $node } else { 'BRAK' }); node_modules: $(if (Test-Path 'node_modules') { 'TAK' } else { 'NIE' })")
+    Add-AccountLine (Read-TestAccounts) 'przeglądarka' | Out-Null
+    $appUp = Test-Port 4200
+    $apiUp = Test-Port 54331
+    $lines.Add("Aplikacja http://localhost:4200: $(if ($appUp) { 'działa' } else { 'nie działa — przed przeglądarką uruchom npm start' })")
+    $lines.Add("Lokalny Supabase (54331): $(if ($apiUp) { 'działa' } else { 'nie działa — przeglądarka nie zaloguje (supabase start)' })")
 }
 
 if ($Stage -eq 'api') {
@@ -66,15 +100,9 @@ if ($Stage -eq 'api') {
     $up = if ($ports['api']) { Test-Port $ports['api'] } else { $false }
     $lines.Add("Porty (config.toml): $portText; stos lokalny: $(if ($up) { 'działa' } else { 'nie działa (supabase start)' })")
 
-    $keys = @()
-    if (Test-Path '.env.local') {
-        $keys = Get-Content '.env.local' -Encoding UTF8 | ForEach-Object { ($_ -split '=', 2)[0].Trim() }
-    }
-    $hasUser = ($keys -contains 'TEST_USER_EMAIL') -and ($keys -contains 'TEST_USER_PASSWORD')
-    $hasAdmin = ($keys -contains 'TEST_ADMIN_EMAIL') -and ($keys -contains 'TEST_ADMIN_PASSWORD')
-    $lines.Add("Konta testowe w .env.local (smoke): user=$(if ($hasUser) { 'TAK' } else { 'NIE' }) admin=$(if ($hasAdmin) { 'TAK' } else { 'NIE' })")
-    if (-not ($hasUser -and $hasAdmin)) {
-        $lines.Add('Smoke test z kontami: WYMAGA_WERYFIKACJI (brak kont); odpowiedź 4xx z kodu funkcji nadal sprawdzisz skryptem smoke-functions.ps1')
+    $accounts = Add-AccountLine (Read-TestAccounts) 'smoke i przeglądarka'
+    if (-not ($accounts.User -and $accounts.Admin)) {
+        $lines.Add('Smoke test z kontami: WYMAGA_WERYFIKACJI (brak konta zwykłego lub administratora); odpowiedź 4xx z kodu funkcji nadal sprawdzisz skryptem smoke-functions.ps1')
     }
 
     if ($Migrations -and $supabase -and $up) {

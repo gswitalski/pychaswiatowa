@@ -29,8 +29,48 @@ Nie ustalaj etapu ręcznym przeglądem plików.
 ## Statusy i testy
 - Status weryfikacji: `PASS`, `FAIL`, `NIE_WYKONANO`, `WYMAGA_WERYFIKACJI`.
   `NIE_WYKONANO` nie jest równoważne z `PASS`.
-- Tylko testy jednostkowe: Vitest (Angular) i `deno test` (Edge Functions).
-  Nie planuj, nie pisz i nie uruchamiaj E2E (Playwright, `e2e/**`).
+- Testy automatyczne to Vitest (Angular) i `deno test` (Edge Functions).
+  Nie planuj, nie pisz i nie uruchamiaj testów Playwright (`e2e/**`).
+- Zmieniony ekran sprawdzasz osobno w przeglądarce (sekcja niżej). To nie jest
+  test E2E i nie zastępuje Vitest.
+
+## Weryfikacja w przeglądarce
+Przejście zmienionego ekranu narzędziem `cursor-ide-browser`. Hook
+`verify-implementation.ps1` przeglądarki nie otwiera — robi to agent przed
+zakończeniem. `FAIL` i `NIE_WYKONANO` blokują „gotowe”. Brak ekranu (sama
+migracja albo funkcja bez widoku): pomiń i napisz „nie dotyczy”.
+
+Konta czytaj z `.env.local` (szablon kluczy: `.env.example`). Nie wypisuj haseł
+w czacie, raporcie, diffie ani artefaktach. Pusty klucz: `NIE_WYKONANO` z nazwą
+klucza.
+- zwykły użytkownik: `TEST_USER_EMAIL` / `TEST_USER_PASSWORD`
+- premium: `TEST_PREMIUM_EMAIL` / `TEST_PREMIUM_PASSWORD`
+- administrator: `TEST_ADMIN_EMAIL` / `TEST_ADMIN_PASSWORD`
+
+Rola: trasa `/admin` → administrator; ekran premium → premium; inna zalogowana
+trasa → zwykły; gość → bez logowania. Gdy scenariusz dotyczy odmowy dostępu,
+sprawdź też konto, które nie powinno wejść.
+
+Aplikacja: `http://localhost:4200` (`npm start`), API lokalne
+`http://127.0.0.1:54331`. Gdy port nie odpowiada, uruchom brakujący proces.
+Gdy się nie uda: `NIE_WYKONANO` z powodem.
+
+Przed pierwszym wywołaniem pobierz schemat namespace `cursor-ide-browser`
+(`GetDynamicTools`), potem `CallDynamicTool`:
+1. `browser_tabs` z `action: list`.
+2. `browser_navigate` na `http://localhost:4200/login` (gość: od razu na trasę).
+3. `browser_lock` z `action: lock` na czas przejścia.
+4. Inna sesja niż potrzebna rola: menu użytkownika → „Wyloguj się”. Logowanie:
+   pola „Email” i „Hasło”, przycisk „Zaloguj się”. Potem trasa zmiany.
+5. Wejście jak użytkownik: klik, wpisanie, zapis. Oceniaj wynik na stronie.
+   Po istotnym kroku `browser_snapshot`. Zrzut ekranu co najwyżej raz, gdy
+   snapshot nie rozstrzyga wyglądu. Szerokość 1280; szerokość 375 tylko, gdy
+   zmiana dotyczy układu.
+6. `browser_lock` z `action: unlock`.
+
+Brak narzędzia `cursor-ide-browser` u subagenta: `NIE_WYKONANO` z tym powodem.
+Orkiestrator (`ps-new-feature`, `ps-bugfix`, `next-task`) wykonuje wtedy to
+samo przejście sam i nadpisuje status.
 
 ## Pytania do użytkownika
 Pytania zadajesz tylko w analizie wymagań (max 2 rundy) i opcjonalnie raz przed

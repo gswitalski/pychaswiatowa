@@ -22,7 +22,12 @@ po planach, na końcu).
    (jedna runda, tylko blokery). Wszędzie indziej wybieraj wariant
    rekomendowany i zapisuj go jako „Założenie”. Jedyny wyjątek to bezpieczeństwo
    danych: dryf migracji lokalnych i `supabase db reset` (zob. etap 3).
-4. Tylko testy jednostkowe; nie zlecaj ani nie uruchamiaj E2E.
+4. Testy jednostkowe: Vitest i `deno test`. Nie zlecaj ani nie uruchamiaj
+   Playwright (`e2e/**`). Zmieniony ekran sprawdza `ps-view-implementer` w
+   przeglądarce (`ps-feature-conventions`). Gdy etap widoków jest pominięty,
+   a historyjka ma ekran, zrób to przejście sam. Sama zmiana API bez ekranu:
+   „nie dotyczy”. Gdy subagent zapisze `NIE_WYKONANO` z powodu braku
+   `cursor-ide-browser`, wykonaj przejście sam i nadpisz status.
 5. Reviewer (`ps-code-reviewer`, `ps-analysis-reviewer`) nie należy do procesu:
    nie uruchamiaj go i nie proponuj. Użytkownik wywoła go ręcznie, gdy zechce.
 
@@ -49,9 +54,10 @@ po planach, na końcu).
      funkcji). W takim razie zatrzymaj się na bramce z opisem problemu. W przeciwnym
      razie przejdź do etapu 4 bez bramki.
 4. **Implementacja widoków** (pomiń, gdy `viewSkipped`): `preflight.ps1 -Stage views`,
-   potem `ps-view-implementer`. Hook uruchamia lint, Vitest i build. `FAIL` lub
-   `NIE_WYKONANO` blokuje: zatrzymaj się na bramce; w przeciwnym razie przejdź
-   do summary.
+   potem `ps-view-implementer`. Hook uruchamia lint, Vitest i build. Przeglądarkę
+   uruchamia implementer (albo ty, gdy jemu brakuje `cursor-ide-browser`).
+   `FAIL` lub `NIE_WYKONANO` — także przeglądarki — blokuje: zatrzymaj się na
+   bramce; w przeciwnym razie przejdź do summary.
 5. **Summary.** Wykonaj `ps-summary-update` sam (bez subagenta). Potem
    **Bramka 3** z krótkim podsumowaniem: artefakty, statusy weryfikacji,
    założenia, „Czynności ręczne” z planu API. Nie wdrażaj zdalnie; commit

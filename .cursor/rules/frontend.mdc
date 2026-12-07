@@ -101,10 +101,12 @@ export class RecipesService {
 ```
 
 ##### Testowanie ręczne
--   Użyj nastepującyh danych logowania użytkownika testowego na lokalnym srodowisku:
-    user:
-    TEST_USER_EMAIL / TEST_USER_PASSWORD z lokalnego `.env.local`
-    (sekrety nie mogą być przechowywane w regułach ani kodzie).
+-   Logowanie w przeglądarce bierz z `.env.local` (szablon `.env.example`):
+    zwykły `TEST_USER_EMAIL` / `TEST_USER_PASSWORD`, premium
+    `TEST_PREMIUM_EMAIL` / `TEST_PREMIUM_PASSWORD`, administrator
+    `TEST_ADMIN_EMAIL` / `TEST_ADMIN_PASSWORD`.
+    Haseł nie zapisuj w regułach, kodzie, raporcie ani artefaktach.
+-   Procedura: `ps-feature-conventions`, sekcja „Weryfikacja w przeglądarce”.
 
 
 ##### Wyjątki (Bardzo Rzadkie):

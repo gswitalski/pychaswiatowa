@@ -73,7 +73,8 @@ bez `feature-stage.ps1`; hook weryfikacji dla subagentów tu nie działa).
      na koniec `Emulation.clearDeviceMetricsOverride`). Najpierw
      `browser_snapshot`, potem jeden zrzut na szerokość. Sprawdź: brak
      poziomego scrolla, cele dotykowe ≥ 44–48 px, widoczny focus, kontrast AA.
-     Dane logowania tylko z `.env.local`. Brak działającej aplikacji lub kont
+     Dane logowania: sekcja „Weryfikacja w przeglądarce” w
+     `ps-feature-conventions` (`.env.local`). Brak działającej aplikacji lub kont
      to `NIE_WYKONANO` z opisem braku; nie pytaj, nie eskaluj.
    - Wynik wpisz do tabeli „Weryfikacja” w planie (statusy: `PASS`, `FAIL`,
      `NIE_WYKONANO`, `WYMAGA_WERYFIKACJI`).

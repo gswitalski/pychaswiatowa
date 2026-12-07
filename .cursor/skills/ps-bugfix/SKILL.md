@@ -12,11 +12,14 @@ subagentów → krótki raport**. Priorytet to niskie zużycie tokenów.
 ## Zasady
 1. Bez reviewera, bez planu w pliku, bez historyjki, retrospektywy, wpisu w
    `project-summary.md`, `feature-stage.ps1` i commita (robi go użytkownik).
-   Nie wdrażaj zdalnie. Tylko testy jednostkowe (Vitest, `deno test`); bez E2E.
+   Nie wdrażaj zdalnie. Testy jednostkowe: Vitest i `deno test`. Nie pisz plików
+   Playwright (`e2e/**`).
 2. Koszt: czytaj przez `rg` i fragmenty plików (`Read` z `offset`/`limit`), nie
    całe pliki ani dokumenty (`project-prd.md`, historyjki, `project-reference.md`
-   tylko przez `rg` po trasie lub nazwie funkcji). Przeglądarki używaj tylko, gdy
-   bugu nie da się ustalić z kodu i logów, i tylko za zgodą użytkownika.
+   tylko przez `rg` po trasie lub nazwie funkcji). Diagnoza najpierw z kodu.
+   Przeglądarkę przy diagnozie otwieraj tylko, gdy kod i logi nie wystarczają.
+   Po naprawie weryfikacja w przeglądarce jest obowiązkowa, gdy bug widać na
+   ekranie — bez pytania o zgodę.
 3. Diagnozę robi orkiestrator sam; nie uruchamiaj subagenta diagnostycznego.
 4. Subagenci (`ps-bugfix-api`, `ps-bugfix-view`) dziedziczą model orkiestratora
    (`model: inherit`); nie wskazuj im innego modelu w wywołaniu `Task`.
@@ -53,6 +56,7 @@ subagentów → krótki raport**. Priorytet to niskie zużycie tokenów.
    treści plików. Zawiera: opis bugu, przyczynę źródłową z plikiem i linią,
    zaakceptowany wariant naprawy, oczekiwane zachowanie, przypadki brzegowe z
    odpowiedzi, wskazanie istniejącego pliku testowego dla testu regresyjnego,
+   rolę konta do przeglądarki (zwykły, premium, administrator albo gość) i
    zakaz wykraczania poza zakres. Subagenta uruchamiaj w świeżym kontekście.
 4. **Naprawa.**
    - `frontend`: tylko `ps-bugfix-view`.
@@ -66,9 +70,15 @@ subagentów → krótki raport**. Priorytet to niskie zużycie tokenów.
      uruchom oba **równolegle** w jednej wiadomości.
    Hook `subagentStop` weryfikuje celowo (zob. niżej); jego `followup_message`
    obsługuje subagent. Nie powtarzaj komend, które hook już uruchomił.
-5. **Raport.** Maks. ~10 linii: warstwa i przyczyna, co zmieniono (pliki), test
-   regresyjny, tabela weryfikacji (statusy: `PASS`, `FAIL`, `NIE_WYKONANO`,
-   `WYMAGA_WERYFIKACJI`), założenia. Raz przejrzyj `git diff --stat`; pełny diff
+   Przeglądarki hook nie otwiera. `ps-bugfix-view` przechodzi naprawiony ekran
+   sam (konwencje, sekcja „Weryfikacja w przeglądarce”) i wpisuje status do
+   raportu. Sam backend, ale bug widać na ekranie: to przejście robisz ty po
+   raporcie `ps-bugfix-api`. Brak ekranu: „nie dotyczy”. Gdy subagent zapisze
+   `NIE_WYKONANO` z powodu braku `cursor-ide-browser`, wykonaj przejście sam.
+5. **Raport.** Maks. ~12 linii: warstwa i przyczyna, co zmieniono (pliki), test
+   regresyjny, tabela weryfikacji razem z wierszem przeglądarki (statusy:
+   `PASS`, `FAIL`, `NIE_WYKONANO`, `WYMAGA_WERYFIKACJI`; brak ekranu:
+   „nie dotyczy”), założenia. Raz przejrzyj `git diff --stat`; pełny diff
    czytaj tylko dla plików o podejrzanie dużej zmianie. Nie zgłaszaj „gotowe”,
    gdy którykolwiek krok ma `FAIL` lub `NIE_WYKONANO`.
 
@@ -81,8 +91,10 @@ subagentów → krótki raport**. Priorytet to niskie zużycie tokenów.
   (`.cursor/hooks/smoke-functions.ps1`) tylko, gdy zmieniono `index.ts` lub
   `_shared` i Docker jest dostępny; inaczej `WYMAGA_WERYFIKACJI` z powodem.
 - Test regresyjny: jeden, w istniejącym pliku testowym, bez weryfikacji mutacyjnej.
+- Przeglądarka (gdy bug widać na ekranie): jedna rola, jedna trasa, przepływ
+  z opisu bugu. Bez trzech szerokości, chyba że bug dotyczy układu.
 - Hook `verify-implementation.ps1` dla agentów `ps-bugfix-*` nie zapisuje pliku
-  `verification` (to nie jest historyjka PS-N).
+  `verification` (to nie jest historyjka PS-N) i nie otwiera przeglądarki.
 
 ## Gdy bug przekracza zakres
 Naprawa wymaga nowej funkcji, zmiany produktowej lub dużej przebudowy: nie
