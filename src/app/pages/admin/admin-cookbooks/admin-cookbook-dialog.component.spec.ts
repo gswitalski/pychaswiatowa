@@ -12,10 +12,15 @@ import { of, Subject, throwError } from 'rxjs';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import { AdminCookbookDialogComponent } from './admin-cookbook-dialog.component';
+import { AdminCookbookDto } from '../../../../../shared/contracts/types';
 
 describe('AdminCookbookDialogComponent', () => {
-    let api: { createCookbook: ReturnType<typeof vi.fn> };
+    let api: {
+        createCookbook: ReturnType<typeof vi.fn>;
+        updateCookbook: ReturnType<typeof vi.fn>;
+    };
     let dialogRef: { close: ReturnType<typeof vi.fn> };
+    let dialogData: { cookbook?: AdminCookbookDto };
 
     beforeAll(() => {
         TestBed.resetTestEnvironment();
@@ -23,14 +28,18 @@ describe('AdminCookbookDialogComponent', () => {
     });
 
     beforeEach(async () => {
-        api = { createCookbook: vi.fn().mockReturnValue(of({ data: {} })) };
+        api = {
+            createCookbook: vi.fn().mockReturnValue(of({ data: {} })),
+            updateCookbook: vi.fn().mockReturnValue(of({ data: {} })),
+        };
         dialogRef = { close: vi.fn() };
+        dialogData = {};
         await TestBed.configureTestingModule({
             imports: [AdminCookbookDialogComponent, NoopAnimationsModule],
             providers: [
                 { provide: AdminApiService, useValue: api },
                 { provide: MatDialogRef, useValue: dialogRef },
-                { provide: MAT_DIALOG_DATA, useValue: undefined },
+                { provide: MAT_DIALOG_DATA, useValue: dialogData },
             ],
         }).compileComponents();
     });
@@ -94,5 +103,45 @@ describe('AdminCookbookDialogComponent', () => {
         fixture.componentInstance.cancel();
         expect(dialogRef.close).toHaveBeenCalledWith();
         expect(api.createCookbook).not.toHaveBeenCalled();
+    });
+
+    it('ładuje dane edycji i zapisuje wszystkie pola bez zmiany metadanych', () => {
+        const cookbook: AdminCookbookDto = {
+            id: 7,
+            title: '  Zupy ',
+            description: 'Domowe',
+            is_published: true,
+            is_promoted: false,
+            created_at: '2026-12-01T00:00:00.000Z',
+        };
+        dialogData.cookbook = cookbook;
+        const fixture = createComponent();
+        fixture.componentInstance.form.patchValue({
+            title: '  Zupy nowe  ',
+            description: '  Lepsze  ',
+            isPublished: false,
+            isPromoted: true,
+        });
+        fixture.componentInstance.save();
+
+        expect(api.updateCookbook).toHaveBeenCalledWith(7, {
+            title: 'Zupy nowe',
+            description: 'Lepsze',
+            is_published: false,
+            is_promoted: true,
+        });
+        expect(dialogRef.close).toHaveBeenCalledWith({
+            cookbook: {},
+        });
+    });
+
+    it('zamyka edycję i odświeża rodzica po 404', () => {
+        dialogData.cookbook = { id: 7, title: 'Zupy', description: '', is_published: false, is_promoted: false, created_at: '' };
+        api.updateCookbook.mockReturnValue(throwError(() => ({ status: 404 })));
+        const fixture = createComponent();
+
+        fixture.componentInstance.save();
+
+        expect(dialogRef.close).toHaveBeenCalledWith({ notFound: true });
     });
 });

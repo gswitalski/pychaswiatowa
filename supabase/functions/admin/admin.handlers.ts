@@ -26,6 +26,8 @@ import {
     getAdminHealth,
     createAdminCookbook,
     getAdminCookbooks,
+    updateAdminCookbook,
+    deleteAdminCookbook,
     getAdminSummary,
     getAdminUsers,
     updateUserRole,
@@ -39,6 +41,7 @@ import {
     type GetAdminUsersResponseDto,
     parseAndValidateAdminUserRoleBody,
     parseAndValidateAdminCookbookBody,
+    parseAndValidateAdminCookbookUpdateBody,
     type CreateAdminCookbookResponseDto,
     type GetAdminCookbooksResponseDto,
     type UpdateAdminUserRoleResponseDto,
@@ -52,6 +55,7 @@ import {
     type GetAdminCookbookDetailsResponseDto,
     type SearchAdminCookbookRecipesResponseDto,
     type AddAdminCookbookRecipesResponseDto,
+    type UpdateAdminCookbookResponseDto,
 } from "./admin.types.ts";
 
 function createSuccessResponse<T>(data: T, status = 200): Response {
@@ -158,6 +162,44 @@ export async function handlePostAdminCookbook(req: Request): Promise<Response> {
             cookbookId: response.data.id,
         });
         return createSuccessResponse(response, 201);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+export async function handlePatchAdminCookbook(
+    req: Request,
+    rawCookbookId: string,
+): Promise<Response> {
+    try {
+        const { userId } = await requireAdminContext(req);
+        const cookbookId = validateAdminCookbookId(rawCookbookId);
+        const command = await parseAndValidateAdminCookbookUpdateBody(req);
+        const response: UpdateAdminCookbookResponseDto =
+            await updateAdminCookbook({ cookbookId, command });
+        logger.info("[admin] PATCH /admin/cookbooks/:id completed", {
+            userId,
+            cookbookId,
+        });
+        return createSuccessResponse(response);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+export async function handleDeleteAdminCookbook(
+    req: Request,
+    rawCookbookId: string,
+): Promise<Response> {
+    try {
+        const { userId } = await requireAdminContext(req);
+        const cookbookId = validateAdminCookbookId(rawCookbookId);
+        await deleteAdminCookbook({ cookbookId });
+        logger.info("[admin] DELETE /admin/cookbooks/:id completed", {
+            userId,
+            cookbookId,
+        });
+        return new Response(null, { status: 204 });
     } catch (error) {
         return handleError(error);
     }
@@ -407,7 +449,13 @@ export async function adminRouter(req: Request): Promise<Response> {
         if (method === "GET") {
             return handleGetAdminCookbookDetails(req, cookbookDetailsMatch[1]);
         }
-        return createMethodNotAllowedResponse(method, "GET, OPTIONS");
+        if (method === "PATCH") {
+            return handlePatchAdminCookbook(req, cookbookDetailsMatch[1]);
+        }
+        if (method === "DELETE") {
+            return handleDeleteAdminCookbook(req, cookbookDetailsMatch[1]);
+        }
+        return createMethodNotAllowedResponse(method, "GET, PATCH, DELETE, OPTIONS");
     }
 
     const recipeIngredientsNormalizeMatch = subPath.match(

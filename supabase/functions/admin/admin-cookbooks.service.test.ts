@@ -9,6 +9,8 @@ import {
     addAdminCookbookRecipes,
     removeAdminCookbookRecipe,
     reorderAdminCookbookRecipes,
+    updateAdminCookbook,
+    deleteAdminCookbook,
 } from "./admin.service.ts";
 
 function createClient(
@@ -17,7 +19,10 @@ function createClient(
     const query = {
         select: () => query,
         order: () => query,
+        eq: () => query,
         insert: () => query,
+        update: () => query,
+        delete: () => query,
         single: async () => result,
         then: (
             resolve: (value: typeof result) => unknown,
@@ -76,6 +81,83 @@ Deno.test("maps unique title violation to conflict", async () => {
     );
 });
 
+Deno.test("PS-134 updates four cookbook fields and returns the full DTO", async () => {
+    const updated = {
+        ...cookbook,
+        title: "Nowa nazwa",
+        description: "Opis",
+        is_published: false,
+        is_promoted: true,
+    };
+    const result = await updateAdminCookbook({
+        cookbookId: 4,
+        command: {
+            title: "Nowa nazwa",
+            description: "Opis",
+            is_published: false,
+            is_promoted: true,
+        },
+        client: createClient({ data: updated, error: null }),
+    });
+    assertEquals(result.data, updated);
+    assertEquals("created_by" in result.data, false);
+});
+
+Deno.test("PS-134 maps update conflicts, not-found and database errors", async () => {
+    await assertRejects(
+        () => updateAdminCookbook({
+            cookbookId: 4,
+            command: {
+                title: "Zupa",
+                description: "",
+                is_published: false,
+                is_promoted: false,
+            },
+            client: createClient({
+                data: null,
+                error: { code: "23505", message: "duplicate key" },
+            }),
+        }),
+        ApplicationError,
+        "Książka o tym tytule już istnieje.",
+    );
+    await assertRejects(
+        () => updateAdminCookbook({
+            cookbookId: 99,
+            command: {
+                title: "Zupa",
+                description: "",
+                is_published: false,
+                is_promoted: false,
+            },
+            client: createClient({
+                data: null,
+                error: { code: "PGRST116", message: "not found" },
+            }),
+        }),
+        ApplicationError,
+        "Nie znaleziono książki.",
+    );
+});
+
+Deno.test("PS-134 deletes one cookbook and maps missing rows", async () => {
+    await deleteAdminCookbook({
+        cookbookId: 4,
+        client: createClient({ data: { id: 4 }, error: null }),
+    });
+    await assertRejects(
+        () => deleteAdminCookbook({
+            cookbookId: 99,
+            client: createClient({
+                data: null,
+                error: { code: "PGRST116", message: "not found" },
+            }),
+        }),
+        ApplicationError,
+        "Nie znaleziono książki.",
+    );
+});
+
 function createPs131Client(options: {
     rpcResults?: Array<{ data: unknown; error: null | { code?: string; message: string } }>;
     queryResults?: Array<{ data: unknown; error: null | { code?: string; message: string } }>;
@@ -88,6 +170,8 @@ function createPs131Client(options: {
         order: () => query,
         eq: () => query,
         insert: () => query,
+        update: () => query,
+        delete: () => query,
         single: async () => queryResults.shift() ?? { data: null, error: null },
         then: (
             resolve: (value: unknown) => unknown,

@@ -38,8 +38,14 @@
                     <tr>
                         <th scope="col">Tytuł</th>
                         <th scope="col">Opis</th>
-                        <th scope="col">Opublikowana</th>
-                        <th scope="col">Promowana</th>
+                        <th scope="col" class="flag-cell">Opublikowana</th>
+                        <th scope="col" class="flag-cell">Promowana</th>
+                        <th scope="col" class="action-cell">
+                            <span class="visually-hidden">Edytuj</span>
+                        </th>
+                        <th scope="col" class="action-cell">
+                            <span class="visually-hidden">Usuń</span>
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
@@ -69,6 +75,30 @@
                                     aria-label="Promowana, {{ row.title }}"
                                     (change)="toggleFlag(row, 'is_promoted')"
                                 ></mat-checkbox>
+                            </td>
+                            <td class="action-cell">
+                                <button
+                                    #editButton
+                                    mat-icon-button
+                                    type="button"
+                                    [disabled]="isEditing(row.id)"
+                                    [attr.aria-label]="'Edytuj, ' + row.title"
+                                    (click)="openEditDialog(row, editButton)"
+                                >
+                                    <mat-icon aria-hidden="true">edit</mat-icon>
+                                </button>
+                            </td>
+                            <td class="action-cell">
+                                <button
+                                    #deleteButton
+                                    mat-icon-button
+                                    type="button"
+                                    [disabled]="isDeleting(row.id)"
+                                    [attr.aria-label]="'Usuń, ' + row.title"
+                                    (click)="openDeleteDialog(row, deleteButton)"
+                                >
+                                    <mat-icon aria-hidden="true">delete</mat-icon>
+                                </button>
                             </td>
                         </tr>
                     }

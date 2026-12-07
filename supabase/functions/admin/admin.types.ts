@@ -103,6 +103,17 @@ export interface CreateAdminCookbookResponseDto {
     data: AdminCookbookDto;
 }
 
+export interface UpdateAdminCookbookCommand {
+    title: string;
+    description: string;
+    is_published: boolean;
+    is_promoted: boolean;
+}
+
+export interface UpdateAdminCookbookResponseDto {
+    data: AdminCookbookDto;
+}
+
 export interface AdminCookbookRecipeDto {
     recipe_id: number;
     title: string | null;
@@ -221,6 +232,18 @@ export const AdminCookbookBodySchema = z.object({
     is_promoted: z.boolean().optional().default(false),
 }).strict();
 
+export const AdminCookbookUpdateBodySchema = z.object({
+    title: z.string()
+        .trim()
+        .min(1, "Podaj tytuł.")
+        .max(100, "Tytuł może mieć najwyżej 100 znaków."),
+    description: z.string()
+        .trim()
+        .max(500, "Opis może mieć najwyżej 500 znaków."),
+    is_published: z.boolean(),
+    is_promoted: z.boolean(),
+}).strict();
+
 export const AdminCookbookIdSchema = z.string()
     .regex(/^\d+$/, "Nieprawidłowy identyfikator książki.")
     .transform(Number)
@@ -331,6 +354,34 @@ export async function parseAndValidateAdminCookbookBody(
     const validationResult = AdminCookbookBodySchema.safeParse(body);
     if (!validationResult.success) {
         logger.warn("[admin] Invalid cookbook body", {
+            issues: validationResult.error.issues,
+        });
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            validationResult.error.issues[0]?.message ??
+                "Nieprawidłowe dane książki kucharskiej.",
+        );
+    }
+
+    return validationResult.data;
+}
+
+export async function parseAndValidateAdminCookbookUpdateBody(
+    req: Request,
+): Promise<UpdateAdminCookbookCommand> {
+    let body: unknown;
+    try {
+        body = await req.json();
+    } catch {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Nieprawidłowe dane żądania.",
+        );
+    }
+
+    const validationResult = AdminCookbookUpdateBodySchema.safeParse(body);
+    if (!validationResult.success) {
+        logger.warn("[admin] Invalid cookbook update body", {
             issues: validationResult.error.issues,
         });
         throw new ApplicationError(

@@ -14,6 +14,8 @@ import {
     type AdminCookbookDto,
     type CreateAdminCookbookCommand,
     type CreateAdminCookbookResponseDto,
+    type UpdateAdminCookbookCommand,
+    type UpdateAdminCookbookResponseDto,
     type GetAdminCookbooksResponseDto,
     type AdminUsersSortBy,
     type GetAdminUsersQueryDto,
@@ -48,6 +50,8 @@ interface AdminCookbookQuery extends PromiseLike<{
     select(columns: string): AdminCookbookQuery;
     order(column: string, options: { ascending: boolean }): AdminCookbookQuery;
     insert(values: Record<string, unknown>): AdminCookbookQuery;
+    update(values: Record<string, unknown>): AdminCookbookQuery;
+    delete(): AdminCookbookQuery;
     eq(column: string, value: unknown): AdminCookbookQuery;
     single(): Promise<{ data: AdminCookbookRow | null; error: RpcErrorShape | null }>;
 }
@@ -440,6 +444,84 @@ export async function createAdminCookbook(params: {
     }
 
     return { data: mapCookbookRow(data) };
+}
+
+export async function updateAdminCookbook(params: {
+    cookbookId: number;
+    command: UpdateAdminCookbookCommand;
+    client?: AdminCookbookClient;
+}): Promise<UpdateAdminCookbookResponseDto> {
+    const client = params.client ??
+        (createServiceRoleClient() as unknown as AdminCookbookClient);
+    const { data, error } = await client
+        .from("cookbooks")
+        .update({
+            title: params.command.title,
+            description: params.command.description,
+            is_published: params.command.is_published,
+            is_promoted: params.command.is_promoted,
+        })
+        .eq("id", params.cookbookId)
+        .select(ADMIN_COOKBOOK_SELECT)
+        .single();
+
+    if (error?.code === "23505") {
+        throw new ApplicationError(
+            "CONFLICT",
+            "Książka o tym tytule już istnieje.",
+        );
+    }
+    if (error?.code === "PGRST116") {
+        throw new ApplicationError("NOT_FOUND", "Nie znaleziono książki.");
+    }
+    if (error) {
+        logger.error("[admin] Failed to update cookbook", {
+            cookbookId: params.cookbookId,
+            errorCode: error.code,
+            errorMessage: error.message,
+        });
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Nie udało się zapisać książki.",
+        );
+    }
+    if (!data) {
+        throw new ApplicationError("INTERNAL_ERROR", "Empty cookbook update response");
+    }
+
+    return { data: mapCookbookRow(data) };
+}
+
+export async function deleteAdminCookbook(params: {
+    cookbookId: number;
+    client?: AdminCookbookClient;
+}): Promise<void> {
+    const client = params.client ??
+        (createServiceRoleClient() as unknown as AdminCookbookClient);
+    const { data, error } = await client
+        .from("cookbooks")
+        .delete()
+        .eq("id", params.cookbookId)
+        .select("id")
+        .single();
+
+    if (error?.code === "PGRST116") {
+        throw new ApplicationError("NOT_FOUND", "Nie znaleziono książki.");
+    }
+    if (error) {
+        logger.error("[admin] Failed to delete cookbook", {
+            cookbookId: params.cookbookId,
+            errorCode: error.code,
+            errorMessage: error.message,
+        });
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Nie udało się usunąć książki.",
+        );
+    }
+    if (!data) {
+        throw new ApplicationError("INTERNAL_ERROR", "Empty cookbook delete response");
+    }
 }
 
 export async function getAdminUsers(
