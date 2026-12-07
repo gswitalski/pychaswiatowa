@@ -103,6 +103,32 @@ describe('AdminCookbookDetailPageComponent', () => {
         return fixture;
     }
 
+    it('akcja usuwania przepisu to ikona kosza bez tekstu Usuń', () => {
+        api.getCookbookDetails.mockReturnValueOnce(of({
+            data: {
+                cookbook,
+                recipes: [recipe(1, 'Zupa pomidorowa'), { ...recipe(2), title: null }],
+            },
+        }));
+        const fixture = createComponent();
+        const deleteButtons = [...fixture.nativeElement.querySelectorAll('.row-actions button')]
+            .filter((button: Element) => button.querySelector('mat-icon')?.textContent?.trim() === 'delete');
+
+        expect(deleteButtons).toHaveLength(2);
+        for (const button of deleteButtons) {
+            expect(button.hasAttribute('mat-icon-button')).toBe(true);
+            expect(button.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
+            const visibleText = [...button.childNodes]
+                .filter((node) => node.nodeType === Node.TEXT_NODE)
+                .map((node) => node.textContent?.trim() ?? '')
+                .join('');
+            expect(visibleText).not.toContain('Usuń');
+            expect(button.getAttribute('aria-label')).toContain('Usuń');
+        }
+        expect(deleteButtons[0].getAttribute('aria-label')).toBe('Usuń, Zupa pomidorowa');
+        expect(deleteButtons[1].getAttribute('aria-label')).toBe('Usuń, Przepis');
+    });
+
     it('pokazuje metadane readonly, flagi i dostępne statusy przepisów', () => {
         api.getCookbookDetails.mockReturnValueOnce(of({
             data: {

@@ -118,8 +118,15 @@
                                 >
                                     <mat-icon aria-hidden="true">arrow_downward</mat-icon>
                                 </button>
-                                <button mat-button color="warn" type="button" [disabled]="deletingRecipeId() !== null" (click)="remove(recipe)">
-                                    Usuń
+                                <button
+                                    mat-icon-button
+                                    color="warn"
+                                    type="button"
+                                    [disabled]="deletingRecipeId() !== null"
+                                    [attr.aria-label]="'Usuń, ' + (recipe.title ?? 'Przepis')"
+                                    (click)="remove(recipe)"
+                                >
+                                    <mat-icon aria-hidden="true">delete</mat-icon>
                                 </button>
                             </div>
                         </article>
