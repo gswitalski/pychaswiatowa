@@ -131,11 +131,23 @@
 
             <!-- Image paste area -->
             @if (source() === 'image') {
-                <div class="image-input-container">
+                <div
+                    class="image-input-container image-drop-zone"
+                    [class.image-drop-zone--dragover]="isDragOver()"
+                    (dragenter)="onImageDragEnter($event)"
+                    (dragover)="onImageDragOver($event)"
+                    (dragleave)="onImageDragLeave($event)"
+                    (drop)="onImageDrop($event)"
+                >
                     <div class="info-hint">
                         <mat-icon>info</mat-icon>
                         <p>{{ imageHint }}</p>
                     </div>
+                    @if (isDragOver()) {
+                        <p class="image-drop-status" role="status" aria-live="polite">
+                            Upuść zdjęcia tutaj
+                        </p>
+                    }
                     @if (images().length === 0) {
                         <div
                             #imagePasteArea
@@ -150,7 +162,8 @@
                                 <mat-icon>content_paste</mat-icon>
                                 <p class="paste-title">Wklej zdjęcia przepisu</p>
                                 <p class="paste-hint">
-                                    Kliknij tutaj i użyj <kbd>Ctrl</kbd> + <kbd>V</kbd>
+                                    Kliknij tutaj i użyj <kbd>Ctrl</kbd> + <kbd>V</kbd> lub przeciągnij
+                                    wiele plików
                                 </p>
                                 <p class="paste-formats">
                                     Obsługiwane formaty: PNG, JPEG, WebP (max 10 MB na zdjęcie, do 5
@@ -269,7 +282,10 @@
                         <p class="image-counter" aria-live="polite">
                             Zdjęcia: {{ imageCounterLabel() }}
                         </p>
-                        <p class="paste-hint">Możesz też wkleić kolejne zdjęcie przez Ctrl + V.</p>
+                        <p class="paste-hint">
+                            Możesz też wkleić kolejne zdjęcie przez Ctrl + V lub przeciągnąć wiele
+                            plików na tę sekcję.
+                        </p>
                         <div class="image-preview-actions">
                             <button
                                 mat-stroked-button
