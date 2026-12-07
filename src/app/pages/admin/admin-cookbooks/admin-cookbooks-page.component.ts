@@ -18,7 +18,11 @@ import {
     UpdateAdminCookbookFlagResponseDto,
 } from '../../../../../shared/contracts/types';
 import { AdminApiService } from '../../../core/services/admin-api.service';
-import { AdminCookbookDialogComponent } from './admin-cookbook-dialog.component';
+import {
+    AdminCookbookDialogComponent,
+    AdminCookbookDialogResult,
+} from './admin-cookbook-dialog.component';
+import { AdminCookbookDeleteDialogComponent } from './admin-cookbook-delete-dialog.component';
 
 @Component({
     selector: 'pych-admin-cookbooks-page',
@@ -36,6 +40,9 @@ export class AdminCookbooksPageComponent implements OnInit {
     private latestRequestId = 0;
     private readonly savingFlags = new Set<string>();
     private readonly flagRequestVersions = new Map<string, number>();
+    private readonly editingIds = new Set<number>();
+    private readonly deletingIds = new Set<number>();
+    private readonly deleteRequestVersions = new Map<number, number>();
 
     readonly rows = signal<AdminCookbookDto[]>([]);
     readonly isInitialLoading = signal(true);
@@ -62,6 +69,74 @@ export class AdminCookbooksPageComponent implements OnInit {
                 this.loadCookbooks();
             }
         });
+    }
+
+    openEditDialog(row: AdminCookbookDto, trigger: { focus: () => void }): void {
+        if (this.editingIds.has(row.id)) {
+            return;
+        }
+
+        this.editingIds.add(row.id);
+        const dialogRef = this.dialog.open(AdminCookbookDialogComponent, {
+            width: 'min(560px, calc(100vw - 32px))',
+            maxWidth: '100vw',
+            panelClass: 'admin-cookbook-dialog',
+            ariaLabel: `Edytuj książkę, ${row.title}`,
+            data: { cookbook: { ...row } },
+        });
+
+        dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((result: AdminCookbookDialogResult | undefined) => {
+            this.editingIds.delete(row.id);
+            trigger.focus();
+            if (result && typeof result === 'object' && 'cookbook' in result) {
+                this.rows.update((rows) =>
+                    rows.map((currentRow) => currentRow.id === row.id ? result.cookbook : currentRow)
+                );
+                return;
+            }
+            if (result && typeof result === 'object' && 'notFound' in result) {
+                this.saveErrorMessage.set('Nie znaleziono książki.');
+                this.loadCookbooks();
+            }
+        });
+    }
+
+    openDeleteDialog(row: AdminCookbookDto, trigger: { focus: () => void }): void {
+        if (this.deletingIds.has(row.id)) {
+            return;
+        }
+
+        this.deletingIds.add(row.id);
+        const dialogRef = this.dialog.open(AdminCookbookDeleteDialogComponent, {
+            width: 'min(560px, calc(100vw - 32px))',
+            maxWidth: '100vw',
+            data: { title: row.title },
+            ariaLabel: 'Usuń książkę',
+        });
+
+        dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((confirmed) => {
+            if (!confirmed) {
+                this.deletingIds.delete(row.id);
+                trigger.focus();
+                return;
+            }
+
+            const version = (this.deleteRequestVersions.get(row.id) ?? 0) + 1;
+            this.deleteRequestVersions.set(row.id, version);
+            this.adminApi.deleteCookbook(row.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+                next: () => this.handleDeleteSuccess(row.id, version, trigger),
+                error: (error: Error & { status?: number }) =>
+                    this.handleDeleteError(error, row.id, version, trigger),
+            });
+        });
+    }
+
+    isEditing(id: number): boolean {
+        return this.editingIds.has(id);
+    }
+
+    isDeleting(id: number): boolean {
+        return this.deletingIds.has(id);
     }
 
     retry(): void {
@@ -196,6 +271,46 @@ export class AdminCookbooksPageComponent implements OnInit {
         }
 
         this.saveErrorMessage.set('Nie udało się zmienić flagi.');
+    }
+
+    private handleDeleteSuccess(id: number, version: number, trigger: { focus: () => void }): void {
+        if (this.deleteRequestVersions.get(id) !== version) {
+            return;
+        }
+
+        this.rows.update((rows) => rows.filter((row) => row.id !== id));
+        this.deletingIds.delete(id);
+        trigger.focus();
+    }
+
+    private handleDeleteError(
+        error: Error & { status?: number },
+        id: number,
+        version: number,
+        trigger: { focus: () => void }
+    ): void {
+        if (this.deleteRequestVersions.get(id) !== version) {
+            return;
+        }
+
+        this.deletingIds.delete(id);
+        trigger.focus();
+        if (error.status === 401) {
+            this.router.navigate(['/login'], {
+                queryParams: { returnUrl: '/admin/cookbooks' },
+            });
+            return;
+        }
+        if (error.status === 403) {
+            this.router.navigate(['/forbidden']);
+            return;
+        }
+        if (error.status === 404) {
+            this.saveErrorMessage.set('Nie znaleziono książki.');
+            this.loadCookbooks();
+            return;
+        }
+        this.saveErrorMessage.set('Nie udało się usunąć książki.');
     }
 
     private flagKey(id: number, flag: UpdateAdminCookbookFlagCommand['flag']): string {

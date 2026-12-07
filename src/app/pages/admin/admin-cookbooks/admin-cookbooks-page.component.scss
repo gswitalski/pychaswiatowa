@@ -45,7 +45,7 @@ h1 {
 
 table {
     border-collapse: collapse;
-    min-width: 640px;
+    min-width: 800px;
     width: 100%;
 }
 
@@ -61,8 +61,18 @@ th {
     font-weight: 600;
 }
 
+.flag-cell,
+.action-cell {
+    white-space: nowrap;
+    width: 1%;
+}
+
 .flag-cell {
-    min-width: 7rem;
+    vertical-align: middle;
+}
+
+.action-cell {
+    text-align: center;
     vertical-align: middle;
 }
 

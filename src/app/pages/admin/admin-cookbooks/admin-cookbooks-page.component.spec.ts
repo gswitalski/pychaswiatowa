@@ -25,8 +25,14 @@ const row = {
 };
 
 describe('AdminCookbooksPageComponent', () => {
-    let api: { getCookbooks: ReturnType<typeof vi.fn>; updateCookbookFlag: ReturnType<typeof vi.fn> };
+    let api: {
+        getCookbooks: ReturnType<typeof vi.fn>;
+        updateCookbookFlag: ReturnType<typeof vi.fn>;
+        updateCookbook: ReturnType<typeof vi.fn>;
+        deleteCookbook: ReturnType<typeof vi.fn>;
+    };
     let router: { navigate: ReturnType<typeof vi.fn> };
+    let dialog: { open: ReturnType<typeof vi.fn> };
 
     beforeAll(() => {
         TestBed.resetTestEnvironment();
@@ -39,19 +45,23 @@ describe('AdminCookbooksPageComponent', () => {
             updateCookbookFlag: vi.fn().mockReturnValue(
                 of({ data: { id: row.id, flag: 'is_published', value: true } })
             ),
+            updateCookbook: vi.fn(),
+            deleteCookbook: vi.fn(),
         };
         router = {
             navigate: vi.fn(),
             createUrlTree: vi.fn().mockReturnValue('/admin/cookbooks'),
             serializeUrl: vi.fn().mockReturnValue('/admin/cookbooks'),
         };
+        dialog = { open: vi.fn() };
+        TestBed.resetTestingModule();
         await TestBed.configureTestingModule({
             imports: [AdminCookbooksPageComponent, NoopAnimationsModule],
             providers: [
                 { provide: AdminApiService, useValue: api },
                 { provide: Router, useValue: router },
                 { provide: ActivatedRoute, useValue: {} },
-                { provide: MatDialog, useValue: { open: vi.fn() } },
+                { provide: MatDialog, useValue: dialog },
             ],
         }).compileComponents();
     });
@@ -63,6 +73,13 @@ describe('AdminCookbooksPageComponent', () => {
         const fixture = TestBed.createComponent(AdminCookbooksPageComponent);
         fixture.detectChanges();
         return fixture;
+    }
+
+    function setDialogOpen(fixture: ReturnType<typeof createComponent>, open: ReturnType<typeof vi.fn>): void {
+        Object.defineProperty(fixture.componentInstance, 'dialog', {
+            configurable: true,
+            value: { open },
+        });
     }
 
     it('ładuje listę z checkboxami zgodnymi z flagami i zachowuje kolejność', () => {
@@ -78,6 +95,37 @@ describe('AdminCookbooksPageComponent', () => {
         const checkboxInputs = fixture.nativeElement.querySelectorAll('input[type="checkbox"]');
         expect(checkboxInputs[0].getAttribute('aria-label')).toBe('Opublikowana, Zupy');
         expect(checkboxInputs[1].getAttribute('aria-label')).toBe('Promowana, Zupy');
+    });
+
+    it('układa promocję przed akcjami i ukrywa nagłówki edycji oraz usuwania', () => {
+        const fixture = createComponent();
+        const headers = fixture.nativeElement.querySelectorAll('thead th');
+        const cells = fixture.nativeElement.querySelectorAll('tbody tr td');
+
+        function visibleText(element: Element): string {
+            const clone = element.cloneNode(true) as HTMLElement;
+            for (const hidden of clone.querySelectorAll('.visually-hidden')) {
+                hidden.remove();
+            }
+            return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
+        }
+
+        expect(cells[2].querySelector('input[type="checkbox"]')?.getAttribute('aria-label')).toBe(
+            'Opublikowana, Zupy'
+        );
+        expect(cells[3].classList.contains('flag-cell')).toBe(true);
+        expect(cells[3].querySelector('input[type="checkbox"]')?.getAttribute('aria-label')).toBe(
+            'Promowana, Zupy'
+        );
+        expect(cells[3].querySelector('button')).toBeNull();
+        expect(cells[4].classList.contains('action-cell')).toBe(true);
+        expect(cells[4].querySelector('button')?.getAttribute('aria-label')).toBe('Edytuj, Zupy');
+        expect(cells[5].classList.contains('action-cell')).toBe(true);
+        expect(cells[5].querySelector('button')?.getAttribute('aria-label')).toBe('Usuń, Zupy');
+        expect(headers[4].querySelector('.visually-hidden')?.textContent?.trim()).toBe('Edytuj');
+        expect(headers[5].querySelector('.visually-hidden')?.textContent?.trim()).toBe('Usuń');
+        expect(visibleText(headers[4])).toBe('');
+        expect(visibleText(headers[5])).toBe('');
     });
 
     it('pokazuje pusty stan, błąd i ponowienie', () => {
@@ -176,5 +224,71 @@ describe('AdminCookbooksPageComponent', () => {
         api.updateCookbookFlag.mockReturnValue(throwError(() => ({ status: 403 })));
         fixture.componentInstance.toggleFlag(fixture.componentInstance.rows()[0], 'is_promoted');
         expect(router.navigate).toHaveBeenCalledWith(['/forbidden']);
+    });
+
+    it('renderuje akcje tylko dla wierszy i przekazuje kopię do edycji', () => {
+        const dialogRef = { afterClosed: vi.fn().mockReturnValue(of(undefined)) };
+        const open = vi.fn().mockReturnValue(dialogRef);
+        const fixture = createComponent();
+        setDialogOpen(fixture, open);
+        const buttons = fixture.nativeElement.querySelectorAll('button[mat-icon-button]');
+
+        expect(buttons.length).toBe(2);
+        expect(buttons[0].getAttribute('aria-label')).toBe('Edytuj, Zupy');
+        expect(buttons[1].getAttribute('aria-label')).toBe('Usuń, Zupy');
+        fixture.componentInstance.openEditDialog(row, { focus: vi.fn() });
+        expect(open).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ data: { cookbook: row } })
+        );
+        expect(open.mock.calls[0][1].data.cookbook).not.toBe(row);
+    });
+
+    it('zapisuje edycję w miejscu i usuwa tylko właściwy wiersz', () => {
+        const secondRow = { ...row, id: 2, title: 'Desery' };
+        api.getCookbooks.mockReturnValue(of({ data: [row, secondRow] }));
+        const editRef = { afterClosed: vi.fn().mockReturnValue(of({ cookbook: { ...row, title: 'Zupy domowe' } })) };
+        const deleteRef = { afterClosed: vi.fn().mockReturnValue(of(true)) };
+        const open = vi.fn()
+            .mockReturnValueOnce(editRef)
+            .mockReturnValueOnce(deleteRef);
+        const fixture = createComponent();
+        setDialogOpen(fixture, open);
+        const focus = vi.fn();
+
+        fixture.componentInstance.openEditDialog(row, { focus });
+        expect(fixture.componentInstance.rows().map((item) => item.title)).toEqual([
+            'Zupy domowe',
+            'Desery',
+        ]);
+        api.deleteCookbook.mockReturnValue(of(undefined));
+        fixture.componentInstance.openDeleteDialog(secondRow, { focus });
+
+        expect(fixture.componentInstance.rows().map((item) => item.id)).toEqual([1]);
+        expect(api.deleteCookbook).toHaveBeenCalledWith(2);
+        expect(focus).toHaveBeenCalled();
+    });
+
+    it('obsługuje błąd usuwania, 404 i blokuje drugie żądanie', () => {
+        const request = new Subject<void>();
+        api.deleteCookbook.mockReturnValue(request);
+        const dialogRef = { afterClosed: vi.fn().mockReturnValue(of(true)) };
+        const open = vi.fn().mockReturnValue(dialogRef);
+        const fixture = createComponent();
+        setDialogOpen(fixture, open);
+        const focus = vi.fn();
+
+        fixture.componentInstance.openDeleteDialog(row, { focus });
+        fixture.componentInstance.openDeleteDialog(row, { focus });
+        expect(api.deleteCookbook).toHaveBeenCalledTimes(1);
+        request.error({ status: 500 });
+        expect(fixture.componentInstance.saveErrorMessage()).toBe('Nie udało się usunąć książki.');
+
+        api.getCookbooks.mockReturnValue(of({ data: [] }));
+        api.deleteCookbook.mockReturnValue(throwError(() => ({ status: 404 })));
+        const secondDialogRef = { afterClosed: vi.fn().mockReturnValue(of(true)) };
+        open.mockReturnValue(secondDialogRef);
+        fixture.componentInstance.openDeleteDialog(row, { focus });
+        expect(fixture.componentInstance.saveErrorMessage()).toBe('Nie znaleziono książki.');
     });
 });

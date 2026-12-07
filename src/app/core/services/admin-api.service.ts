@@ -23,6 +23,8 @@ import {
     UpdateAdminUserRoleResponseDto,
     UpdateAdminCookbookFlagCommand,
     UpdateAdminCookbookFlagResponseDto,
+    UpdateAdminCookbookCommand,
+    UpdateAdminCookbookResponseDto,
 } from '../../../../shared/contracts/types';
 
 @Injectable({
@@ -252,6 +254,26 @@ export class AdminApiService {
 
                 return response.data;
             })
+        );
+    }
+
+    updateCookbook(
+        id: number,
+        command: UpdateAdminCookbookCommand
+    ): Observable<UpdateAdminCookbookResponseDto> {
+        return this.invokeAdmin<UpdateAdminCookbookResponseDto>(
+            `admin/cookbooks/${id}`,
+            { method: 'PATCH', body: command },
+            'Nie udało się zapisać książki.'
+        );
+    }
+
+    deleteCookbook(id: number): Observable<void> {
+        return this.invokeAdmin<void>(
+            `admin/cookbooks/${id}`,
+            { method: 'DELETE' },
+            'Nie udało się usunąć książki.',
+            false
         );
     }
 

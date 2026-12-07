@@ -10,6 +10,8 @@ import {
     parseAdminCookbookRecipesBody,
     parseAdminCookbookOrderBody,
     parseAndValidateAdminCookbookBody,
+    AdminCookbookUpdateBodySchema,
+    parseAndValidateAdminCookbookUpdateBody,
 } from "./admin.types.ts";
 import type { AdminCookbookRecipeDto } from "./admin.types.ts";
 
@@ -74,6 +76,40 @@ Deno.test("cookbook body parser returns 400 validation errors", async () => {
         assertEquals(thrown.code, "VALIDATION_ERROR");
         assertEquals(thrown.message, "Podaj tytuł.");
     }
+});
+
+Deno.test("PS-134 update schema requires all fields and trims text", async () => {
+    const result = AdminCookbookUpdateBodySchema.safeParse({
+        title: "  Zupa  pomidorowa  ",
+        description: "  Opis  ",
+        is_published: true,
+        is_promoted: false,
+    });
+    assertEquals(result.success, true);
+    if (result.success) {
+        assertEquals(result.data, {
+            title: "Zupa  pomidorowa",
+            description: "Opis",
+            is_published: true,
+            is_promoted: false,
+        });
+    }
+
+    await assertRejects(
+        () =>
+            parseAndValidateAdminCookbookUpdateBody(new Request(
+                "http://localhost",
+                {
+                    method: "PATCH",
+                    body: JSON.stringify({
+                        title: "Zupa",
+                        description: "",
+                        is_published: true,
+                    }),
+                },
+            )),
+        ApplicationError,
+    );
 });
 
 Deno.test("PS-131 validates cookbook and recipe path identifiers", () => {

@@ -928,6 +928,19 @@ export interface CreateAdminCookbookResponseDto {
     data: AdminCookbookDto;
 }
 
+/** Command model for PATCH /admin/cookbooks/{id}. */
+export interface UpdateAdminCookbookCommand {
+    title: string;
+    description: string;
+    is_published: boolean;
+    is_promoted: boolean;
+}
+
+/** Response for PATCH /admin/cookbooks/{id}. */
+export interface UpdateAdminCookbookResponseDto {
+    data: AdminCookbookDto;
+}
+
 /** Command model for PATCH /admin/cookbooks/{id}/flags. */
 export interface UpdateAdminCookbookFlagCommand {
     flag: 'is_published' | 'is_promoted';
