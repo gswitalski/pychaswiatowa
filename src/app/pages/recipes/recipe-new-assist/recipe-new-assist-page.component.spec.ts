@@ -20,6 +20,7 @@ import { CLIPBOARD_IMAGE_UI_MESSAGES } from '../../../shared/services/clipboard-
 import { CameraCaptureButtonComponent } from '../../../shared/components/camera-capture-button/camera-capture-button.component';
 import { ImageCompressionService } from '../../../shared/services/image-compression.service';
 import { RecipesService } from '../services/recipes.service';
+import { AI_DRAFT_IMAGES_UI_MESSAGES } from './ai-draft-images.messages';
 import { of } from 'rxjs';
 
 function assistPageProviders(
@@ -340,5 +341,195 @@ describe('RecipeNewAssistPageComponent (PS-93 aparat)', () => {
         ) as HTMLButtonElement;
 
         expect(cameraButton.disabled).toBe(true);
+    });
+});
+
+describe('RecipeNewAssistPageComponent (PS-59 przeciąganie zdjęć)', () => {
+    beforeAll(() => {
+        TestBed.resetTestEnvironment();
+        TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
+    });
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [RecipeNewAssistPageComponent],
+            providers: assistPageProviders(vi.fn()),
+        });
+    });
+
+    function createComponent(): RecipeNewAssistPageComponent {
+        const component = TestBed.runInInjectionContext(() => new RecipeNewAssistPageComponent());
+        component.onSourceChange('image');
+        return component;
+    }
+
+    function dragEvent(
+        files: File[] = [],
+        types: string[] = files.length > 0 ? ['Files'] : [],
+    ): DragEvent {
+        return {
+            dataTransfer: {
+                files: files as unknown as FileList,
+                types,
+            },
+            preventDefault: vi.fn(),
+            currentTarget: null,
+            relatedTarget: null,
+        } as unknown as DragEvent;
+    }
+
+    function imageFile(name: string, type = 'image/png'): File {
+        return new File(['image'], name, { type });
+    }
+
+    it('dopisuje dwa pliki w kolejności gestu i nie uruchamia analizy', async () => {
+        const component = createComponent();
+        const event = dragEvent([imageFile('one.png'), imageFile('two.jpg', 'image/jpeg')]);
+
+        component.onImageDragEnter(event);
+        expect(component.isDragOver()).toBe(true);
+        await component.onImageDrop(event);
+
+        expect(component.readyImages().map((item) => item.file?.name)).toEqual([
+            'one.png',
+            'two.jpg',
+        ]);
+        expect(component.imageCounterLabel()).toBe('2 / 5');
+        expect(component.isDragOver()).toBe(false);
+        expect(TestBed.inject(AiRecipeDraftService).generateDraft).not.toHaveBeenCalled();
+    });
+
+    it('dopisuje pliki na końcu listy i obsługuje przejścia między dziećmi bez migania', async () => {
+        const component = createComponent();
+        await component.addFiles([imageFile('existing.png')]);
+        const enter = dragEvent([imageFile('new.png')]);
+        const leaveToChild = {
+            ...enter,
+            currentTarget: document.createElement('div'),
+            relatedTarget: document.createElement('span'),
+        } as unknown as DragEvent;
+        (leaveToChild.currentTarget as HTMLElement).appendChild(leaveToChild.relatedTarget as Node);
+
+        component.onImageDragEnter(enter);
+        component.onImageDragLeave(leaveToChild);
+        expect(component.isDragOver()).toBe(true);
+        await component.onImageDrop(enter);
+
+        expect(component.readyImages().map((item) => item.file?.name)).toEqual([
+            'existing.png',
+            'new.png',
+        ]);
+    });
+
+    it('globalnie blokuje otwarcie pliku, ale nie blokuje przeciągania tekstu', () => {
+        const component = createComponent();
+        const fileEvent = dragEvent([imageFile('outside.png')]);
+        const textEvent = dragEvent([], ['text/plain']);
+
+        component.onDocumentDragOver(fileEvent);
+        component.onDocumentDrop(fileEvent);
+        component.onDocumentDragOver(textEvent);
+
+        expect(fileEvent.preventDefault).toHaveBeenCalledTimes(2);
+        expect(textEvent.preventDefault).not.toHaveBeenCalled();
+        expect(component.images()).toEqual([]);
+    });
+
+    it.each(['text', 'url', 'variant_instruction'] as const)(
+        'nie dodaje pliku i nie zmienia trybu %s',
+        (source) => {
+            const component = createComponent();
+            component.onSourceChange(source);
+            const event = dragEvent([imageFile('ignored.png')]);
+
+            component.onImageDrop(event);
+
+            expect(component.source()).toBe(source);
+            expect(component.images()).toEqual([]);
+        },
+    );
+
+    it('odrzuca nieobsługiwany format, ale dodaje poprawny plik z mieszanego gestu', async () => {
+        const component = createComponent();
+
+        await component.onImageDrop(
+            dragEvent([imageFile('valid.png'), imageFile('bad.gif', 'image/gif')]),
+        );
+
+        expect(component.readyImages().map((item) => item.file?.name)).toEqual(['valid.png']);
+        expect(component.imageMessages()).toContain(CLIPBOARD_IMAGE_UI_MESSAGES.unsupportedFormat);
+    });
+
+    it('pokazuje komunikat dla dropu bez pliku na aktywnej sekcji', async () => {
+        const component = createComponent();
+        const event = dragEvent([], ['text/uri-list']);
+
+        await component.onImageDrop(event);
+
+        expect(component.images()).toEqual([]);
+        expect(component.errorMessage()).toBe(CLIPBOARD_IMAGE_UI_MESSAGES.noImage);
+        expect(event.preventDefault).toHaveBeenCalledOnce();
+    });
+
+    it('przestrzega limitu pięciu zdjęć i raportuje pominięty nadmiar', async () => {
+        const component = createComponent();
+        await component.addFiles([
+            imageFile('1.png'),
+            imageFile('2.png'),
+            imageFile('3.png'),
+            imageFile('4.png'),
+        ]);
+
+        await component.onImageDrop(
+            dragEvent([imageFile('5.png'), imageFile('6.png'), imageFile('7.png')]),
+        );
+
+        expect(component.imageCount()).toBe(5);
+        expect(component.imageMessages()).toContain(AI_DRAFT_IMAGES_UI_MESSAGES.limitReached);
+    });
+
+    it('ignoruje przeciąganie i drop podczas analizy', async () => {
+        const component = createComponent();
+        await component.addFiles([imageFile('existing.png')]);
+        component.isLoading.set(true);
+        const event = dragEvent([imageFile('ignored.png')]);
+
+        component.onImageDragEnter(event);
+        await component.onImageDrop(event);
+
+        expect(component.isDragOver()).toBe(false);
+        expect(component.readyImages().map((item) => item.file?.name)).toEqual(['existing.png']);
+    });
+
+    it('resetuje stan drag over po zmianie źródła i pozwala dodać bez kredytów', async () => {
+        const component = createComponent();
+        const credits = TestBed.inject(AiCreditsService);
+        vi.mocked(credits.isExhausted).mockReturnValue(true);
+        const event = dragEvent([imageFile('free.png')]);
+
+        component.onImageDragEnter(event);
+        component.onSourceChange('text');
+        expect(component.isDragOver()).toBe(false);
+        component.onSourceChange('image');
+        await component.onImageDrop(event);
+
+        expect(component.readyImages()).toHaveLength(1);
+        expect(credits.refreshCredits).not.toHaveBeenCalled();
+    });
+
+    it('renderuje stan drag over i podpowiedź przeciągania w sekcji zdjęć', () => {
+        const fixture = TestBed.createComponent(RecipeNewAssistPageComponent);
+        const component = fixture.componentInstance;
+        component.onSourceChange('image');
+        fixture.detectChanges();
+
+        const zone = fixture.nativeElement.querySelector('.image-drop-zone') as HTMLElement;
+        expect(zone).toBeTruthy();
+        expect(zone.textContent).toContain('przeciągnij wiele plików');
+
+        component.isDragOver.set(true);
+        fixture.detectChanges();
+        expect(zone.classList.contains('image-drop-zone--dragover')).toBe(true);
+        expect(zone.textContent).toContain('Upuść zdjęcia tutaj');
     });
 });

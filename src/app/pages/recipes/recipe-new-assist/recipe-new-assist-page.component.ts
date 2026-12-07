@@ -170,6 +170,8 @@ export class RecipeNewAssistPageComponent {
 
     /** Loading state during API call */
     readonly isLoading = signal<boolean>(false);
+    readonly isDragOver = signal(false);
+    private dragEnterDepth = 0;
 
     readonly isVariantAssist = computed(() => this.route.snapshot.paramMap?.get('id') != null);
     readonly variantCountKnown = signal(true);
@@ -246,6 +248,7 @@ export class RecipeNewAssistPageComponent {
         if (this.isLoading()) {
             return;
         }
+        this.resetDragOver();
         this.source.set(newSource);
         this.clearError();
         this.urlValue.set(null);
@@ -327,6 +330,84 @@ export class RecipeNewAssistPageComponent {
                 ? CLIPBOARD_IMAGE_UI_MESSAGES.unsupportedFormat
                 : CLIPBOARD_IMAGE_UI_MESSAGES.noImage,
         );
+    }
+
+    @HostListener('document:dragover', ['$event'])
+    onDocumentDragOver(event: DragEvent): void {
+        if (this.hasDraggedFiles(event)) {
+            event.preventDefault();
+        }
+    }
+
+    @HostListener('document:drop', ['$event'])
+    onDocumentDrop(event: DragEvent): void {
+        if (this.hasDraggedFiles(event)) {
+            event.preventDefault();
+        }
+    }
+
+    onImageDragEnter(event: DragEvent): void {
+        if (!this.canHandleImageDrop(event)) {
+            return;
+        }
+
+        event.preventDefault();
+        this.dragEnterDepth++;
+        this.isDragOver.set(true);
+    }
+
+    onImageDragOver(event: DragEvent): void {
+        if (!this.canHandleImageDrop(event)) {
+            return;
+        }
+
+        event.preventDefault();
+        this.isDragOver.set(true);
+    }
+
+    onImageDragLeave(event: DragEvent): void {
+        if (!this.hasDraggedFiles(event)) {
+            return;
+        }
+
+        const zone = event.currentTarget as HTMLElement | null;
+        if (zone && event.relatedTarget instanceof Node && zone.contains(event.relatedTarget)) {
+            return;
+        }
+
+        this.dragEnterDepth = Math.max(0, this.dragEnterDepth - 1);
+        if (this.dragEnterDepth === 0) {
+            this.isDragOver.set(false);
+        }
+    }
+
+    async onImageDrop(event: DragEvent): Promise<void> {
+        if (this.source() !== 'image' || this.isLoading()) {
+            return;
+        }
+
+        event.preventDefault();
+        this.resetDragOver();
+        const files = Array.from(event.dataTransfer?.files ?? []);
+        if (files.length === 0) {
+            this.errorMessage.set(CLIPBOARD_IMAGE_UI_MESSAGES.noImage);
+            return;
+        }
+
+        await this.addFiles(files);
+    }
+
+    private canHandleImageDrop(event: DragEvent): boolean {
+        return this.source() === 'image' && !this.isLoading() && this.hasDraggedFiles(event);
+    }
+
+    private hasDraggedFiles(event: DragEvent): boolean {
+        return Array.from(event.dataTransfer?.types ?? []).includes('Files');
+    }
+
+    private resetDragOver(): void {
+        this.dragEnterDepth = 0;
+        this.isDragOver.set(false);
     }
 
     /**
@@ -572,6 +653,7 @@ export class RecipeNewAssistPageComponent {
         // Build request and call API
         try {
             this.isLoading.set(true);
+            this.resetDragOver();
             this.clearError();
 
             const request = await this.buildRequest();
