@@ -7,8 +7,10 @@ import {
     BrowserDynamicTestingModule,
     platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
+import { MatTooltip } from '@angular/material/tooltip';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CdkDragDrop } from '@angular/cdk/drag-drop';
@@ -27,6 +29,8 @@ const cookbook: AdminCookbookDto = {
     is_published: false,
     is_promoted: true,
     created_at: '2026-12-06T12:00:00.000Z',
+    cover_image_path: null,
+    cover_recipe_id: null,
 };
 
 const recipe = (id: number, title = `Przepis ${id}`, image_path: string | null = null): AdminCookbookRecipeDto => ({
@@ -73,6 +77,9 @@ describe('AdminCookbookDetailPageComponent', () => {
             reorderCookbookRecipes: vi.fn().mockReturnValue(of({})),
             searchCookbookRecipes: vi.fn(),
             addCookbookRecipes: vi.fn(),
+            setCookbookCover: vi.fn().mockReturnValue(of({
+                data: { cookbook, recipes: [recipe(1), recipe(2)] },
+            })),
         };
         router = {
             navigate: vi.fn(),
@@ -359,5 +366,108 @@ describe('AdminCookbookDetailPageComponent', () => {
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Dodano przepisy.');
         expect(fixture.componentInstance.cookbook()?.is_published).toBe(false);
+    });
+
+    it('ustawia okładkę bez potwierdzenia, zachowuje metadane i odświeża etykietę', () => {
+        const nextCookbook = {
+            ...cookbook,
+            cover_image_path: 'cover.webp',
+            cover_recipe_id: 1,
+        };
+        api.setCookbookCover.mockReturnValueOnce(of({
+            data: { cookbook: nextCookbook, recipes: [recipe(1, 'Przepis 1', 'cover.webp')] },
+        }));
+        const fixture = createComponent();
+        fixture.componentInstance.setCover({ ...fixture.componentInstance.recipes()[0], image_path: 'source.webp' });
+        fixture.detectChanges();
+
+        expect(api.setCookbookCover).toHaveBeenCalledWith(7, { recipe_id: 1 });
+        expect(dialog.open).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.cookbook()?.is_promoted).toBe(true);
+        expect(fixture.componentInstance.coverImageUrl()).toContain('cover.webp');
+        expect(fixture.nativeElement.textContent).toContain('Odśwież okładkę');
+        expect(fixture.nativeElement.textContent).toContain('Ustawiono okładkę książki.');
+    });
+
+    it('blokuje niedostępne warianty z priorytetem powodów i nie woła API', () => {
+        const fixture = createComponent();
+        fixture.componentInstance.recipes.set([
+            { ...recipe(1), is_deleted: true, is_public: false, image_path: null },
+            { ...recipe(2), is_public: false, image_path: 'private.webp' },
+            { ...recipe(3), image_path: null },
+        ]);
+        fixture.detectChanges();
+        const actions = [...fixture.nativeElement.querySelectorAll('.cover-action')] as HTMLButtonElement[];
+
+        expect(actions).toHaveLength(3);
+        expect(actions.every((button) => button.disabled)).toBe(true);
+        expect(fixture.nativeElement.querySelector('.cover-unavailable')).toBeNull();
+        expect(fixture.nativeElement.textContent).toContain('Przepis został usunięty');
+        expect(fixture.nativeElement.textContent).toContain('Przepis nie jest już publiczny');
+        expect(fixture.nativeElement.textContent).not.toContain('Przepis nie ma zdjęcia');
+
+        const reasons = [
+            'Przepis został usunięty',
+            'Przepis nie jest już publiczny',
+            'Przepis nie ma zdjęcia',
+        ];
+        const rowActions = [...fixture.nativeElement.querySelectorAll('.row-actions')] as HTMLElement[];
+        const tooltips = fixture.debugElement
+            .queryAll(By.directive(MatTooltip))
+            .map((element) => element.injector.get(MatTooltip));
+
+        expect(tooltips).toHaveLength(3);
+        reasons.forEach((reason, index) => {
+            expect(rowActions[index].textContent).not.toContain(reason);
+            expect(actions[index].textContent?.trim()).toBe('Ustaw jako okładkę');
+            expect(actions[index].getAttribute('aria-label')).toContain(reason);
+            expect(tooltips[index].disabled).toBe(false);
+            expect(tooltips[index].message).toBe(reason);
+        });
+        expect(api.setCookbookCover).not.toHaveBeenCalled();
+    });
+
+    it('renderuje kopię okładki z fallbackiem i nie renderuje pustej ramki', () => {
+        api.getCookbookDetails.mockReturnValueOnce(of({
+            data: {
+                cookbook: { ...cookbook, cover_image_path: 'cover.webp', cover_recipe_id: 1 },
+                recipes: [],
+            },
+        }));
+        const fixture = createComponent();
+        const cover = fixture.nativeElement.querySelector('.cookbook-cover');
+        expect(cover).toBeTruthy();
+        expect(cover.getAttribute('width')).toBeNull();
+        expect(cover.classList.contains('cookbook-cover')).toBe(true);
+        expect(cover.classList.contains('cookbook-cover-fallback')).toBe(false);
+        cover.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.cookbook-cover-fallback mat-icon')).toBeTruthy();
+
+        fixture.componentInstance.cookbook.update((value) => value && {
+            ...value,
+            cover_image_path: null,
+        });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.cookbook-cover')).toBeNull();
+    });
+
+    it('ignoruje drugie kliknięcie, zachowuje kopię po błędzie i obsługuje 401', () => {
+        const pending = new Subject<unknown>();
+        api.setCookbookCover.mockReturnValueOnce(pending);
+        const fixture = createComponent();
+        const source = { ...fixture.componentInstance.recipes()[0], image_path: 'source.webp' };
+        fixture.componentInstance.setCover(source);
+        fixture.componentInstance.setCover(source);
+        expect(api.setCookbookCover).toHaveBeenCalledTimes(1);
+        pending.error(new Error('fail'));
+        expect(fixture.componentInstance.cookbook()?.cover_image_path).toBeNull();
+        expect(fixture.componentInstance.message()).toBe('Nie udało się zapisać okładki.');
+
+        api.setCookbookCover.mockReturnValueOnce(throwError(() => ({ status: 401 })));
+        fixture.componentInstance.setCover(source);
+        expect(router.navigate).toHaveBeenCalledWith(['/login'], {
+            queryParams: { returnUrl: '/admin/cookbooks/7' },
+        });
     });
 });

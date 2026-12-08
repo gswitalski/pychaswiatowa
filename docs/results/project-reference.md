@@ -1,6 +1,6 @@
 # PychaŚwiatowa — referencja wygenerowana z kodu
 
-Wygenerowano: 2026-12-07 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
+Wygenerowano: 2026-12-08 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
 Źródła: `shared/types/database.types.ts`, `supabase/functions`, `src/app/**/*.routes.ts`,
 `src/app/core/guards`, `supabase/migrations`. Wzorce ścieżek Edge Functions są wyciągnięte
 z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
@@ -24,7 +24,7 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 ### admin
 - pliki: admin.handlers.ts, admin.service.ts, admin.types.ts, admin-ai-credits.handlers.ts, admin-ai-credits.service.ts, admin-auth.ts, admin-cookbook-flags.service.ts, admin-cookbook-flags.types.ts, admin-recipes.filters.ts, admin-recipes.handlers.ts, admin-recipes.rpc-guard.ts, admin-recipes.service.ts, admin-recipes.types.ts, index.ts
 - metody: n/d
-- wzorce ścieżek: `/\/admin(\/.*)?$/` · `/^\/cookbooks\/([^/]+)$/` · `/^\/users\/([^/]+)\/ai-credits$/` · `/^\/users\/([^/]+)\/role$/`
+- wzorce ścieżek: `/(\.[a-z0-9]+)$/i` · `/\/admin(\/.*)?$/` · `/^\/cookbooks\/([^/]+)$/` · `/^\/users\/([^/]+)\/ai-credits$/` · `/^\/users\/([^/]+)\/role$/`
 
 ### ai
 - pliki: ai.handlers.ts, ai.service.ts, ai.types.ts, ai-credits.handlers.ts, ai-credits.service.ts, ai-draft-images.ts, ai-draft-metadata.ts, index.ts
@@ -128,11 +128,11 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ## Strony (`src/app/pages`): admin, auth, checkout, collections, dashboard, explore, forbidden, landing, legal, login, pricing, recipes, register, settings, shopping
 
-## Migracje: 115 plików, ostatnie 5
+## Migracje: 116 plików, ostatnie 5
 
-- `20261204230000_ps126_admin_normalized_ingredients_refresh.sql`
 - `20261204235500_ps126_admin_normalized_ingredients_refresh_pending.sql`
 - `20261206153000_ps130_admin_cookbooks.sql`
 - `20261206170000_ps131_admin_cookbook_recipe_variants.sql`
 - `20261206231500_ps133_admin_cookbook_recipe_image_path.sql`
+- `20261208230000_ps136_cookbook_covers.sql`
 

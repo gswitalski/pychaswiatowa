@@ -37,8 +37,9 @@ Używaj `rg -n "<fraza>"` i `Read` z `offset`/`limit`. Przy sprzeczności prawd�
   i trasa `/recipes/:id/edit/assist`),
   `tags`, `collections`, `cookbooks` (PS-130: tytuł, opis, publikacja
   i promocja; tylko administrator, przez funkcję `admin`; RLS bez polityk;
-  od PS-131 spis wariantów w `cookbook_recipes`, kolejność `position`,
-  pięć RPC tylko dla `service_role`),
+  od PS-131 spis wariantów w `cookbook_recipes`, kolejność `position`;
+  od PS-136 okładka to kopia zdjęcia wariantu: `cover_image_path`,
+  `cover_recipe_id`, RPC `admin_set_cookbook_cover` tylko dla `service_role`),
   `recipe_collections`, `recipe_tags`, `user_ai_credits`, `user_recipe_flags`,
   `user_recipe_notes`, `recipe_ratings`, plan i lista zakupów, joby
   normalizacji składników.
@@ -59,7 +60,7 @@ Używaj `rg -n "<fraza>"` i `Read` z `offset`/`limit`. Przy sprzeczności prawd�
   `admin`, `auth`, `checkout`, `collections`, `dashboard`, `explore`,
   `forbidden`, `landing`, `legal`, `login`, `pricing`, `recipes`, `register`,
   `settings`, `shopping`.
-- Panel: od PS-130 trasa `/admin/cookbooks` (lista i utworzenie pustej książki); od PS-131 `/admin/cookbooks/:id` (spis wariantów, dodawanie, usuwanie, kolejność). Ten sam guard co `/admin`.
+- Panel: od PS-130 trasa `/admin/cookbooks` (lista i utworzenie pustej książki); od PS-131 `/admin/cookbooks/:id` (spis wariantów, dodawanie, usuwanie, kolejność); od PS-136 na tej stronie nagłówek pokazuje okładkę, a spis ma „Ustaw jako okładkę” / „Odśwież okładkę” (`POST /admin/cookbooks/:id/cover`). Ten sam guard co `/admin`.
 - Trasy: `app.routes.ts`; guardy m.in. `authenticatedMatchGuard`,
   `usernameCompleteMatchGuard`, `adminRoleMatchGuard`, `premiumRoleMatchGuard`,
   `unsavedChangesGuard`. Layout: App Shell (Sidebar + Topbar), Bottom Bar

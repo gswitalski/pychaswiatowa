@@ -8,6 +8,13 @@
         <div class="status-message" role="alert">Nie znaleziono książki.</div>
     } @else {
         <header class="page-header">
+            @if (coverImageUrl(); as coverUrl) {
+                <img class="cookbook-cover" [src]="coverUrl" alt="" aria-hidden="true" (error)="onCoverImageError()" />
+            } @else if (hasCoverImage()) {
+                <div class="cookbook-cover cookbook-cover-fallback" aria-hidden="true">
+                    <mat-icon>restaurant_menu</mat-icon>
+                </div>
+            }
             <div>
                 <h1 id="cookbook-detail-title">{{ cookbook()?.title ?? 'Książka kucharska' }}</h1>
                 @if (cookbook()) {
@@ -100,6 +107,22 @@
                                 <span>{{ recipe.author_username ?? 'Nieznany autor' }}</span>
                             </div>
                             <div class="row-actions">
+                                @let coverReason = coverUnavailableReason(recipe);
+                                <span
+                                    [matTooltip]="coverReason ?? ''"
+                                    [matTooltipDisabled]="!coverReason"
+                                >
+                                    <button
+                                        class="cover-action"
+                                        mat-stroked-button
+                                        type="button"
+                                        [disabled]="!canSetCover(recipe) || savingCoverRecipeId() !== null"
+                                        [attr.aria-label]="coverActionLabel(recipe) + ': ' + (recipe.title ?? 'Przepis') + (coverReason ? '. ' + coverReason : '')"
+                                        (click)="setCover(recipe)"
+                                    >
+                                        {{ coverActionLabel(recipe) }}
+                                    </button>
+                                </span>
                                 <button
                                     mat-icon-button
                                     type="button"

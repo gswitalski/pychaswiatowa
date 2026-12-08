@@ -910,6 +910,11 @@ export interface AdminCookbookDto {
     created_at: string;
 }
 
+export interface AdminCookbookCoverDto {
+    cover_image_path: string | null;
+    cover_recipe_id: number | null;
+}
+
 /** Response for GET /admin/cookbooks. */
 export interface GetAdminCookbooksResponseDto {
     data: AdminCookbookDto[];
@@ -968,8 +973,16 @@ export interface AdminCookbookRecipeDto {
 }
 
 export interface AdminCookbookDetailsDto {
-    cookbook: AdminCookbookDto;
+    cookbook: AdminCookbookDto & AdminCookbookCoverDto;
     recipes: AdminCookbookRecipeDto[];
+}
+
+export interface SetAdminCookbookCoverCommand {
+    recipe_id: number;
+}
+
+export interface SetAdminCookbookCoverResponseDto {
+    data: AdminCookbookDetailsDto;
 }
 
 export interface GetAdminCookbookDetailsResponseDto {

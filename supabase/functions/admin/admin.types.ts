@@ -88,6 +88,11 @@ export interface AdminCookbookDto {
     created_at: string;
 }
 
+export interface AdminCookbookCoverDto {
+    cover_image_path: string | null;
+    cover_recipe_id: number | null;
+}
+
 export interface GetAdminCookbooksResponseDto {
     data: AdminCookbookDto[];
 }
@@ -126,8 +131,16 @@ export interface AdminCookbookRecipeDto {
 }
 
 export interface AdminCookbookDetailsDto {
-    cookbook: AdminCookbookDto;
+    cookbook: AdminCookbookDto & AdminCookbookCoverDto;
     recipes: AdminCookbookRecipeDto[];
+}
+
+export interface SetAdminCookbookCoverCommand {
+    recipe_id: number;
+}
+
+export interface SetAdminCookbookCoverResponseDto {
+    data: AdminCookbookDetailsDto;
 }
 
 export interface GetAdminCookbookDetailsResponseDto {
@@ -271,6 +284,10 @@ export const AdminCookbookOrderBodySchema = z.object({
     ),
 }).strict();
 
+export const AdminCookbookCoverBodySchema = z.object({
+    recipe_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+}).strict();
+
 export function validateAdminCookbookId(value: string): number {
     const result = AdminCookbookIdSchema.safeParse(value);
     if (!result.success) {
@@ -295,13 +312,18 @@ export function validateAdminRecipeId(value: string): number {
 
 async function parseRecipeIdsBody(
     req: Request,
-    schema: typeof AdminCookbookRecipesBodySchema | typeof AdminCookbookOrderBodySchema,
+    schema:
+        | typeof AdminCookbookRecipesBodySchema
+        | typeof AdminCookbookOrderBodySchema,
 ): Promise<{ recipe_ids: number[] }> {
     let body: unknown;
     try {
         body = await req.json();
     } catch {
-        throw new ApplicationError("VALIDATION_ERROR", "Nieprawidłowe dane żądania.");
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Nieprawidłowe dane żądania.",
+        );
     }
     const result = schema.safeParse(body);
     if (!result.success) {
@@ -323,6 +345,29 @@ export function parseAdminCookbookOrderBody(
     req: Request,
 ): Promise<ReorderAdminCookbookRecipesCommand> {
     return parseRecipeIdsBody(req, AdminCookbookOrderBodySchema);
+}
+
+export async function parseAdminCookbookCoverBody(
+    req: Request,
+): Promise<SetAdminCookbookCoverCommand> {
+    let body: unknown;
+    try {
+        body = await req.json();
+    } catch {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Nieprawidłowe dane żądania.",
+        );
+    }
+    const result = AdminCookbookCoverBodySchema.safeParse(body);
+    if (!result.success) {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            result.error.issues[0]?.message ??
+                "Nieprawidłowy identyfikator przepisu.",
+        );
+    }
+    return result.data;
 }
 
 export function validateAdminCookbookSearch(

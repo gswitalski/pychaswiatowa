@@ -59,6 +59,7 @@ summary bez ponownej weryfikacji);
 | PS-134 | Edycja i usuwanie książki kucharskiej w panelu admina (ołówek i kosz na liście, okno „Edytuj książkę”, potwierdzenie usunięcia, `PATCH`/`DELETE /admin/cookbooks/:id`) | zaimplementowane, niezweryfikowane | smoke z kontami admina, test w przeglądarce jako administrator (brak konta) |
 | PS-113 | Tytuł zakładki: nazwa przepisu na szczegółach, „PychaŚwiatowa” poza nimi | zakończone | — |
 | PS-59 | Przeciąganie zdjęć do asysty AI (tryb Obraz, przepis i wariant) | zakończone | — |
+| PS-136 | Okładka książki w panelu admina jako kopia zdjęcia przepisu (nagłówek strony książki, „Ustaw jako okładkę” / „Odśwież okładkę”, `POST /admin/cookbooks/:id/cover`) | zakończone | — |
 
 Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tylko dla
 `service_role`; inne funkcje admin/RPC z niepełnym `revoke` nie zostały zinwentaryzowane

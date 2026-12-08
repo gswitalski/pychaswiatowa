@@ -18,6 +18,8 @@ import {
     AddAdminCookbookRecipesCommand,
     AddAdminCookbookRecipesResponseDto,
     ReorderAdminCookbookRecipesCommand,
+    SetAdminCookbookCoverCommand,
+    SetAdminCookbookCoverResponseDto,
     UpdateAdminUserAiCreditsCommand,
     UpdateAdminUserAiCreditsResponseDto,
     UpdateAdminUserRoleResponseDto,
@@ -337,6 +339,17 @@ export class AdminApiService {
             { method: 'PUT', body: command },
             'Nie udało się zapisać kolejności',
             false
+        );
+    }
+
+    setCookbookCover(
+        id: number,
+        command: SetAdminCookbookCoverCommand
+    ): Observable<SetAdminCookbookCoverResponseDto> {
+        return this.invokeAdmin<SetAdminCookbookCoverResponseDto>(
+            `admin/cookbooks/${id}/cover`,
+            { method: 'POST', body: command },
+            'Nie udało się zapisać okładki.'
         );
     }
 
