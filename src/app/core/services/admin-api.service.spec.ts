@@ -18,6 +18,7 @@ import {
     GetAdminCookbooksResponseDto,
     CreateAdminCookbookResponseDto,
     UpdateAdminCookbookFlagResponseDto,
+    SetAdminCookbookCoverResponseDto,
 } from '../../../../shared/contracts/types';
 
 interface MockSupabaseService {
@@ -210,6 +211,39 @@ describe('AdminApiService', () => {
                     method: 'PATCH',
                     body: { flag: 'is_promoted', value: true },
                 }
+            );
+        });
+
+        it('ustawia okładkę przez POST i propaguje błędy oraz pustą odpowiedź', async () => {
+            const response: SetAdminCookbookCoverResponseDto = {
+                data: {
+                    cookbook: {
+                        ...createdResponse.data,
+                        cover_image_path: 'cover.webp',
+                        cover_recipe_id: 4,
+                    },
+                    recipes: [],
+                },
+            };
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: response, error: null });
+
+            await expect(firstValueFrom(service.setCookbookCover(1, { recipe_id: 4 }))).resolves.toEqual(response);
+            expect(mockSupabaseService.functions.invoke).toHaveBeenCalledWith(
+                'admin/cookbooks/1/cover',
+                { method: 'POST', body: { recipe_id: 4 } }
+            );
+
+            mockSupabaseService.functions.invoke.mockResolvedValue({
+                data: null,
+                error: { message: 'Forbidden', status: 403 },
+            });
+            await expect(firstValueFrom(service.setCookbookCover(1, { recipe_id: 4 }))).rejects.toMatchObject({
+                status: 403,
+            });
+
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: null, error: null });
+            await expect(firstValueFrom(service.setCookbookCover(1, { recipe_id: 4 }))).rejects.toThrow(
+                'Nie udało się zapisać okładki.'
             );
         });
     });

@@ -13,7 +13,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { AdminCookbookDto, AdminCookbookRecipeDto } from '../../../../../shared/contracts/types';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import {
+    AdminCookbookDetailsDto,
+    AdminCookbookRecipeDto,
+} from '../../../../../shared/contracts/types';
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { SlugService } from '../../../shared/services/slug.service';
@@ -33,6 +37,7 @@ type PageState = 'loading' | 'ready' | 'error' | 'not-found';
         MatDialogModule,
         MatIconModule,
         MatProgressSpinnerModule,
+        MatTooltipModule,
         RouterLink,
     ],
     templateUrl: './admin-cookbook-detail-page.component.html',
@@ -49,7 +54,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
     private requestId = 0;
 
-    readonly cookbook = signal<AdminCookbookDto | null>(null);
+    readonly cookbook = signal<(AdminCookbookDetailsDto['cookbook']) | null>(null);
     readonly recipes = signal<AdminCookbookRecipeDto[]>([]);
     readonly pageState = signal<PageState>('loading');
     readonly isReordering = signal(false);
@@ -57,6 +62,8 @@ export class AdminCookbookDetailPageComponent implements OnInit {
     readonly message = signal<string | null>(null);
     readonly cookbookId = signal(0);
     readonly imageLoadErrors = signal<Set<number>>(new Set());
+    readonly coverImageLoadError = signal(false);
+    readonly savingCoverRecipeId = signal<number | null>(null);
 
     ngOnInit(): void {
         const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -80,6 +87,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
                 this.cookbook.set(response.data.cookbook);
                 this.recipes.set(response.data.recipes);
                 this.imageLoadErrors.set(new Set());
+                this.coverImageLoadError.set(false);
                 this.pageState.set('ready');
                 this.message.set(successMessage);
             },
@@ -190,6 +198,76 @@ export class AdminCookbookDetailPageComponent implements OnInit {
             next.add(recipeId);
             return next;
         });
+    }
+
+    coverImageUrl(): string | null {
+        if (this.coverImageLoadError()) return null;
+        const path = this.cookbook()?.cover_image_path?.trim() ?? '';
+        if (!path) return null;
+        if (path.startsWith('http://') || path.startsWith('https://')) return path;
+        const { data } = this.supabase.storage.from('recipe-images').getPublicUrl(path);
+        return data?.publicUrl || null;
+    }
+
+    hasCoverImage(): boolean {
+        return !!this.cookbook()?.cover_image_path?.trim();
+    }
+
+    onCoverImageError(): void {
+        this.coverImageLoadError.set(true);
+    }
+
+    canSetCover(recipe: AdminCookbookRecipeDto): boolean {
+        return !recipe.is_deleted && recipe.is_public && !!recipe.image_path?.trim();
+    }
+
+    coverActionLabel(recipe: AdminCookbookRecipeDto): string {
+        return this.isCoverSource(recipe) && this.canSetCover(recipe)
+            ? 'Odśwież okładkę'
+            : 'Ustaw jako okładkę';
+    }
+
+    coverUnavailableReason(recipe: AdminCookbookRecipeDto): string | null {
+        if (recipe.is_deleted) return 'Przepis został usunięty';
+        if (!recipe.is_public) return 'Przepis nie jest już publiczny';
+        if (!recipe.image_path?.trim()) return 'Przepis nie ma zdjęcia';
+        return null;
+    }
+
+    isCoverSource(recipe: AdminCookbookRecipeDto): boolean {
+        return recipe.recipe_id === this.cookbook()?.cover_recipe_id;
+    }
+
+    setCover(recipe: AdminCookbookRecipeDto): void {
+        if (!this.canSetCover(recipe) || this.savingCoverRecipeId() !== null) return;
+        this.savingCoverRecipeId.set(recipe.recipe_id);
+        this.message.set(null);
+        this.api.setCookbookCover(this.cookbookId(), { recipe_id: recipe.recipe_id })
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (response) => {
+                    this.cookbook.set(response.data.cookbook);
+                    this.recipes.set(response.data.recipes);
+                    this.imageLoadErrors.set(new Set());
+                    this.coverImageLoadError.set(false);
+                    this.savingCoverRecipeId.set(null);
+                    this.message.set('Ustawiono okładkę książki.');
+                },
+                error: (error: Error & { status?: number }) => {
+                    this.savingCoverRecipeId.set(null);
+                    if (error.status === 401) {
+                        this.router.navigate(['/login'], {
+                            queryParams: { returnUrl: `/admin/cookbooks/${this.cookbookId()}` },
+                        });
+                        return;
+                    }
+                    if (error.status === 403) {
+                        this.router.navigate(['/forbidden']);
+                        return;
+                    }
+                    this.message.set('Nie udało się zapisać okładki.');
+                },
+            });
     }
 
     private saveOrder(next: AdminCookbookRecipeDto[], previous: AdminCookbookRecipeDto[]): void {

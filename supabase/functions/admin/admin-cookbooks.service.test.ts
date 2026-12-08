@@ -1,16 +1,17 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { ApplicationError } from "../_shared/errors.ts";
 import {
-    createAdminCookbook,
-    getAdminCookbooks,
-    type AdminCookbookClient,
-    getAdminCookbookDetails,
-    searchAdminCookbookRecipes,
     addAdminCookbookRecipes,
+    type AdminCookbookClient,
+    createAdminCookbook,
+    deleteAdminCookbook,
+    getAdminCookbookDetails,
+    getAdminCookbooks,
     removeAdminCookbookRecipe,
     reorderAdminCookbookRecipes,
+    searchAdminCookbookRecipes,
+    setAdminCookbookCover,
     updateAdminCookbook,
-    deleteAdminCookbook,
 } from "./admin.service.ts";
 
 function createClient(
@@ -105,36 +106,38 @@ Deno.test("PS-134 updates four cookbook fields and returns the full DTO", async 
 
 Deno.test("PS-134 maps update conflicts, not-found and database errors", async () => {
     await assertRejects(
-        () => updateAdminCookbook({
-            cookbookId: 4,
-            command: {
-                title: "Zupa",
-                description: "",
-                is_published: false,
-                is_promoted: false,
-            },
-            client: createClient({
-                data: null,
-                error: { code: "23505", message: "duplicate key" },
+        () =>
+            updateAdminCookbook({
+                cookbookId: 4,
+                command: {
+                    title: "Zupa",
+                    description: "",
+                    is_published: false,
+                    is_promoted: false,
+                },
+                client: createClient({
+                    data: null,
+                    error: { code: "23505", message: "duplicate key" },
+                }),
             }),
-        }),
         ApplicationError,
         "Książka o tym tytule już istnieje.",
     );
     await assertRejects(
-        () => updateAdminCookbook({
-            cookbookId: 99,
-            command: {
-                title: "Zupa",
-                description: "",
-                is_published: false,
-                is_promoted: false,
-            },
-            client: createClient({
-                data: null,
-                error: { code: "PGRST116", message: "not found" },
+        () =>
+            updateAdminCookbook({
+                cookbookId: 99,
+                command: {
+                    title: "Zupa",
+                    description: "",
+                    is_published: false,
+                    is_promoted: false,
+                },
+                client: createClient({
+                    data: null,
+                    error: { code: "PGRST116", message: "not found" },
+                }),
             }),
-        }),
         ApplicationError,
         "Nie znaleziono książki.",
     );
@@ -146,21 +149,26 @@ Deno.test("PS-134 deletes one cookbook and maps missing rows", async () => {
         client: createClient({ data: { id: 4 }, error: null }),
     });
     await assertRejects(
-        () => deleteAdminCookbook({
-            cookbookId: 99,
-            client: createClient({
-                data: null,
-                error: { code: "PGRST116", message: "not found" },
+        () =>
+            deleteAdminCookbook({
+                cookbookId: 99,
+                client: createClient({
+                    data: null,
+                    error: { code: "PGRST116", message: "not found" },
+                }),
             }),
-        }),
         ApplicationError,
         "Nie znaleziono książki.",
     );
 });
 
 function createPs131Client(options: {
-    rpcResults?: Array<{ data: unknown; error: null | { code?: string; message: string } }>;
-    queryResults?: Array<{ data: unknown; error: null | { code?: string; message: string } }>;
+    rpcResults?: Array<
+        { data: unknown; error: null | { code?: string; message: string } }
+    >;
+    queryResults?: Array<
+        { data: unknown; error: null | { code?: string; message: string } }
+    >;
 }) {
     const rpcResults = [...(options.rpcResults ?? [])];
     const queryResults = [...(options.queryResults ?? [])];
@@ -378,11 +386,12 @@ Deno.test("PS-131 maps conflict and not-found RPC errors to HTTP domain errors",
         }],
     });
     await assertRejects(
-        () => addAdminCookbookRecipes({
-            cookbookId: 4,
-            command: { recipe_ids: [8] },
-            client: conflictClient,
-        }),
+        () =>
+            addAdminCookbookRecipes({
+                cookbookId: 4,
+                command: { recipe_ids: [8] },
+                client: conflictClient,
+            }),
         ApplicationError,
         "Nie udało się dodać przepisów. Część zaznaczonych nie jest już dostępna albo jest już w książce.",
     );
@@ -394,12 +403,96 @@ Deno.test("PS-131 maps conflict and not-found RPC errors to HTTP domain errors",
         }],
     });
     await assertRejects(
-        () => removeAdminCookbookRecipe({
-            cookbookId: 99,
-            recipeId: 8,
-            client: notFoundClient,
-        }),
+        () =>
+            removeAdminCookbookRecipe({
+                cookbookId: 99,
+                recipeId: 8,
+                client: notFoundClient,
+            }),
         ApplicationError,
         "Nie znaleziono książki.",
+    );
+});
+
+Deno.test("PS-136 copies a public cookbook recipe and removes the previous cover", async () => {
+    const removed: string[][] = [];
+    const { client, calls } = createPs131Client({
+        queryResults: [
+            { data: { recipe_id: 8 }, error: null },
+            {
+                data: {
+                    image_path: "users/1/source.webp",
+                    visibility: "PUBLIC",
+                    deleted_at: null,
+                },
+                error: null,
+            },
+        ],
+        rpcResults: [
+            {
+                data: { previous_cover_image_path: "cookbooks/4/old.webp" },
+                error: null,
+            },
+            { data: { cookbook, recipes: [] }, error: null },
+        ],
+    });
+    client.storage = {
+        from: () => ({
+            copy: async () => ({ error: null }),
+            remove: async (paths: string[]) => {
+                removed.push(paths);
+                return { error: null };
+            },
+        }),
+    };
+
+    const result = await setAdminCookbookCover({
+        cookbookId: 4,
+        command: { recipe_id: 8 },
+        client,
+    });
+
+    assertEquals(result.data.cookbook.cover_image_path, null);
+    assertEquals(calls[0], {
+        name: "admin_set_cookbook_cover",
+        args: {
+            p_cookbook_id: 4,
+            p_recipe_id: 8,
+            p_cover_image_path: calls[0].args.p_cover_image_path,
+        },
+    });
+    assertEquals(removed, [["cookbooks/4/old.webp"]]);
+});
+
+Deno.test("PS-136 rejects a recipe without a public non-empty image", async () => {
+    const { client } = createPs131Client({
+        queryResults: [
+            { data: { recipe_id: 8 }, error: null },
+            {
+                data: {
+                    image_path: " ",
+                    visibility: "PUBLIC",
+                    deleted_at: null,
+                },
+                error: null,
+            },
+        ],
+    });
+    client.storage = {
+        from: () => ({
+            copy: async () => ({ error: null }),
+            remove: () => Promise.resolve({ error: null }),
+        }),
+    };
+
+    await assertRejects(
+        () =>
+            setAdminCookbookCover({
+                cookbookId: 4,
+                command: { recipe_id: 8 },
+                client,
+            }),
+        ApplicationError,
+        "Nie udało się zapisać okładki.",
     );
 });
