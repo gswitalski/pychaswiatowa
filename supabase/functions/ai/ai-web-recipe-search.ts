@@ -19,6 +19,7 @@ import type {
 const RESPONSES_API_URL = "https://api.openai.com/v1/responses";
 const SEARCH_TIMEOUT_MS = 60_000;
 const MAX_SEARCH_RESULTS = 3;
+const MAX_SEARCH_SOURCE_BYTES = 2_000_000;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -268,7 +269,9 @@ async function fetchReadableRecipeSource(
     sourceUrl: string,
 ): Promise<{ html: string; text: string } | null> {
     try {
-        const html = await fetchUrlContent(sourceUrl);
+        const html = await fetchUrlContent(sourceUrl, {
+            maxContentBytes: MAX_SEARCH_SOURCE_BYTES,
+        });
         const text = extractTextFromHtml(html).slice(
             0,
             MAX_URL_EXTRACTED_TEXT_LENGTH,

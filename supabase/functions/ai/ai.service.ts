@@ -806,8 +806,12 @@ export async function resolveAndCheckHost(hostname: string): Promise<void> {
 /**
  * Fetches HTML while enforcing redirect, timeout, and response-size limits.
  */
-export async function fetchUrlContent(url: string): Promise<string> {
+export async function fetchUrlContent(
+    url: string,
+    { maxContentBytes = MAX_URL_CONTENT_BYTES }: { maxContentBytes?: number } = {},
+): Promise<string> {
     let currentUrl = url;
+    const tooLargeMessage = `The page content exceeds the maximum allowed size of ${maxContentBytes / 1000} KB.`;
 
     for (let redirectCount = 0; redirectCount <= MAX_URL_REDIRECTS; redirectCount++) {
         await resolveAndCheckHost(new URL(currentUrl).hostname);
@@ -857,9 +861,9 @@ export async function fetchUrlContent(url: string): Promise<string> {
         }
 
         const contentLength = Number(response.headers.get("Content-Length"));
-        if (Number.isFinite(contentLength) && contentLength > MAX_URL_CONTENT_BYTES) {
+        if (Number.isFinite(contentLength) && contentLength > maxContentBytes) {
             clearTimeout(timeoutId);
-            throw new ApplicationError("URL_CONTENT_TOO_LARGE", "The page content exceeds the maximum allowed size of 500 KB.");
+            throw new ApplicationError("URL_CONTENT_TOO_LARGE", tooLargeMessage);
         }
         if (!response.body) {
             clearTimeout(timeoutId);
@@ -874,9 +878,9 @@ export async function fetchUrlContent(url: string): Promise<string> {
                 const { done, value } = await reader.read();
                 if (done) break;
                 totalBytes += value.length;
-                if (totalBytes > MAX_URL_CONTENT_BYTES) {
+                if (totalBytes > maxContentBytes) {
                     await reader.cancel();
-                    throw new ApplicationError("URL_CONTENT_TOO_LARGE", "The page content exceeds the maximum allowed size of 500 KB.");
+                    throw new ApplicationError("URL_CONTENT_TOO_LARGE", tooLargeMessage);
                 }
                 chunks.push(value);
             }

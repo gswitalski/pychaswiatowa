@@ -1,15 +1,15 @@
 import {
     assertEquals,
+    assertRejects,
     assertStringIncludes,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { ApplicationError } from "../_shared/errors.ts";
+import { fetchUrlContent } from "./ai.service.ts";
 import {
     searchWebRecipeDraft,
     selectRecipeImageUrl,
 } from "./ai-web-recipe-search.ts";
-import {
-    AiAdminWebRecipeSearchRequestSchema,
-    MAX_URL_CONTENT_BYTES,
-} from "./ai.types.ts";
+import { AiAdminWebRecipeSearchRequestSchema } from "./ai.types.ts";
 
 Deno.test("web search instruction trims and requires a letter", () => {
     const parsed = AiAdminWebRecipeSearchRequestSchema.safeParse({
@@ -54,7 +54,7 @@ Deno.test("image selection returns null when only logo is available", () => {
     );
 });
 
-Deno.test("web search skips PDFs, oversized HTML and recipes that do not match the criteria", async () => {
+Deno.test("web search accepts 2 MB HTML and skips oversized or unsuitable sources", async () => {
     const searchApi = "https://api.openai.com/v1/responses";
     const draftApi = "https://api.openai.com/v1/chat/completions";
     const instruction = "oryginalny przepis węgierski na leczo";
@@ -63,6 +63,12 @@ Deno.test("web search skips PDFs, oversized HTML and recipes that do not match t
     const matchSource = "https://203.0.113.1/lecso?edition=archive.pdf";
     const mismatchSourceText = "Warzywne leczo z gruszką do słoików.";
     const matchSourceText = "Duś paprykę z pomidorami.";
+    const matchArticle = `<article>${matchSourceText}</article>`;
+    const paddingLength = 2_000_000 -
+        new TextEncoder().encode(`<!---->${matchArticle}`).length;
+    const matchSourceHtml = `<!--${
+        "x".repeat(paddingLength)
+    }-->${matchArticle}`;
     const draft = {
         name: "Węgierskie leczo",
         ingredients_raw: "Papryka\nPomidory",
@@ -134,7 +140,7 @@ Deno.test("web search skips PDFs, oversized HTML and recipes that do not match t
             }
             case oversizedSource:
                 return Promise.resolve(
-                    new Response("x".repeat(MAX_URL_CONTENT_BYTES + 1)),
+                    new Response("x".repeat(2_000_001)),
                 );
             case mismatchSource:
                 return Promise.resolve(
@@ -142,7 +148,9 @@ Deno.test("web search skips PDFs, oversized HTML and recipes that do not match t
                 );
             case matchSource:
                 return Promise.resolve(
-                    new Response(`<article>${matchSourceText}</article>`),
+                    new Response(matchSourceHtml, {
+                        headers: { "Content-Length": "2000000" },
+                    }),
                 );
             case draftApi: {
                 const request = JSON.parse(String(init?.body));
@@ -156,12 +164,15 @@ Deno.test("web search skips PDFs, oversized HTML and recipes that do not match t
                 );
                 assertEquals(JSON.parse(request.messages[1].content), {
                     search_criteria: instruction,
-                    source_text: `Źródło przepisu: ${sourceUrl}\n\n${sourceText}`,
+                    source_text:
+                        `Źródło przepisu: ${sourceUrl}\n\n${sourceText}`,
                 });
                 const extraction = isMismatch
                     ? {
                         is_valid_recipe: false,
-                        reasons: ["Główny przepis to wariant z gruszką do słoików."],
+                        reasons: [
+                            "Główny przepis to wariant z gruszką do słoików.",
+                        ],
                     }
                     : { is_valid_recipe: true, draft, meta };
                 return Promise.resolve(Response.json({
@@ -200,5 +211,34 @@ Deno.test("web search skips PDFs, oversized HTML and recipes that do not match t
         } else {
             Deno.env.set("OPENAI_API_KEY", originalApiKey);
         }
+    }
+});
+
+Deno.test("manual URL import still limits both declared and streamed HTML to 500 KB", async () => {
+    const sourceUrl = "https://203.0.113.1/recipe";
+    const originalFetch = globalThis.fetch;
+    try {
+        globalThis.fetch = () =>
+            Promise.resolve(new Response("x".repeat(500_000)));
+        assertEquals((await fetchUrlContent(sourceUrl)).length, 500_000);
+
+        for (
+            const oversizedResponse of [
+                new Response("small body", {
+                    headers: { "Content-Length": "500001" },
+                }),
+                new Response("x".repeat(500_001)),
+            ]
+        ) {
+            globalThis.fetch = () => Promise.resolve(oversizedResponse);
+            const error = await assertRejects(
+                () => fetchUrlContent(sourceUrl),
+                ApplicationError,
+                "500 KB",
+            );
+            assertEquals(error.code, "URL_CONTENT_TOO_LARGE");
+        }
+    } finally {
+        globalThis.fetch = originalFetch;
     }
 });
