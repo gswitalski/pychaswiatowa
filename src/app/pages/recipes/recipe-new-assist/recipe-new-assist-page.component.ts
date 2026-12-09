@@ -727,12 +727,7 @@ export class RecipeNewAssistPageComponent {
         this.draftStateService.setDraft(response.draft, {
             confidence: response.meta.confidence,
             warnings: response.meta.warnings,
-        }, {
-            sourceRecipeId: 0,
-            familyName: null,
-            visibility: 'PUBLIC',
-            source: 'text',
-        }, {
+        }, null, {
             sourceUrl: response.meta.source_url,
             sourceImage,
             sourceImageWarning,

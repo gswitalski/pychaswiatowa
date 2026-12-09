@@ -263,6 +263,50 @@ describe('RecipeNewAssistPageComponent (PS-119 opis AI wariantu)', () => {
     });
 });
 
+describe('RecipeNewAssistPageComponent (wyszukiwanie w sieci)', () => {
+    beforeAll(() => {
+        TestBed.resetTestEnvironment();
+        TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
+    });
+
+    it('przekazuje szkic nowego przepisu ze źródłem i zdjęciem bez kontekstu wariantu', () => {
+        TestBed.configureTestingModule({
+            providers: assistPageProviders(vi.fn()),
+        });
+        vi.mocked(TestBed.inject(AuthService).appRole).mockReturnValue('admin');
+        const dialog = TestBed.inject(MatDialog);
+        const draftState = TestBed.inject(RecipeDraftStateService);
+        const router = TestBed.inject(Router);
+        const response = {
+            draft: { name: 'Oryginalne węgierskie leczo' },
+            meta: { confidence: 0.9, warnings: [], source_url: 'https://example.com/leczo' },
+            source_image: { mime_type: 'image/jpeg', data_base64: '/9j/' },
+        };
+        vi.mocked(dialog.open).mockReturnValue({
+            afterClosed: () => of(response),
+        } as ReturnType<MatDialog['open']>);
+        const component = TestBed.runInInjectionContext(() => new RecipeNewAssistPageComponent());
+
+        component.onSourceChange('web_search');
+
+        expect(draftState.setDraft).toHaveBeenCalledExactlyOnceWith(
+            response.draft,
+            { confidence: response.meta.confidence, warnings: response.meta.warnings },
+            null,
+            {
+                sourceUrl: response.meta.source_url,
+                sourceImage: expect.objectContaining({
+                    name: 'web-search-source.jpeg',
+                    type: 'image/jpeg',
+                    size: 3,
+                }),
+                sourceImageWarning: null,
+            },
+        );
+        expect(router.navigate).toHaveBeenCalledWith(['/recipes/new']);
+    });
+});
+
 describe('RecipeNewAssistPageComponent (PS-93 aparat)', () => {
     let readImageFile: ReturnType<typeof vi.fn>;
 

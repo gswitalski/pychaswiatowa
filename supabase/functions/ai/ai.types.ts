@@ -363,6 +363,8 @@ export interface GenerateRecipeDraftParams {
     userId: string;
     source: 'text' | 'image' | 'url' | 'variant_instruction';
     text?: string;
+    /** Internal extraction criterion for web search results only. */
+    webSearchMatchCriteria?: string;
     images?: DecodedDraftImage[];
     imageDetail?: 'high';
     url?: string;
