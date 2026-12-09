@@ -1,6 +1,6 @@
 ---
 name: ui-improvement
-description: Proces poprawy interfejsu (tylko frontend): rundy pytań z rekomendacjami, plan zapisany i zaakceptowany, implementacja widoków, lint, Vitest, build i przegląd responsywności.
+description: "Proces poprawy interfejsu (tylko frontend): rundy pytań z rekomendacjami, plan zapisany i zaakceptowany, implementacja widoków, lint, Vitest, build i przegląd responsywności."
 disable-model-invocation: true
 ---
 # Poprawa interfejsu użytkownika

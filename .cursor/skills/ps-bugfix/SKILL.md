@@ -1,6 +1,6 @@
 ---
 name: ps-bugfix
-description: Naprawa bugu o minimalnym zużyciu tokenów: diagnoza (frontend, backend lub oba), jedna sesja pytań, zlecenie subagentom ps-bugfix-api i ps-bugfix-view, celowa weryfikacja.
+description: "Naprawa bugu o minimalnym zużyciu tokenów: diagnoza (frontend, backend lub oba), jedna sesja pytań, zlecenie subagentom ps-bugfix-api i ps-bugfix-view, celowa weryfikacja."
 disable-model-invocation: true
 ---
 # Naprawa bugu

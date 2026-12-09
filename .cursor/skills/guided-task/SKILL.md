@@ -1,6 +1,6 @@
 ---
 name: guided-task
-description: Prowadzi zadanie lub problem zadany przez użytkownika w pętli agent–użytkownik: analiza stanu projektu, dopytanie, kroki wykonywane przez agenta lub zlecane użytkownikowi do ręcznego wykonania, obsługa wyników i błędów, zakończenie po jawnym potwierdzeniu.
+description: "Prowadzi zadanie lub problem zadany przez użytkownika w pętli agent–użytkownik: analiza stanu projektu, dopytanie, kroki wykonywane przez agenta lub zlecane użytkownikowi do ręcznego wykonania, obsługa wyników i błędów, zakończenie po jawnym potwierdzeniu."
 disable-model-invocation: true
 ---
 # Zadanie prowadzone krok po kroku
