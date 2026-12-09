@@ -15,6 +15,7 @@ Seeds are executed in alphabetical/numerical order during `supabase db reset`:
 7. **`06_update_normalized_ingredients_status.sql`** - Marks normalized recipes as READY
 8. **`07_seed_recipe_variants.sql`** - Extra variants of four public recipes
 9. **`08_seed_recipe_images.sql`** - HTTPS photos for every seeded dish
+10. **`09_seed_admin_recipes_and_cookbooks.sql`** - 50 public admin recipes, photos, and 3 cookbooks
 
 ## Seed Details
 
@@ -117,6 +118,8 @@ Wszystkie konta używają hasła: `12345678`.
 - **User ID**: bda00f70-6f98-4a57-9da5-2f824ab9d302
 - **Rola**: admin
 - **Username**: Admin
+- **Recipes**: 50 public recipes, each with an Unsplash photo and normalized ingredients marked READY
+- **Cookbooks**: 3 published, unpromoted books with 10 admin recipes each (20 recipes stay outside every book)
 
 ### 07_seed_recipe_variants.sql
 
@@ -142,6 +145,22 @@ Idempotent: a variant that already exists is skipped. The base name changes only
 **Storage**: `recipes.image_path` stores a public `https://images.unsplash.com/...` address. No file is uploaded to the `recipe-images` bucket. Cards, detail, collections and the meal plan already display an `http(s)` path as the image itself.
 
 **Idempotent**: running the file again refreshes those Unsplash addresses. A recipe whose `image_path` already points at the storage bucket is left unchanged. The seed fails if a seeded dish has no photo mapping, or a mapping has no recipe.
+
+### 09_seed_admin_recipes_and_cookbooks.sql
+
+**Purpose**: Gives `admin@pychaswiatowa.pl` a catalog for the cookbook screens. The account previously had no recipes and no cookbooks.
+
+**Recipes**: 50 new public dishes owned by admin (`bda00f70-6f98-4a57-9da5-2f824ab9d302`). Each row has a description, ingredients, steps, a category, an Unsplash `image_path`, and normalized ingredients with status `READY`. Names do not repeat the simple or premium catalog.
+
+**Cookbooks** (published, not promoted; subtitle, title color, and a cover taken from the first recipe photo):
+
+- **Poranne śniadania** — 10 breakfasts. Cover: Owsianka z jabłkiem i cynamonem.
+- **Domowy obiad** — 10 mains. Cover: Kotlety mielone.
+- **Słodki stół** — 10 desserts. Cover: Budyń waniliowy z malinami.
+
+The other 20 recipes (soups, sides, snacks, bread, drinks) are not placed in any cookbook.
+
+**Idempotent**: running the file again keeps the 50 recipes public, refreshes Unsplash photos, rewrites normalized ingredients as READY, and restores the three books to published and not promoted. A cookbook cover that already points at the storage bucket is left unchanged. The seed fails if the admin does not end up with 50 public photographed recipes or three books of 10.
 
 ## Adding New Seeds
 
