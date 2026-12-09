@@ -12,6 +12,15 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline">
+            <mat-label>Podtytuł (opcjonalny)</mat-label>
+            <input matInput formControlName="subtitle" maxlength="150" />
+            <mat-hint>Tekst pojawia się na okładce pod tytułem.</mat-hint>
+            @if (form.controls.subtitle.hasError('maxlength')) {
+                <mat-error>Podtytuł może mieć najwyżej 150 znaków.</mat-error>
+            }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
             <mat-label>Opis (opcjonalny)</mat-label>
             <textarea matInput formControlName="description" maxlength="500" rows="4"></textarea>
             @if (form.controls.description.hasError('maxlength')) {

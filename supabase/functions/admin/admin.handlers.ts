@@ -36,6 +36,7 @@ import {
     searchAdminCookbookRecipes,
     setAdminCookbookCover,
     updateAdminCookbook,
+    updateAdminCookbookColor,
     updateUserRole,
 } from "./admin.service.ts";
 import {
@@ -48,11 +49,13 @@ import {
     parseAdminCookbookOrderBody,
     parseAdminCookbookRecipesBody,
     parseAndValidateAdminCookbookBody,
+    parseAndValidateAdminCookbookColorBody,
     parseAndValidateAdminCookbookUpdateBody,
     parseAndValidateAdminUserRoleBody,
     type SearchAdminCookbookRecipesResponseDto,
     type SetAdminCookbookCoverResponseDto,
     type UpdateAdminCookbookResponseDto,
+    type UpdateAdminCookbookColorResponseDto,
     type UpdateAdminUserRoleResponseDto,
     validateAdminCookbookId,
     validateAdminCookbookSearch,
@@ -204,6 +207,26 @@ export async function handleDeleteAdminCookbook(
             cookbookId,
         });
         return new Response(null, { status: 204 });
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+export async function handlePatchAdminCookbookColor(
+    req: Request,
+    rawCookbookId: string,
+): Promise<Response> {
+    try {
+        const { userId } = await requireAdminContext(req);
+        const cookbookId = validateAdminCookbookId(rawCookbookId);
+        const command = await parseAndValidateAdminCookbookColorBody(req);
+        const response: UpdateAdminCookbookColorResponseDto =
+            await updateAdminCookbookColor({ cookbookId, command });
+        logger.info("[admin] PATCH /admin/cookbooks/:id/title-color completed", {
+            userId,
+            cookbookId,
+        });
+        return createSuccessResponse(response);
     } catch (error) {
         return handleError(error);
     }
@@ -433,6 +456,19 @@ export async function adminRouter(req: Request): Promise<Response> {
             return handlePatchAdminCookbookFlag(
                 req,
                 cookbookFlagsMatch[1],
+            );
+        }
+        return createMethodNotAllowedResponse(method, "PATCH, OPTIONS");
+    }
+
+    const cookbookTitleColorMatch = subPath.match(
+        /^\/cookbooks\/([^/]+)\/title-color$/,
+    );
+    if (cookbookTitleColorMatch) {
+        if (method === "PATCH") {
+            return handlePatchAdminCookbookColor(
+                req,
+                cookbookTitleColorMatch[1],
             );
         }
         return createMethodNotAllowedResponse(method, "PATCH, OPTIONS");

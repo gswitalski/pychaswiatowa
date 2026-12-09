@@ -83,6 +83,8 @@ export interface AdminCookbookDto {
     id: number;
     title: string;
     description: string;
+    subtitle: string;
+    title_color: string;
     is_published: boolean;
     is_promoted: boolean;
     created_at: string;
@@ -100,6 +102,7 @@ export interface GetAdminCookbooksResponseDto {
 export interface CreateAdminCookbookCommand {
     title: string;
     description: string;
+    subtitle: string;
     is_published: boolean;
     is_promoted: boolean;
 }
@@ -111,12 +114,21 @@ export interface CreateAdminCookbookResponseDto {
 export interface UpdateAdminCookbookCommand {
     title: string;
     description: string;
+    subtitle: string;
     is_published: boolean;
     is_promoted: boolean;
 }
 
 export interface UpdateAdminCookbookResponseDto {
     data: AdminCookbookDto;
+}
+
+export interface UpdateAdminCookbookColorCommand {
+    title_color: string;
+}
+
+export interface UpdateAdminCookbookColorResponseDto {
+    data: AdminCookbookDetailsDto;
 }
 
 export interface AdminCookbookRecipeDto {
@@ -241,6 +253,12 @@ export const AdminCookbookBodySchema = z.object({
         .max(500, "Opis może mieć najwyżej 500 znaków.")
         .optional()
         .transform((value) => value ?? ""),
+    subtitle: z.string()
+        .trim()
+        .max(150, "Podtytuł może mieć najwyżej 150 znaków.")
+        .optional()
+        .default("")
+        .transform((value) => value),
     is_published: z.boolean().optional().default(false),
     is_promoted: z.boolean().optional().default(false),
 }).strict();
@@ -253,8 +271,17 @@ export const AdminCookbookUpdateBodySchema = z.object({
     description: z.string()
         .trim()
         .max(500, "Opis może mieć najwyżej 500 znaków."),
+    subtitle: z.string()
+        .trim()
+        .max(150, "Podtytuł może mieć najwyżej 150 znaków."),
     is_published: z.boolean(),
     is_promoted: z.boolean(),
+}).strict();
+
+export const AdminCookbookColorBodySchema = z.object({
+    title_color: z.string()
+        .regex(/^#[0-9A-Fa-f]{6}$/, "Kolor musi mieć format #RRGGBB.")
+        .transform((value) => value.toUpperCase()),
 }).strict();
 
 export const AdminCookbookIdSchema = z.string()
@@ -433,6 +460,31 @@ export async function parseAndValidateAdminCookbookUpdateBody(
             "VALIDATION_ERROR",
             validationResult.error.issues[0]?.message ??
                 "Nieprawidłowe dane książki kucharskiej.",
+        );
+    }
+
+    return validationResult.data;
+}
+
+export async function parseAndValidateAdminCookbookColorBody(
+    req: Request,
+): Promise<UpdateAdminCookbookColorCommand> {
+    let body: unknown;
+    try {
+        body = await req.json();
+    } catch {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Nieprawidłowe dane żądania.",
+        );
+    }
+
+    const validationResult = AdminCookbookColorBodySchema.safeParse(body);
+    if (!validationResult.success) {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            validationResult.error.issues[0]?.message ??
+                "Nieprawidłowy kolor.",
         );
     }
 

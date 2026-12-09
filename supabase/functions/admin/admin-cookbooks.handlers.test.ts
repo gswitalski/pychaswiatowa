@@ -37,6 +37,14 @@ Deno.test("cookbook router exposes GET, POST, PATCH and DELETE methods", async (
         }),
     );
     assertEquals(coverResult.status, 401);
+
+    const colorResult = await adminRouter(
+        new Request("http://localhost/admin/cookbooks/4/title-color", {
+            method: "PATCH",
+            body: JSON.stringify({ title_color: "#AABBCC" }),
+        }),
+    );
+    assertEquals(colorResult.status, 401);
 });
 
 Deno.test("cookbook router rejects unsupported methods", async () => {
@@ -93,6 +101,11 @@ Deno.test("PS-131 cookbook routes expose method-specific status and allow header
             "PUT, OPTIONS",
         ],
         ["http://localhost/admin/cookbooks/4/cover", "GET", "POST, OPTIONS"],
+        [
+            "http://localhost/admin/cookbooks/4/title-color",
+            "GET",
+            "PATCH, OPTIONS",
+        ],
     ] as const;
     for (const [url, method, allow] of cases) {
         const result = await adminRouter(new Request(url, { method }));

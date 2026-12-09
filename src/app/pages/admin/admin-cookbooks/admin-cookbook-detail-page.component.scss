@@ -23,19 +23,73 @@
     align-items: center;
     background: var(--mat-sys-surface-container);
     display: flex;
-    flex: 0 0 64px;
-    height: 64px;
+    flex: 0 0 296px;
+    height: 360px;
     justify-content: center;
     object-fit: cover;
     overflow: hidden;
-    width: 64px;
+    position: relative;
+    width: 240px;
+}
+
+.cookbook-cover > img {
+    height: 100%;
+    object-fit: cover;
+    width: 100%;
 }
 
 .cookbook-cover-fallback mat-icon {
     color: var(--mat-sys-on-surface-variant);
+    font-size: 4rem;
+    height: 4rem;
+    width: 4rem;
 }
 
-.page-header > div:not(.cookbook-cover-fallback) {
+.cover-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    left: 0.75rem;
+    max-width: calc(100% - 1.5rem);
+    position: absolute;
+    right: 0.75rem;
+    text-align: center;
+    top: 1rem;
+}
+
+.cover-text strong,
+.cover-text span {
+    display: -webkit-box;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    overflow: hidden;
+    padding-block: 0.12em;
+    -webkit-box-orient: vertical;
+}
+
+.cover-text strong {
+    font-size: 2rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    -webkit-line-clamp: 3;
+}
+
+.cover-text span {
+    font-size: 1.1rem;
+    -webkit-line-clamp: 2;
+}
+
+.visually-hidden {
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
+
+.page-header > div:not(.cookbook-cover):not(.cookbook-cover-fallback) {
     flex: 1;
 }
 
@@ -91,6 +145,21 @@ h1 {
 .description {
     color: var(--mat-sys-on-surface-variant);
     margin: 0.75rem 0 0;
+}
+
+.title-color-control {
+    align-items: center;
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.title-color-control input {
+    border: 1px solid var(--mat-sys-outline);
+    border-radius: 0.25rem;
+    height: 2.5rem;
+    padding: 0.125rem;
+    width: 3.5rem;
 }
 
 .status-message {
@@ -186,6 +255,14 @@ h1 {
     .page-header {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .cookbook-cover,
+    .cookbook-cover-fallback {
+        aspect-ratio: 2 / 3;
+        flex-basis: auto;
+        height: auto;
+        width: min(240px, 100%);
     }
 
     .recipe-row {

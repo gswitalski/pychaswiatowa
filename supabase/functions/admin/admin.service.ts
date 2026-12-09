@@ -29,17 +29,21 @@ import {
     type SetAdminCookbookCoverResponseDto,
     type SortDirection,
     type UpdateAdminCookbookCommand,
+    type UpdateAdminCookbookColorCommand,
+    type UpdateAdminCookbookColorResponseDto,
     type UpdateAdminCookbookResponseDto,
     type UpdateAdminUserRoleResponseDto,
 } from "./admin.types.ts";
 
 const ADMIN_COOKBOOK_SELECT =
-    "id, title, description, is_published, is_promoted, created_at";
+    "id, title, description, subtitle, title_color, is_published, is_promoted, created_at";
 
 interface AdminCookbookRow {
     id: number | string | null;
     title: string | null;
     description: string | null;
+    subtitle: string | null;
+    title_color: string | null;
     is_published: boolean | null;
     is_promoted: boolean | null;
     created_at: string | null;
@@ -179,6 +183,7 @@ function toSafeNonNegativeNumber(value: number | string | null): number {
 function mapCookbookRow(row: AdminCookbookRow): AdminCookbookDto {
     if (
         row.id === null || row.title === null || row.description === null ||
+        row.subtitle === null || row.title_color === null ||
         row.is_published === null || row.is_promoted === null ||
         row.created_at === null
     ) {
@@ -192,6 +197,8 @@ function mapCookbookRow(row: AdminCookbookRow): AdminCookbookDto {
         id: typeof row.id === "number" ? row.id : Number(row.id),
         title: row.title,
         description: row.description,
+        subtitle: row.subtitle,
+        title_color: row.title_color,
         is_published: row.is_published,
         is_promoted: row.is_promoted,
         created_at: row.created_at,
@@ -446,6 +453,7 @@ export async function createAdminCookbook(params: {
         .insert({
             title: params.command.title,
             description: params.command.description,
+            subtitle: params.command.subtitle,
             is_published: params.command.is_published,
             is_promoted: params.command.is_promoted,
             created_by: params.adminUserId,
@@ -492,6 +500,7 @@ export async function updateAdminCookbook(params: {
         .update({
             title: params.command.title,
             description: params.command.description,
+            subtitle: params.command.subtitle,
             is_published: params.command.is_published,
             is_promoted: params.command.is_promoted,
         })
@@ -527,6 +536,48 @@ export async function updateAdminCookbook(params: {
     }
 
     return { data: mapCookbookRow(data) };
+}
+
+export async function updateAdminCookbookColor(params: {
+    cookbookId: number;
+    command: UpdateAdminCookbookColorCommand;
+    client?: AdminCookbookClient;
+}): Promise<UpdateAdminCookbookColorResponseDto> {
+    const client = params.client ??
+        (createServiceRoleClient() as unknown as AdminCookbookClient);
+    const { data, error } = await client
+        .from("cookbooks")
+        .update({ title_color: params.command.title_color })
+        .eq("id", params.cookbookId)
+        .select(ADMIN_COOKBOOK_SELECT)
+        .single();
+
+    if (error?.code === "PGRST116") {
+        throw new ApplicationError("NOT_FOUND", "Nie znaleziono książki.");
+    }
+    if (error) {
+        logger.error("[admin] Failed to update cookbook title color", {
+            cookbookId: params.cookbookId,
+            errorCode: error.code,
+            errorMessage: error.message,
+        });
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Nie udało się zapisać koloru.",
+        );
+    }
+    if (!data) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Nie udało się zapisać koloru.",
+        );
+    }
+
+    const details = await getAdminCookbookDetails({
+        cookbookId: params.cookbookId,
+        client,
+    });
+    return { data: details };
 }
 
 export async function deleteAdminCookbook(params: {

@@ -64,6 +64,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
     readonly imageLoadErrors = signal<Set<number>>(new Set());
     readonly coverImageLoadError = signal(false);
     readonly savingCoverRecipeId = signal<number | null>(null);
+    readonly isSavingTitleColor = signal(false);
 
     ngOnInit(): void {
         const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -215,6 +216,45 @@ export class AdminCookbookDetailPageComponent implements OnInit {
 
     onCoverImageError(): void {
         this.coverImageLoadError.set(true);
+    }
+
+    updateTitleColor(event: Event): void {
+        if (this.isSavingTitleColor() || this.pageState() !== 'ready') return;
+        const input = event.target as HTMLInputElement;
+        const color = input.value.toUpperCase();
+        const previousColor = this.cookbook()?.title_color ?? '#000000';
+        if (!/^#[0-9A-F]{6}$/.test(color)) {
+            input.value = previousColor;
+            this.message.set('Nie udało się zapisać koloru.');
+            return;
+        }
+
+        this.isSavingTitleColor.set(true);
+        this.message.set(null);
+        this.api.updateCookbookTitleColor(this.cookbookId(), { title_color: color })
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (response) => {
+                    this.cookbook.set(response.data.cookbook);
+                    this.recipes.set(response.data.recipes);
+                    this.isSavingTitleColor.set(false);
+                },
+                error: (error: Error & { status?: number }) => {
+                    this.isSavingTitleColor.set(false);
+                    if (error.status === 401) {
+                        this.router.navigate(['/login'], {
+                            queryParams: { returnUrl: `/admin/cookbooks/${this.cookbookId()}` },
+                        });
+                        return;
+                    }
+                    if (error.status === 403) {
+                        this.router.navigate(['/forbidden']);
+                        return;
+                    }
+                    input.value = previousColor;
+                    this.message.set('Nie udało się zapisać koloru.');
+                },
+            });
     }
 
     canSetCover(recipe: AdminCookbookRecipeDto): boolean {

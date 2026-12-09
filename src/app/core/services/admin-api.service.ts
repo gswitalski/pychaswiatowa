@@ -27,6 +27,8 @@ import {
     UpdateAdminCookbookFlagResponseDto,
     UpdateAdminCookbookCommand,
     UpdateAdminCookbookResponseDto,
+    UpdateAdminCookbookColorCommand,
+    UpdateAdminCookbookColorResponseDto,
 } from '../../../../shared/contracts/types';
 
 @Injectable({
@@ -267,6 +269,17 @@ export class AdminApiService {
             `admin/cookbooks/${id}`,
             { method: 'PATCH', body: command },
             'Nie udało się zapisać książki.'
+        );
+    }
+
+    updateCookbookTitleColor(
+        id: number,
+        command: UpdateAdminCookbookColorCommand
+    ): Observable<UpdateAdminCookbookColorResponseDto> {
+        return this.invokeAdmin<UpdateAdminCookbookColorResponseDto>(
+            `admin/cookbooks/${id}/title-color`,
+            { method: 'PATCH', body: command },
+            'Nie udało się zapisać koloru.'
         );
     }
 

@@ -25,6 +25,8 @@ import { AdminCookbookDetailPageComponent } from './admin-cookbook-detail-page.c
 const cookbook: AdminCookbookDto = {
     id: 7,
     title: 'Zupy',
+    subtitle: 'Domowe smaki',
+    title_color: '#123456',
     description: 'Domowe przepisy',
     is_published: false,
     is_promoted: true,
@@ -77,6 +79,9 @@ describe('AdminCookbookDetailPageComponent', () => {
             reorderCookbookRecipes: vi.fn().mockReturnValue(of({})),
             searchCookbookRecipes: vi.fn(),
             addCookbookRecipes: vi.fn(),
+            updateCookbookTitleColor: vi.fn().mockReturnValue(of({
+                data: { cookbook, recipes: [recipe(1), recipe(2)] },
+            })),
             setCookbookCover: vi.fn().mockReturnValue(of({
                 data: { cookbook, recipes: [recipe(1), recipe(2)] },
             })),
@@ -165,7 +170,7 @@ describe('AdminCookbookDetailPageComponent', () => {
         expect(text).toContain('Nieznany autor');
         expect(text).toContain('Przepis nie jest już publiczny');
         expect(text).toContain('Przepis został usunięty');
-        expect(fixture.nativeElement.querySelectorAll('input, select').length).toBe(0);
+        expect(fixture.nativeElement.querySelectorAll('input, select').length).toBe(1);
         expect(fixture.nativeElement.textContent).not.toContain('W górę');
         expect(fixture.nativeElement.textContent).not.toContain('W dół');
         expect(fixture.nativeElement.querySelector('[aria-label="Przesuń w górę: Przepis 1 · Podstawowa"]')).toBeTruthy();
@@ -450,6 +455,7 @@ describe('AdminCookbookDetailPageComponent', () => {
         });
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.cookbook-cover')).toBeNull();
+        expect(fixture.nativeElement.querySelector('#cookbook-detail-title').classList.contains('visually-hidden')).toBe(false);
     });
 
     it('ignoruje drugie kliknięcie, zachowuje kopię po błędzie i obsługuje 401', () => {
@@ -469,5 +475,41 @@ describe('AdminCookbookDetailPageComponent', () => {
         expect(router.navigate).toHaveBeenCalledWith(['/login'], {
             queryParams: { returnUrl: '/admin/cookbooks/7' },
         });
+    });
+
+    it('renderuje kartę z tytułem, podtytułem i wspólnym kolorem', () => {
+        api.getCookbookDetails.mockReturnValueOnce(of({
+            data: {
+                cookbook: { ...cookbook, cover_image_path: 'cover.webp', subtitle: 'Domowe smaki' },
+                recipes: [],
+            },
+        }));
+        const fixture = createComponent();
+        const cover = fixture.nativeElement.querySelector('.cookbook-cover');
+        expect(cover).toBeTruthy();
+        expect(cover.querySelector('.cover-text strong').textContent).toBe('Zupy');
+        expect(cover.querySelector('.cover-text span').textContent).toBe('Domowe smaki');
+        expect(cover.querySelector('.cover-text').getAttribute('style')).toContain('color:');
+        expect(cover.querySelector('.cover-text').getAttribute('aria-hidden')).toBe('true');
+        expect(fixture.nativeElement.querySelector('#cookbook-detail-title').classList.contains('visually-hidden')).toBe(true);
+        expect(fixture.nativeElement.querySelector('.title-color-control')).toBeTruthy();
+    });
+
+    it('zapisuje kolor jednokrotnie, blokuje drugie zatwierdzenie i obsługuje błąd', () => {
+        const pending = new Subject<unknown>();
+        api.updateCookbookTitleColor.mockReturnValueOnce(pending);
+        const fixture = createComponent();
+        const input = fixture.nativeElement.querySelector('.title-color-control input') as HTMLInputElement;
+        input.value = '#ABCDEF';
+        fixture.componentInstance.updateTitleColor({ target: input } as unknown as Event);
+        fixture.componentInstance.updateTitleColor({ target: input } as unknown as Event);
+        fixture.detectChanges();
+        expect(api.updateCookbookTitleColor).toHaveBeenCalledTimes(1);
+        expect(input.disabled).toBe(true);
+        pending.error(new Error('fail'));
+        fixture.detectChanges();
+        expect(input.disabled).toBe(false);
+        expect(input.value).toBe('#123456');
+        expect(fixture.nativeElement.textContent).toContain('Nie udało się zapisać koloru.');
     });
 });

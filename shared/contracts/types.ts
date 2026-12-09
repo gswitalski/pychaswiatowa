@@ -905,6 +905,8 @@ export interface AdminCookbookDto {
     id: number;
     title: string;
     description: string;
+    subtitle: string;
+    title_color: string;
     is_published: boolean;
     is_promoted: boolean;
     created_at: string;
@@ -924,6 +926,7 @@ export interface GetAdminCookbooksResponseDto {
 export interface CreateAdminCookbookCommand {
     title: string;
     description?: string;
+    subtitle?: string;
     is_published?: boolean;
     is_promoted?: boolean;
 }
@@ -937,6 +940,7 @@ export interface CreateAdminCookbookResponseDto {
 export interface UpdateAdminCookbookCommand {
     title: string;
     description: string;
+    subtitle: string;
     is_published: boolean;
     is_promoted: boolean;
 }
@@ -944,6 +948,16 @@ export interface UpdateAdminCookbookCommand {
 /** Response for PATCH /admin/cookbooks/{id}. */
 export interface UpdateAdminCookbookResponseDto {
     data: AdminCookbookDto;
+}
+
+/** Command model for PATCH /admin/cookbooks/{id}/title-color. */
+export interface UpdateAdminCookbookColorCommand {
+    title_color: string;
+}
+
+/** Response for PATCH /admin/cookbooks/{id}/title-color. */
+export interface UpdateAdminCookbookColorResponseDto {
+    data: AdminCookbookDetailsDto;
 }
 
 /** Command model for PATCH /admin/cookbooks/{id}/flags. */

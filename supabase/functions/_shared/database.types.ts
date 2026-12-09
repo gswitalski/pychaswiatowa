@@ -125,14 +125,14 @@ isOneToOne: false
                   ]
                 },"cookbooks": {
                   Row: {
-                    "cover_image_path": string | null,"cover_recipe_id": number | null,"created_at": string,"created_by": string,"description": string,"id": number,"is_promoted": boolean,"is_published": boolean,"title": string
+                    "cover_image_path": string | null,"cover_recipe_id": number | null,"created_at": string,"created_by": string,"description": string,"id": number,"is_promoted": boolean,"is_published": boolean,"subtitle": string,"title": string,"title_color": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cover_image_path"?: string | null,"cover_recipe_id"?: number | null,"created_at"?: string,"created_by": string,"description"?: string,"id"?: number,"is_promoted"?: boolean,"is_published"?: boolean,"title": string
+                    "cover_image_path"?: string | null,"cover_recipe_id"?: number | null,"created_at"?: string,"created_by": string,"description"?: string,"id"?: number,"is_promoted"?: boolean,"is_published"?: boolean,"subtitle"?: string,"title": string,"title_color"?: string
                   }
                   Update: {
-                    "cover_image_path"?: string | null,"cover_recipe_id"?: number | null,"created_at"?: string,"created_by"?: string,"description"?: string,"id"?: number,"is_promoted"?: boolean,"is_published"?: boolean,"title"?: string
+                    "cover_image_path"?: string | null,"cover_recipe_id"?: number | null,"created_at"?: string,"created_by"?: string,"description"?: string,"id"?: number,"is_promoted"?: boolean,"is_published"?: boolean,"subtitle"?: string,"title"?: string,"title_color"?: string
                   }
                   Relationships: [
                     {
