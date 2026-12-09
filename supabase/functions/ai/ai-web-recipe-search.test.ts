@@ -95,7 +95,7 @@ Deno.test("web search accepts 2 MB HTML and skips oversized or unsuitable source
             case searchApi: {
                 const request = JSON.parse(String(init?.body));
                 assertEquals(request.tools, [{ type: "web_search" }]);
-                assertEquals(request.tool_choice, undefined);
+                assertEquals(request.tool_choice, "required");
                 assertEquals(request.instructions, undefined);
                 assertEquals(JSON.parse(request.input.split("\n").at(-1)), {
                     search_criteria: instruction,
@@ -110,8 +110,13 @@ Deno.test("web search accepts 2 MB HTML and skips oversized or unsuitable source
                     type: "object",
                     properties: {
                         urls: { type: "array", items: { type: "string" } },
+                        dish_names: {
+                            type: "array",
+                            items: { type: "string" },
+                            maxItems: 3,
+                        },
                     },
-                    required: ["urls"],
+                    required: ["urls", "dish_names"],
                     additionalProperties: false,
                 });
                 return Promise.resolve(Response.json({
@@ -125,6 +130,7 @@ Deno.test("web search accepts 2 MB HTML and skips oversized or unsuitable source
                                 type: "output_text",
                                 annotations: [],
                                 text: JSON.stringify({
+                                    dish_names: ["Lecsó"],
                                     urls: [
                                         "https://203.0.113.1/archiwum.pdf",
                                         "https://203.0.113.1/archiwum.PdF?download=1#recipe",
@@ -204,6 +210,187 @@ Deno.test("web search accepts 2 MB HTML and skips oversized or unsuitable source
             matchSource,
             draftApi,
         ]);
+    } finally {
+        globalThis.fetch = originalFetch;
+        if (originalApiKey === undefined) {
+            Deno.env.delete("OPENAI_API_KEY");
+        } else {
+            Deno.env.set("OPENAI_API_KEY", originalApiKey);
+        }
+    }
+});
+
+Deno.test("web search retries with discovered dish queries and skips checked URLs", async () => {
+    const searchApi = "https://api.openai.com/v1/responses";
+    const draftApi = "https://api.openai.com/v1/chat/completions";
+    const instruction = "jakiś nietypowa potrawa na wigilię bożego narodzenia";
+    const roundupUrl = "https://203.0.113.1/zestawienie-wigilijne";
+    const recipeUrl = "https://203.0.113.2/kulebiak";
+    const draft = {
+        name: "Kulebiak z kaszą i grzybami",
+        ingredients_raw: "Kasza gryczana\nSuszone grzyby\nCiasto drożdżowe",
+        steps_raw: "Zawiń farsz z kaszy i grzybów w ciasto i upiecz.",
+        servings: 4,
+        prep_time_minutes: 30,
+        total_time_minutes: 60,
+        diet_type: "VEGETARIAN",
+        cuisine: null,
+        difficulty: "MEDIUM",
+        is_termorobot: false,
+        is_grill: false,
+    };
+    const rawDishNames = [
+        "  Kulebiak  z kaszą i grzybami ",
+        "kulebiak z kaszą i grzybami",
+        "123",
+        "a".repeat(101),
+        "Śledzie z boczniaków",
+        "Tatar śledziowy",
+        "Makówki",
+    ];
+    const expectedQueries = [
+        "Kulebiak z kaszą i grzybami przepis",
+        "Śledzie z boczniaków przepis",
+        "Tatar śledziowy przepis",
+    ];
+    const scenarios = [
+        { urls: [roundupUrl], dishNames: rawDishNames },
+        { urls: [], dishNames: rawDishNames },
+        { urls: [roundupUrl], dishNames: [] },
+        { urls: [], dishNames: [] },
+    ];
+    const originalFetch = globalThis.fetch;
+    const originalApiKey = Deno.env.get("OPENAI_API_KEY");
+
+    Deno.env.set("OPENAI_API_KEY", "test");
+    try {
+        for (const { urls, dishNames } of scenarios) {
+            const requests: string[] = [];
+            globalThis.fetch = (input, init) => {
+                const url = String(input);
+                requests.push(url);
+                switch (url) {
+                    case searchApi: {
+                        const request = JSON.parse(String(init?.body));
+                        const isRetry = requests.length > 1;
+                        const isTargeted = isRetry && dishNames.length > 0;
+                        assertEquals(
+                            request.text.format.schema.required,
+                            isRetry ? ["urls"] : ["urls", "dish_names"],
+                        );
+                        assertEquals(
+                            JSON.parse(request.input.split("\n").at(-1)),
+                            {
+                                search_criteria: instruction,
+                                ...(isRetry ? { checked_urls: urls } : {}),
+                                ...(isTargeted
+                                    ? { search_queries: expectedQueries }
+                                    : {}),
+                            },
+                        );
+                        assertStringIncludes(
+                            request.input,
+                            isTargeted
+                                ? "Zacznij od wyszukania osobno każdej frazy z search_queries"
+                                : "najpierw odkryj konkretne nazwy pasujących potraw",
+                        );
+                        if (isTargeted) {
+                            assertStringIncludes(
+                                request.input,
+                                "użyj search_criteria tylko do filtrowania trafności wyników",
+                            );
+                        }
+                        if (isRetry) {
+                            assertStringIncludes(
+                                request.input,
+                                "Znajdź samodzielny przepis konkretnej potrawy",
+                            );
+                        }
+                        const output = isRetry
+                            ? {
+                                urls: [
+                                    ...urls.map((url) => `${url}#przepisy`),
+                                    recipeUrl,
+                                ],
+                            }
+                            : { urls, dish_names: dishNames };
+                        return Promise.resolve(Response.json({
+                            output: [
+                                {
+                                    type: "web_search_call",
+                                    status: "completed",
+                                },
+                                { content: [{ text: JSON.stringify(output) }] },
+                            ],
+                        }));
+                    }
+                    case roundupUrl:
+                        return Promise.resolve(
+                            new Response(
+                                "<article>Kapusta: kapusta, grzyby. Duś 30 minut.</article>" +
+                                    "<article>Makówki: mak, bułka. Zalej gorącym mlekiem.</article>",
+                            ),
+                        );
+                    case recipeUrl:
+                        return Promise.resolve(
+                            new Response(
+                                `<article>${draft.name}. ${draft.ingredients_raw}. ${draft.steps_raw}</article>`,
+                            ),
+                        );
+                    case draftApi: {
+                        const request = JSON.parse(String(init?.body));
+                        const criteria = JSON.parse(
+                            request.messages[1].content,
+                        );
+                        assertEquals(criteria.search_criteria, instruction);
+                        const extraction = requests.at(-2) === roundupUrl
+                            ? {
+                                is_valid_recipe: false,
+                                reasons: [
+                                    "Źródło zawiera więcej niż jeden przepis.",
+                                ],
+                            }
+                            : {
+                                is_valid_recipe: true,
+                                draft,
+                                meta: { confidence: 0.9, warnings: [] },
+                            };
+                        return Promise.resolve(Response.json({
+                            choices: [{
+                                message: {
+                                    content: JSON.stringify(extraction),
+                                },
+                            }],
+                        }));
+                    }
+                    default:
+                        throw new Error(`Unexpected fetch: ${url}`);
+                }
+            };
+
+            const call = () =>
+                searchWebRecipeDraft(
+                    "5fb3646f-8980-4afb-aeb1-8a4e5fa58212",
+                    instruction,
+                );
+            if (urls.length === 0 && dishNames.length === 0) {
+                const error = await assertRejects(call, ApplicationError);
+                assertEquals(error.code, "UNPROCESSABLE_ENTITY");
+                assertEquals(requests, [searchApi]);
+                continue;
+            }
+
+            const result = await call();
+            assertEquals(result.draft.name, draft.name);
+            assertEquals(result.meta.source_url, recipeUrl);
+            assertEquals(requests, [
+                searchApi,
+                ...(urls.length > 0 ? [roundupUrl, draftApi] : []),
+                searchApi,
+                recipeUrl,
+                draftApi,
+            ]);
+        }
     } finally {
         globalThis.fetch = originalFetch;
         if (originalApiKey === undefined) {

@@ -808,13 +808,18 @@ export async function resolveAndCheckHost(hostname: string): Promise<void> {
  */
 export async function fetchUrlContent(
     url: string,
-    { maxContentBytes = MAX_URL_CONTENT_BYTES }: { maxContentBytes?: number } = {},
+    { maxContentBytes = MAX_URL_CONTENT_BYTES, requestSignal }: {
+        maxContentBytes?: number;
+        requestSignal?: AbortSignal;
+    } = {},
 ): Promise<string> {
     let currentUrl = url;
     const tooLargeMessage = `The page content exceeds the maximum allowed size of ${maxContentBytes / 1000} KB.`;
 
     for (let redirectCount = 0; redirectCount <= MAX_URL_REDIRECTS; redirectCount++) {
+        requestSignal?.throwIfAborted();
         await resolveAndCheckHost(new URL(currentUrl).hostname);
+        requestSignal?.throwIfAborted();
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), URL_FETCH_TIMEOUT_MS);
         let response: Response;
@@ -826,10 +831,13 @@ export async function fetchUrlContent(
                     "User-Agent": URL_USER_AGENT,
                     "Accept": "text/html,application/xhtml+xml",
                 },
-                signal: controller.signal,
+                signal: requestSignal
+                    ? AbortSignal.any([controller.signal, requestSignal])
+                    : controller.signal,
             });
         } catch (error) {
             clearTimeout(timeoutId);
+            requestSignal?.throwIfAborted();
             if (error instanceof Error && error.name === "AbortError") {
                 throw new ApplicationError("URL_TIMEOUT", "Request to the provided URL timed out after 10 seconds.");
             }
@@ -886,6 +894,7 @@ export async function fetchUrlContent(
             }
         } catch (error) {
             clearTimeout(timeoutId);
+            requestSignal?.throwIfAborted();
             if (error instanceof Error && error.name === "AbortError") {
                 throw new ApplicationError("URL_TIMEOUT", "Request to the provided URL timed out after 10 seconds.");
             }
@@ -1018,6 +1027,7 @@ async function callOpenAI(
         }
     >,
     timeoutMs = API_TIMEOUT_MS,
+    requestSignal?: AbortSignal,
 ): Promise<unknown> {
     const apiKey = Deno.env.get("OPENAI_API_KEY");
 
@@ -1033,6 +1043,7 @@ async function callOpenAI(
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
+        requestSignal?.throwIfAborted();
         const response = await fetch(OPENAI_API_URL, {
             method: "POST",
             headers: {
@@ -1045,7 +1056,9 @@ async function callOpenAI(
                 max_completion_tokens: MAX_TOKENS,
                 response_format: { type: "json_object" },
             }),
-            signal: controller.signal,
+            signal: requestSignal
+                ? AbortSignal.any([controller.signal, requestSignal])
+                : controller.signal,
         });
 
         clearTimeout(timeoutId);
@@ -1099,6 +1112,7 @@ async function callOpenAI(
         if (error instanceof ApplicationError) {
             throw error;
         }
+        requestSignal?.throwIfAborted();
 
         if (error instanceof Error && error.name === "AbortError") {
             logger.error("OpenAI API timeout");
@@ -1705,6 +1719,7 @@ function getMetadataWarningFields(warnings: string[]): string[] {
  */
 export async function generateRecipeDraft(
     params: GenerateRecipeDraftParams,
+    requestSignal?: AbortSignal,
 ): Promise<LlmGenerationResult> {
     const { userId, source, text, images, imageDetail, url, language, variantInstruction, sourceRecipe } =
         params;
@@ -1804,6 +1819,7 @@ export async function generateRecipeDraft(
     const llmResponse = await callOpenAI(
         [systemMessage, userMessage],
         source === 'image' ? getDraftApiTimeoutMs(images?.length ?? 0, API_TIMEOUT_MS) : undefined,
+        requestSignal,
     );
 
     // Check if response indicates invalid recipe
