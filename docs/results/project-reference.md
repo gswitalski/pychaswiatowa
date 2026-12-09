@@ -27,9 +27,9 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 - wzorce ścieżek: `/(\.[a-z0-9]+)$/i` · `/\/admin(\/.*)?$/` · `/^\/cookbooks\/([^/]+)$/` · `/^\/users\/([^/]+)\/ai-credits$/` · `/^\/users\/([^/]+)\/role$/`
 
 ### ai
-- pliki: ai.handlers.ts, ai.service.ts, ai.types.ts, ai-credits.handlers.ts, ai-credits.service.ts, ai-draft-images.ts, ai-draft-metadata.ts, index.ts
+- pliki: ai.handlers.ts, ai.service.ts, ai.types.ts, ai-credits.handlers.ts, ai-credits.service.ts, ai-draft-images.ts, ai-draft-metadata.ts, ai-web-recipe-search.ts, index.ts
 - metody: GET, POST
-- wzorce ścieżek: `/^([\p{L}\p{N}]+)([\s:,.-]*)(.*)$/u` · `/^([\p{L}]+)(\s+)(.*)$/u` · `'/credits'` · `'/credits/'` · `'/recipes/draft'` · `'/recipes/draft/'` · `'/recipes/image'` · `'/recipes/image/'` · `'/recipes/normalized-ingredients'` · `'/recipes/normalized-ingredients/'`
+- wzorce ścieżek: `/\balt=["']([^"']*)["']/i` · `/\bsrc=["']([^"']+)["']/i` · `/^([\p{L}\p{N}]+)([\s:,.-]*)(.*)$/u` · `/^([\p{L}]+)(\s+)(.*)$/u` · `'/credits'` · `'/credits/'` · `'/recipes/draft'` · `'/recipes/draft/'` · `'/recipes/image'` · `'/recipes/image/'` · `'/recipes/normalized-ingredients'` · `'/recipes/normalized-ingredients/'` · `'/recipes/web-search-draft'` · `'/recipes/web-search-draft/'`
 
 ### billing
 - pliki: billing.handlers.ts, billing.service.ts, billing.types.ts, index.ts

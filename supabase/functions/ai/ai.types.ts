@@ -33,6 +33,7 @@ export const MAX_URL_CONTENT_BYTES = 500_000;
 /** Maximum extracted source text length before AI processing */
 export const MAX_URL_EXTRACTED_TEXT_LENGTH = 50_000;
 export const MAX_VARIANT_INSTRUCTION_LENGTH = 500;
+export const MAX_WEB_SEARCH_INSTRUCTION_LENGTH = 500;
 
 /** Maximum number of tags in response */
 export const MAX_TAGS_COUNT = 20;
@@ -266,6 +267,16 @@ export const AiRecipeDraftLlmResponseSchema = z.object({
     unreadable_images: z.unknown().optional(),
 });
 
+export const AiAdminWebRecipeSearchRequestSchema = z.object({
+    instruction: z.string()
+        .max(MAX_WEB_SEARCH_INSTRUCTION_LENGTH)
+        .refine((value) => value.trim().length >= 3, 'Instruction must contain at least 3 characters')
+        .refine((value) => /[^\W\d_]/u.test(value), 'Instruction must contain at least one letter')
+        .transform((value) => value.trim()),
+    output_format: z.literal(REQUIRED_OUTPUT_FORMAT),
+    language: z.string().default('pl'),
+});
+
 /**
  * Schema for error response when content is not a valid single recipe.
  */
@@ -321,6 +332,25 @@ export interface AiRecipeDraftUnprocessableEntityDto {
 
 /** Type for LLM error response (invalid recipe) */
 export type AiRecipeDraftLlmErrorResponse = z.infer<typeof AiRecipeDraftErrorResponseSchema>;
+
+export type AiAdminWebRecipeSearchRequest = z.infer<typeof AiAdminWebRecipeSearchRequestSchema>;
+
+export interface AiAdminWebRecipeSearchImageDto {
+    mime_type: 'image/jpeg' | 'image/png' | 'image/webp';
+    data_base64: string;
+}
+
+export interface AiAdminWebRecipeSearchMetaDto {
+    confidence: number;
+    warnings: string[];
+    source_url: string;
+}
+
+export interface AiAdminWebRecipeSearchResponseDto {
+    draft: AiRecipeDraftDto;
+    meta: AiAdminWebRecipeSearchMetaDto;
+    source_image: AiAdminWebRecipeSearchImageDto | null;
+}
 
 // #endregion
 

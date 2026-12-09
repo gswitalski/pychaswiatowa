@@ -5,11 +5,18 @@ import {
     AiRecipeDraftSource,
 } from '../../../../../shared/contracts/types';
 
+export interface RecipeWebSearchDraftContext {
+    sourceUrl: string;
+    sourceImage: File | null;
+    sourceImageWarning: string | null;
+}
+
 export interface RecipeVariantDraftContext {
     sourceRecipeId: number;
     familyName: string | null;
     visibility: 'PRIVATE' | 'SHARED' | 'PUBLIC';
     source?: AiRecipeDraftSource;
+    webSearch?: RecipeWebSearchDraftContext;
 }
 
 /** Time-to-live for draft in milliseconds (10 minutes) */
@@ -61,10 +68,12 @@ export class RecipeDraftStateService {
         draft: AiRecipeDraftDto,
         meta: AiRecipeDraftMetaDto,
         variantContext: RecipeVariantDraftContext | null = null,
+        webSearchContext: RecipeWebSearchDraftContext | null = null,
     ): void {
         this._draft.set(draft);
         this._meta.set(meta);
         this._variantContext.set(variantContext);
+        this._webSearchContext.set(webSearchContext);
         this._createdAt.set(Date.now());
     }
 
@@ -75,6 +84,7 @@ export class RecipeDraftStateService {
         this._draft.set(null);
         this._meta.set(null);
         this._variantContext.set(null);
+        this._webSearchContext.set(null);
         this._createdAt.set(null);
     }
 
@@ -88,6 +98,7 @@ export class RecipeDraftStateService {
         draft: AiRecipeDraftDto;
         meta: AiRecipeDraftMetaDto;
         variantContext: RecipeVariantDraftContext | null;
+        webSearchContext: RecipeWebSearchDraftContext | null;
     } | null {
         if (!this.isDraftValid()) {
             this.clearDraft();
@@ -97,18 +108,20 @@ export class RecipeDraftStateService {
         const draft = this._draft();
         const meta = this._meta();
         const variantContext = this._variantContext();
+        const webSearchContext = this._webSearchContext();
 
         // Clear after consuming
         this.clearDraft();
 
         if (draft && meta) {
-            return { draft, meta, variantContext };
+            return { draft, meta, variantContext, webSearchContext };
         }
 
         return null;
     }
 
     private readonly _variantContext = signal<RecipeVariantDraftContext | null>(null);
+    private readonly _webSearchContext = signal<RecipeWebSearchDraftContext | null>(null);
 
     /**
      * Check if current draft is valid (exists and not expired)

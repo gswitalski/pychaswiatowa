@@ -33,6 +33,7 @@ import {
 } from '../../../shared/components/ai-credits-exhausted-dialog/ai-credits-exhausted-dialog.component';
 import { AiCreditsExhaustedApiError } from '../../../core/models/ai-credits.model';
 import { AiCreditsService } from '../../../core/services/ai-credits.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { AiRecipeDraftService, AiDraftValidationError } from '../services/ai-recipe-draft.service';
 import { RecipeDraftStateService } from '../services/recipe-draft-state.service';
 import {
@@ -52,9 +53,11 @@ import {
     AI_DRAFT_MAX_TOTAL_IMAGES_BYTES,
 } from './ai-draft-images.constants';
 import { AI_DRAFT_IMAGES_UI_MESSAGES } from './ai-draft-images.messages';
+import { RecipeWebSearchDialogComponent } from './components/recipe-web-search-dialog/recipe-web-search-dialog.component';
+import { AiAdminWebRecipeSearchResponseDto } from '../../../../../shared/contracts/types';
 
 /** Source type for AI input */
-type AiInputSource = 'text' | 'image' | 'url' | 'variant_instruction';
+type AiInputSource = 'text' | 'image' | 'url' | 'variant_instruction' | 'web_search';
 
 /** Allowed MIME types for image paste */
 const ALLOWED_IMAGE_TYPES: AiRecipeDraftImageMimeType[] = [...CLIPBOARD_IMAGE_ACCEPTED_MIME_TYPES];
@@ -99,6 +102,7 @@ export class RecipeNewAssistPageComponent {
     private readonly aiDraftService = inject(AiRecipeDraftService);
     protected readonly draftStateService = inject(RecipeDraftStateService);
     private readonly creditsService = inject(AiCreditsService);
+    private readonly authService = inject(AuthService);
     private readonly dialog = inject(MatDialog);
     private readonly clipboardImageService = inject(ClipboardImageService);
     private readonly imageCompression = inject(ImageCompressionService);
@@ -119,6 +123,9 @@ export class RecipeNewAssistPageComponent {
 
     /** Current input source mode */
     readonly source = signal<AiInputSource>(this.resolveInitialSource());
+    readonly canUseWebSearch = computed(
+        () => !this.isVariantAssist() && this.authService.appRole() === 'admin',
+    );
     readonly instruction = signal('');
     readonly instructionHasLetter = computed(() => /[^\W\d_]/u.test(this.instruction()));
     readonly instructionIsValid = computed(() => {
@@ -246,6 +253,10 @@ export class RecipeNewAssistPageComponent {
      */
     onSourceChange(newSource: AiInputSource): void {
         if (this.isLoading()) {
+            return;
+        }
+        if (newSource === 'web_search') {
+            this.openWebSearchDialog();
             return;
         }
         this.resetDragOver();
@@ -680,6 +691,72 @@ export class RecipeNewAssistPageComponent {
             this.handleError(error);
         } finally {
             this.isLoading.set(false);
+        }
+    }
+
+    private openWebSearchDialog(): void {
+        if (!this.canUseWebSearch() || this.isLoading()) {
+            return;
+        }
+        const dialogRef = this.dialog.open<
+            RecipeWebSearchDialogComponent,
+            void,
+            AiAdminWebRecipeSearchResponseDto
+        >(RecipeWebSearchDialogComponent, {
+            width: '560px',
+            maxWidth: 'calc(100vw - 32px)',
+            data: undefined,
+            disableClose: true,
+        });
+        dialogRef.afterClosed().subscribe((response) => {
+            if (!response) {
+                return;
+            }
+            this.applyWebSearchResponse(response);
+        });
+    }
+
+    private applyWebSearchResponse(response: AiAdminWebRecipeSearchResponseDto): void {
+        const sourceImage = response.source_image
+            ? this.webSearchImageToFile(response.source_image)
+            : null;
+        const sourceImageWarning =
+            response.source_image && !sourceImage
+                ? 'Nie udało się dołączyć zdjęcia ze źródła.'
+                : null;
+        this.draftStateService.setDraft(response.draft, {
+            confidence: response.meta.confidence,
+            warnings: response.meta.warnings,
+        }, {
+            sourceRecipeId: 0,
+            familyName: null,
+            visibility: 'PUBLIC',
+            source: 'text',
+        }, {
+            sourceUrl: response.meta.source_url,
+            sourceImage,
+            sourceImageWarning,
+        });
+        void this.router.navigate(['/recipes/new']);
+    }
+
+    private webSearchImageToFile(
+        image: AiAdminWebRecipeSearchResponseDto['source_image'],
+    ): File | null {
+        if (!image || !['image/jpeg', 'image/png', 'image/webp'].includes(image.mime_type)) {
+            return null;
+        }
+        try {
+            const binary = atob(image.data_base64);
+            const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+            if (bytes.byteLength > 10 * 1024 * 1024) {
+                return null;
+            }
+            return new File([bytes], `web-search-source.${image.mime_type.split('/')[1]}`, {
+                type: image.mime_type,
+            });
+        } catch {
+            return null;
         }
     }
 

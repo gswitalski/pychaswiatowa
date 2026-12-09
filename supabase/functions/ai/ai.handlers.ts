@@ -20,6 +20,7 @@ import {
     refundCreditAfterFailure,
 } from '../_shared/ai-credits.ts';
 import { generateRecipeDraft, generateRecipeImage, generateNormalizedIngredients } from './ai.service.ts';
+import { searchWebRecipeDraft } from './ai-web-recipe-search.ts';
 import { handleGetAiCredits } from './ai-credits.handlers.ts';
 import {
     AiNormalizedIngredientsRequestSchema,
@@ -31,6 +32,8 @@ import {
     AiRecipeImageResponseDto,
     AiRecipeImageUnprocessableEntityDto,
     AiRecipeImageMode,
+    AiAdminWebRecipeSearchRequestSchema,
+    AiAdminWebRecipeSearchResponseDto,
     ReferenceImageData,
     MAX_IMAGE_SIZE_BYTES,
     MAX_IMAGE_REQUEST_PAYLOAD_SIZE,
@@ -604,6 +607,37 @@ async function handlePostAiRecipesDraft(req: Request): Promise<Response> {
             duration,
         });
 
+        return handleError(error);
+    }
+}
+
+async function handlePostAiRecipesWebSearchDraft(req: Request): Promise<Response> {
+    try {
+        const { user } = await getAuthenticatedContext(req);
+        const token = extractAuthToken(req);
+        const jwtPayload = extractAndValidateAppRole(token);
+        if (jwtPayload.app_role !== 'admin') {
+            return new Response(JSON.stringify({
+                code: 'FORBIDDEN',
+                message: 'Administrator role required',
+            }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+        }
+
+        let body: unknown;
+        try {
+            body = await req.json();
+        } catch {
+            return new Response(JSON.stringify({
+                code: 'VALIDATION_ERROR',
+                message: 'Invalid JSON in request body',
+            }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+        }
+        const parsed = AiAdminWebRecipeSearchRequestSchema.safeParse(body);
+        if (!parsed.success) return createValidationErrorResponse(parsed.error);
+
+        const result = await searchWebRecipeDraft(user.id, parsed.data.instruction);
+        return createSuccessResponse<AiAdminWebRecipeSearchResponseDto>(result);
+    } catch (error) {
         return handleError(error);
     }
 }
@@ -1193,6 +1227,14 @@ export async function aiRouter(req: Request): Promise<Response> {
     if (path === '/recipes/image' || path === '/recipes/image/') {
         if (method === 'POST') {
             return handlePostAiRecipesImage(req);
+        }
+        return createMethodNotAllowedResponse(['POST']);
+    }
+
+    // Route: POST /ai/recipes/web-search-draft
+    if (path === '/recipes/web-search-draft' || path === '/recipes/web-search-draft/') {
+        if (method === 'POST') {
+            return handlePostAiRecipesWebSearchDraft(req);
         }
         return createMethodNotAllowedResponse(['POST']);
     }

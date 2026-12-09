@@ -9,9 +9,11 @@ import {
     inject,
     effect,
     OnInit,
+    OnChanges,
     computed,
     input,
     ViewChild,
+    SimpleChanges,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -68,7 +70,7 @@ export interface RecipeImageUndoSnapshot {
     styleUrl: './recipe-image-upload.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RecipeImageUploadComponent implements OnInit {
+export class RecipeImageUploadComponent implements OnInit, OnChanges {
     private readonly recipesService = inject(RecipesService);
     private readonly snackBar = inject(MatSnackBar);
     private readonly supabase = inject(SupabaseService);
@@ -83,6 +85,7 @@ export class RecipeImageUploadComponent implements OnInit {
 
     /** Disable all interactions */
     @Input() disabled = false;
+    @Input() pendingFile: File | null = null;
 
     /** Emits image-related events */
     @Output() imageEvent = new EventEmitter<RecipeImageEvent>();
@@ -136,6 +139,13 @@ export class RecipeImageUploadComponent implements OnInit {
         this.clipboardSupported = this.clipboardImageService.isClipboardReadSupported();
         // Emit initial uploading state
         this.imageEvent.emit({ type: 'uploadingChanged', uploading: false });
+    }
+
+    ngOnChanges(changes: SimpleChanges): void {
+        const pending = changes['pendingFile']?.currentValue as File | null | undefined;
+        if (pending && pending !== changes['pendingFile']?.previousValue) {
+            void this.processFile(pending);
+        }
     }
 
     /**

@@ -61,6 +61,7 @@ summary bez ponownej weryfikacji);
 | PS-59 | Przeciąganie zdjęć do asysty AI (tryb Obraz, przepis i wariant) | zakończone | — |
 | PS-136 | Okładka książki w panelu admina jako kopia zdjęcia przepisu (nagłówek strony książki, „Ustaw jako okładkę” / „Odśwież okładkę”, `POST /admin/cookbooks/:id/cover`) | zakończone | — |
 | PS-137 | Kolor tytułu i podtytuł na okładce książki (pole „Podtytuł”, próbnik na spisie, `PATCH /admin/cookbooks/:id/title-color`) | zakończone | — |
+| PS-138 | Wyszukiwanie przepisu w internecie tylko dla administratora (asysta `/recipes/new/assist`, dialog instrukcji, `POST /ai/recipes/web-search-draft`) | zaimplementowane, niezweryfikowane | udane wygenerowanie draftu i zdjęcia ze strony (lokalny edge runtime bez OPENAI_API_KEY) |
 
 Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tylko dla
 `service_role`; inne funkcje admin/RPC z niepełnym `revoke` nie zostały zinwentaryzowane

@@ -15,6 +15,7 @@ import { RecipeNewAssistPageComponent } from './recipe-new-assist-page.component
 import { AiRecipeDraftService } from '../services/ai-recipe-draft.service';
 import { RecipeDraftStateService } from '../services/recipe-draft-state.service';
 import { AiCreditsService } from '../../../core/services/ai-credits.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ClipboardImageService } from '../../../shared/services/clipboard-image.service';
 import { CLIPBOARD_IMAGE_UI_MESSAGES } from '../../../shared/services/clipboard-image.messages';
 import { CameraCaptureButtonComponent } from '../../../shared/components/camera-capture-button/camera-capture-button.component';
@@ -56,6 +57,12 @@ function assistPageProviders(
                 credits: signal(null),
                 isExhausted: vi.fn(() => false),
                 refreshCredits: vi.fn(),
+            },
+        },
+        {
+            provide: AuthService,
+            useValue: {
+                appRole: vi.fn(() => 'user'),
             },
         },
         {
