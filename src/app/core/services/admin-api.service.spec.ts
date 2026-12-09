@@ -19,6 +19,7 @@ import {
     CreateAdminCookbookResponseDto,
     UpdateAdminCookbookFlagResponseDto,
     SetAdminCookbookCoverResponseDto,
+    UpdateAdminCookbookColorResponseDto,
 } from '../../../../shared/contracts/types';
 
 interface MockSupabaseService {
@@ -244,6 +245,30 @@ describe('AdminApiService', () => {
             mockSupabaseService.functions.invoke.mockResolvedValue({ data: null, error: null });
             await expect(firstValueFrom(service.setCookbookCover(1, { recipe_id: 4 }))).rejects.toThrow(
                 'Nie udało się zapisać okładki.'
+            );
+        });
+
+        it('ustawia kolor tytułu przez PATCH', async () => {
+            const response: UpdateAdminCookbookColorResponseDto = {
+                data: {
+                    cookbook: {
+                        ...createdResponse.data,
+                        subtitle: 'Smaki domu',
+                        title_color: '#ABCDEF',
+                        cover_image_path: null,
+                        cover_recipe_id: null,
+                    },
+                    recipes: [],
+                },
+            };
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: response, error: null });
+
+            await expect(
+                firstValueFrom(service.updateCookbookTitleColor(1, { title_color: '#ABCDEF' }))
+            ).resolves.toEqual(response);
+            expect(mockSupabaseService.functions.invoke).toHaveBeenCalledWith(
+                'admin/cookbooks/1/title-color',
+                { method: 'PATCH', body: { title_color: '#ABCDEF' } }
             );
         });
     });

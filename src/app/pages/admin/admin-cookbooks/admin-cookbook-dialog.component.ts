@@ -16,6 +16,7 @@ import { AdminApiService } from '../../../core/services/admin-api.service';
 
 interface CookbookForm {
     title: FormControl<string>;
+    subtitle: FormControl<string>;
     description: FormControl<string>;
     isPublished: FormControl<boolean>;
     isPromoted: FormControl<boolean>;
@@ -57,6 +58,10 @@ export class AdminCookbookDialogComponent {
             nonNullable: true,
             validators: [Validators.required, Validators.maxLength(100)],
         }),
+        subtitle: new FormControl('', {
+            nonNullable: true,
+            validators: [Validators.maxLength(150)],
+        }),
         description: new FormControl('', {
             nonNullable: true,
             validators: [Validators.maxLength(500)],
@@ -76,6 +81,7 @@ export class AdminCookbookDialogComponent {
 
         this.form.patchValue({
             title: cookbook.title,
+            subtitle: cookbook.subtitle ?? '',
             description: cookbook.description,
             isPublished: cookbook.is_published,
             isPromoted: cookbook.is_promoted,
@@ -94,8 +100,10 @@ export class AdminCookbookDialogComponent {
         }
 
         const title = this.form.controls.title.value.trim();
+        const subtitle = this.form.controls.subtitle.value.trim();
         const description = this.form.controls.description.value.trim();
         this.form.controls.title.setValue(title);
+        this.form.controls.subtitle.setValue(subtitle);
         this.form.controls.description.setValue(description);
         this.form.markAllAsTouched();
 
@@ -104,6 +112,9 @@ export class AdminCookbookDialogComponent {
         }
         if (title.length > 100) {
             this.form.controls.title.setErrors({ maxlength: true });
+        }
+        if (subtitle.length > 150) {
+            this.form.controls.subtitle.setErrors({ maxlength: true });
         }
         if (description.length > 500) {
             this.form.controls.description.setErrors({ maxlength: true });
@@ -114,6 +125,7 @@ export class AdminCookbookDialogComponent {
 
         const command: CreateAdminCookbookCommand | UpdateAdminCookbookCommand = {
             title,
+            subtitle,
             description,
             is_published: this.form.controls.isPublished.value,
             is_promoted: this.form.controls.isPromoted.value,

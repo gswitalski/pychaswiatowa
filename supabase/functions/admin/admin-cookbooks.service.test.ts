@@ -12,6 +12,7 @@ import {
     searchAdminCookbookRecipes,
     setAdminCookbookCover,
     updateAdminCookbook,
+    updateAdminCookbookColor,
 } from "./admin.service.ts";
 
 function createClient(
@@ -41,6 +42,8 @@ Deno.test("returns complete cookbook list without audit author", async () => {
                     id: 2,
                     title: "Nowsza",
                     description: "",
+                    subtitle: "",
+                    title_color: "#FFFFFF",
                     is_published: false,
                     is_promoted: true,
                     created_at: "2026-12-06T12:00:00Z",
@@ -54,6 +57,8 @@ Deno.test("returns complete cookbook list without audit author", async () => {
         id: 2,
         title: "Nowsza",
         description: "",
+        subtitle: "",
+        title_color: "#FFFFFF",
         is_published: false,
         is_promoted: true,
         created_at: "2026-12-06T12:00:00Z",
@@ -69,6 +74,7 @@ Deno.test("maps unique title violation to conflict", async () => {
                 command: {
                     title: "Zupa",
                     description: "",
+                    subtitle: "",
                     is_published: false,
                     is_promoted: false,
                 },
@@ -95,6 +101,7 @@ Deno.test("PS-134 updates four cookbook fields and returns the full DTO", async 
         command: {
             title: "Nowa nazwa",
             description: "Opis",
+            subtitle: "Na jesień",
             is_published: false,
             is_promoted: true,
         },
@@ -112,6 +119,7 @@ Deno.test("PS-134 maps update conflicts, not-found and database errors", async (
                 command: {
                     title: "Zupa",
                     description: "",
+                    subtitle: "",
                     is_published: false,
                     is_promoted: false,
                 },
@@ -130,6 +138,7 @@ Deno.test("PS-134 maps update conflicts, not-found and database errors", async (
                 command: {
                     title: "Zupa",
                     description: "",
+                    subtitle: "",
                     is_published: false,
                     is_promoted: false,
                 },
@@ -141,6 +150,40 @@ Deno.test("PS-134 maps update conflicts, not-found and database errors", async (
         ApplicationError,
         "Nie znaleziono książki.",
     );
+});
+
+Deno.test("PS-137 updates only title color and returns cookbook details", async () => {
+    const { client, calls } = createPs131Client({
+        queryResults: [{
+            data: {
+                ...cookbook,
+                title_color: "#AABBCC",
+            },
+            error: null,
+        }],
+        rpcResults: [{
+            data: {
+                cookbook: {
+                    ...cookbook,
+                    title_color: "#AABBCC",
+                },
+                recipes: [],
+            },
+            error: null,
+        }],
+    });
+
+    const result = await updateAdminCookbookColor({
+        cookbookId: 4,
+        command: { title_color: "#AABBCC" },
+        client,
+    });
+
+    assertEquals(result.data.cookbook.title_color, "#AABBCC");
+    assertEquals(calls[0], {
+        name: "admin_get_cookbook_with_recipes",
+        args: { p_cookbook_id: 4 },
+    });
 });
 
 Deno.test("PS-134 deletes one cookbook and maps missing rows", async () => {
@@ -202,6 +245,8 @@ const cookbook = {
     id: 4,
     title: "Zupy",
     description: "",
+    subtitle: "Na jesień",
+    title_color: "#FFFFFF",
     is_published: true,
     is_promoted: false,
     created_at: "2026-12-06T12:00:00Z",

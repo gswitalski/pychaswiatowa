@@ -9,14 +9,32 @@
     } @else {
         <header class="page-header">
             @if (coverImageUrl(); as coverUrl) {
-                <img class="cookbook-cover" [src]="coverUrl" alt="" aria-hidden="true" (error)="onCoverImageError()" />
+                <div class="cookbook-cover" (error)="onCoverImageError()">
+                    <img [src]="coverUrl" alt="" aria-hidden="true" (error)="onCoverImageError()" />
+                    <div class="cover-text" aria-hidden="true" [style.color]="cookbook()?.title_color">
+                        <strong>{{ cookbook()?.title }}</strong>
+                        @if (cookbook()?.subtitle) {
+                            <span>{{ cookbook()?.subtitle }}</span>
+                        }
+                    </div>
+                </div>
             } @else if (hasCoverImage()) {
-                <div class="cookbook-cover cookbook-cover-fallback" aria-hidden="true">
-                    <mat-icon>restaurant_menu</mat-icon>
+                <div class="cookbook-cover cookbook-cover-fallback">
+                    <mat-icon aria-hidden="true">restaurant_menu</mat-icon>
+                    <span class="visually-hidden">Okładka książki {{ cookbook()?.title }}</span>
+                    <div class="cover-text" aria-hidden="true" [style.color]="cookbook()?.title_color">
+                        <strong>{{ cookbook()?.title }}</strong>
+                        @if (cookbook()?.subtitle) {
+                            <span>{{ cookbook()?.subtitle }}</span>
+                        }
+                    </div>
                 </div>
             }
             <div>
-                <h1 id="cookbook-detail-title">{{ cookbook()?.title ?? 'Książka kucharska' }}</h1>
+                <h1
+                    id="cookbook-detail-title"
+                    [class.visually-hidden]="!!coverImageUrl() || hasCoverImage()"
+                >{{ cookbook()?.title ?? 'Książka kucharska' }}</h1>
                 @if (cookbook()) {
                     <div class="flags" aria-label="Flagi książki">
                         <span
@@ -63,6 +81,18 @@
         } @else {
             @if (message()) {
                 <p class="status-message" role="status" aria-live="polite">{{ message() }}</p>
+            }
+            @if (pageState() === 'ready') {
+                <label class="title-color-control">
+                    <span>Kolor tytułu i podtytułu</span>
+                    <input
+                        type="color"
+                        [value]="cookbook()?.title_color"
+                        [disabled]="isSavingTitleColor()"
+                        aria-label="Kolor tytułu i podtytułu"
+                        (change)="updateTitleColor($event)"
+                    />
+                </label>
             }
             @if (recipes().length === 0) {
                 <p class="status-message" role="status">Ta książka nie ma jeszcze przepisów.</p>

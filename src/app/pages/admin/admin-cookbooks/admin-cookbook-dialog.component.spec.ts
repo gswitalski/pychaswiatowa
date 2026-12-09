@@ -75,6 +75,7 @@ describe('AdminCookbookDialogComponent', () => {
         expect(api.createCookbook).toHaveBeenCalledTimes(1);
         expect(api.createCookbook).toHaveBeenCalledWith({
             title: 'Zupy',
+            subtitle: '',
             description: 'Domowe',
             is_published: true,
             is_promoted: true,
@@ -109,6 +110,8 @@ describe('AdminCookbookDialogComponent', () => {
         const cookbook: AdminCookbookDto = {
             id: 7,
             title: '  Zupy ',
+            subtitle: 'Smaki domu',
+            title_color: '#123456',
             description: 'Domowe',
             is_published: true,
             is_promoted: false,
@@ -126,6 +129,7 @@ describe('AdminCookbookDialogComponent', () => {
 
         expect(api.updateCookbook).toHaveBeenCalledWith(7, {
             title: 'Zupy nowe',
+            subtitle: 'Smaki domu',
             description: 'Lepsze',
             is_published: false,
             is_promoted: true,
@@ -136,12 +140,30 @@ describe('AdminCookbookDialogComponent', () => {
     });
 
     it('zamyka edycję i odświeża rodzica po 404', () => {
-        dialogData.cookbook = { id: 7, title: 'Zupy', description: '', is_published: false, is_promoted: false, created_at: '' };
+        dialogData.cookbook = { id: 7, title: 'Zupy', subtitle: '', title_color: '#123456', description: '', is_published: false, is_promoted: false, created_at: '' };
         api.updateCookbook.mockReturnValue(throwError(() => ({ status: 404 })));
         const fixture = createComponent();
 
         fixture.componentInstance.save();
 
         expect(dialogRef.close).toHaveBeenCalledWith({ notFound: true });
+    });
+
+    it('trimuje podtytuł, czyści biały znak i blokuje ponadlimitową wartość', () => {
+        const fixture = createComponent();
+        fixture.componentInstance.form.patchValue({
+            title: 'Zupy',
+            subtitle: '  Smaki domu  ',
+        });
+        fixture.componentInstance.save();
+        expect(api.createCookbook).toHaveBeenCalledWith(expect.objectContaining({ subtitle: 'Smaki domu' }));
+
+        const tooLong = 'x'.repeat(151);
+        const invalidFixture = TestBed.createComponent(AdminCookbookDialogComponent);
+        invalidFixture.detectChanges();
+        invalidFixture.componentInstance.form.patchValue({ title: 'Zupy', subtitle: tooLong });
+        invalidFixture.componentInstance.save();
+        invalidFixture.detectChanges();
+        expect(invalidFixture.nativeElement.textContent).toContain('Podtytuł może mieć najwyżej 150 znaków.');
     });
 });
