@@ -48,7 +48,7 @@ const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
 /** Default text model. Local override: OPENAI_MODEL in supabase/.env.local. */
 const DEFAULT_OPENAI_MODEL = "gpt-6-luna";
 
-function resolveOpenAiModel(): string {
+export function resolveOpenAiModel(): string {
     const configured = Deno.env.get("OPENAI_MODEL")?.trim();
     if (configured) {
         return configured;

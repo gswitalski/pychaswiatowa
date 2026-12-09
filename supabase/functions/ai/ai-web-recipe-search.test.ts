@@ -4,12 +4,39 @@ import {
     assertStringIncludes,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { ApplicationError } from "../_shared/errors.ts";
-import { fetchUrlContent } from "./ai.service.ts";
+import { fetchUrlContent, resolveOpenAiModel } from "./ai.service.ts";
 import {
     searchWebRecipeDraft,
     selectRecipeImageUrl,
 } from "./ai-web-recipe-search.ts";
 import { AiAdminWebRecipeSearchRequestSchema } from "./ai.types.ts";
+
+type FetchStub = (
+    input: string | URL | Request,
+    init?: RequestInit,
+) => Promise<Response>;
+
+function withSourceFilter(
+    handler: FetchStub,
+    filter: Response | null = null,
+): typeof fetch {
+    return ((input, init) => {
+        const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
+        if (body?.text?.format?.name !== "recipe_source_filter") {
+            return handler(input, init);
+        }
+        return Promise.resolve(filter ?? Response.json({
+            output: [{
+                content: [{
+                    text: JSON.stringify({
+                        source_country: null,
+                        source_language: null,
+                    }),
+                }],
+            }],
+        }));
+    }) as typeof fetch;
+}
 
 Deno.test("web search instruction trims and requires a letter", () => {
     const parsed = AiAdminWebRecipeSearchRequestSchema.safeParse({
@@ -88,7 +115,7 @@ Deno.test("web search accepts 2 MB HTML and skips oversized or unsuitable source
     const originalApiKey = Deno.env.get("OPENAI_API_KEY");
 
     Deno.env.set("OPENAI_API_KEY", "test");
-    globalThis.fetch = (input, init) => {
+    globalThis.fetch = withSourceFilter((input, init) => {
         const url = String(input);
         requests.push(url);
         switch (url) {
@@ -190,7 +217,7 @@ Deno.test("web search accepts 2 MB HTML and skips oversized or unsuitable source
             default:
                 throw new Error(`Unexpected fetch: ${url}`);
         }
-    };
+    });
 
     try {
         const result = await searchWebRecipeDraft(
@@ -266,7 +293,7 @@ Deno.test("web search retries with discovered dish queries and skips checked URL
     try {
         for (const { urls, dishNames } of scenarios) {
             const requests: string[] = [];
-            globalThis.fetch = (input, init) => {
+            globalThis.fetch = withSourceFilter((input, init) => {
                 const url = String(input);
                 requests.push(url);
                 switch (url) {
@@ -366,7 +393,7 @@ Deno.test("web search retries with discovered dish queries and skips checked URL
                     default:
                         throw new Error(`Unexpected fetch: ${url}`);
                 }
-            };
+            });
 
             const call = () =>
                 searchWebRecipeDraft(
@@ -398,6 +425,214 @@ Deno.test("web search retries with discovered dish queries and skips checked URL
         } else {
             Deno.env.set("OPENAI_API_KEY", originalApiKey);
         }
+    }
+});
+
+Deno.test("web search prompts require dish names matching all criteria and work without source filter after its failure", async () => {
+    const instruction = "przekąska na sylwestra z duńskiego portalu";
+    const prompts: string[] = [];
+    const originalFetch = globalThis.fetch;
+    const originalApiKey = Deno.env.get("OPENAI_API_KEY");
+
+    Deno.env.set("OPENAI_API_KEY", "test");
+    globalThis.fetch = withSourceFilter((input, init) => {
+        assertEquals(String(input), "https://api.openai.com/v1/responses");
+        const request = JSON.parse(String(init?.body));
+        assertEquals(request.tools, [{ type: "web_search" }]);
+        prompts.push(request.input);
+        const output = prompts.length === 1
+            ? { urls: [], dish_names: ["Frikadeller"] }
+            : { urls: [] };
+        return Promise.resolve(Response.json({
+            output: [
+                { type: "web_search_call", status: "completed" },
+                { content: [{ text: JSON.stringify(output) }] },
+            ],
+        }));
+    }, new Response("error", { status: 500 }));
+    try {
+        const error = await assertRejects(
+            () =>
+                searchWebRecipeDraft(
+                    "5fb3646f-8980-4afb-aeb1-8a4e5fa58212",
+                    instruction,
+                ),
+            ApplicationError,
+        );
+        assertEquals(error.code, "UNPROCESSABLE_ENTITY");
+        assertEquals(prompts.length, 2);
+        const [first, retry] = prompts;
+        assertStringIncludes(
+            first,
+            "Każda nazwa musi spełniać WSZYSTKIE kryteria z search_criteria",
+        );
+        assertStringIncludes(
+            first,
+            "frazą łączącą okazję i typ dania",
+        );
+        assertStringIncludes(
+            first,
+            "Każda odkryta potrawa musi pasować do typu dania i okazji",
+        );
+        assertStringIncludes(
+            retry,
+            "wyszukuj każdą frazę wyłącznie w tym języku",
+        );
+        for (const prompt of prompts) {
+            assertStringIncludes(
+                prompt,
+                "kraj lub język portalu źródła to twardy filtr urls",
+            );
+        }
+    } finally {
+        globalThis.fetch = originalFetch;
+        if (originalApiKey === undefined) {
+            Deno.env.delete("OPENAI_API_KEY");
+        } else {
+            Deno.env.set("OPENAI_API_KEY", originalApiKey);
+        }
+    }
+});
+
+Deno.test("web search limits Danish portal requests to DK location and skips sources with other html lang", async () => {
+    const searchApi = "https://api.openai.com/v1/responses";
+    const draftApi = "https://api.openai.com/v1/chat/completions";
+    const polishSource = "https://203.0.113.1/przekaska";
+    const danishSource = "https://203.0.113.2/nytaarssnack";
+    const draft = {
+        name: "Nytårssnack",
+        ingredients_raw: "Rugbrød\nRejer",
+        steps_raw: "Anret rejer på rugbrød.",
+        servings: 4,
+        prep_time_minutes: 10,
+        total_time_minutes: 10,
+        diet_type: null,
+        cuisine: null,
+        difficulty: "EASY",
+        is_termorobot: false,
+        is_grill: false,
+    };
+    const requests: string[] = [];
+    const originalFetch = globalThis.fetch;
+    const originalApiKey = Deno.env.get("OPENAI_API_KEY");
+
+    Deno.env.set("OPENAI_API_KEY", "test");
+    globalThis.fetch = withSourceFilter((input, init) => {
+        const url = String(input);
+        requests.push(url);
+        switch (url) {
+            case searchApi: {
+                const request = JSON.parse(String(init?.body));
+                assertEquals(request.tools, [{
+                    type: "web_search",
+                    user_location: { type: "approximate", country: "DK" },
+                }]);
+                return Promise.resolve(Response.json({
+                    output: [{
+                        content: [{
+                            text: JSON.stringify({
+                                urls: [polishSource, danishSource],
+                                dish_names: [],
+                            }),
+                        }],
+                    }],
+                }));
+            }
+            case polishSource:
+                return Promise.resolve(new Response(
+                    `<html lang="pl"><article>Przekąska sylwestrowa.</article></html>`,
+                ));
+            case danishSource:
+                return Promise.resolve(new Response(
+                    `<html lang="da-DK"><article>${draft.name}. ${draft.steps_raw}</article></html>`,
+                ));
+            case draftApi:
+                return Promise.resolve(Response.json({
+                    choices: [{
+                        message: {
+                            content: JSON.stringify({
+                                is_valid_recipe: true,
+                                draft,
+                                meta: { confidence: 0.9, warnings: [] },
+                            }),
+                        },
+                    }],
+                }));
+            default:
+                throw new Error(`Unexpected fetch: ${url}`);
+        }
+    }, Response.json({
+        output: [{
+            content: [{
+                text: JSON.stringify({
+                    source_country: "dk",
+                    source_language: "DA",
+                }),
+            }],
+        }],
+    }));
+    try {
+        const result = await searchWebRecipeDraft(
+            "5fb3646f-8980-4afb-aeb1-8a4e5fa58212",
+            "przekąska na sylwestra z duńskiego portalu",
+        );
+        assertEquals(result.meta.source_url, danishSource);
+        assertEquals(requests, [
+            searchApi,
+            polishSource,
+            danishSource,
+            draftApi,
+        ]);
+    } finally {
+        globalThis.fetch = originalFetch;
+        if (originalApiKey === undefined) {
+            Deno.env.delete("OPENAI_API_KEY");
+        } else {
+            Deno.env.set("OPENAI_API_KEY", originalApiKey);
+        }
+    }
+});
+
+Deno.test("web search model defaults to the AI service model unless OPENAI_WEB_SEARCH_MODEL is set", async () => {
+    const envNames = ["OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_WEB_SEARCH_MODEL"];
+    const originalEnv = envNames.map((name) => Deno.env.get(name));
+    const originalFetch = globalThis.fetch;
+    const models: string[] = [];
+
+    Deno.env.set("OPENAI_API_KEY", "test");
+    Deno.env.delete("OPENAI_MODEL");
+    Deno.env.delete("OPENAI_WEB_SEARCH_MODEL");
+    globalThis.fetch = withSourceFilter((_input, init) => {
+        models.push(JSON.parse(String(init?.body)).model);
+        return Promise.resolve(Response.json({
+            output: [{
+                content: [{
+                    text: JSON.stringify({ urls: [], dish_names: [] }),
+                }],
+            }],
+        }));
+    });
+    try {
+        const search = () =>
+            assertRejects(
+                () =>
+                    searchWebRecipeDraft(
+                        "5fb3646f-8980-4afb-aeb1-8a4e5fa58212",
+                        "przekąska na sylwestra",
+                    ),
+                ApplicationError,
+            );
+        await search();
+        Deno.env.set("OPENAI_WEB_SEARCH_MODEL", "search-model");
+        await search();
+        assertEquals(models, [resolveOpenAiModel(), "search-model"]);
+    } finally {
+        globalThis.fetch = originalFetch;
+        envNames.forEach((name, index) => {
+            const value = originalEnv[index];
+            if (value === undefined) Deno.env.delete(name);
+            else Deno.env.set(name, value);
+        });
     }
 });
 
