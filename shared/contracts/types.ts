@@ -1433,7 +1433,7 @@ export interface DeleteRecipeItemsGroupResponseDto {
 /**
  * Source type for AI recipe draft generation.
  */
-export type AiRecipeDraftSource = 'text' | 'image' | 'url' | 'variant_instruction';
+export type AiRecipeDraftSource = 'text' | 'image' | 'url' | 'variant_instruction' | 'web_search';
 
 /**
  * Allowed MIME types for image source.
@@ -1572,6 +1572,33 @@ export interface AiRecipeDraftResponseDto {
 export interface AiRecipeDraftUnprocessableEntityDto {
     message: string;
     reasons: string[];
+}
+
+// #endregion
+
+// #region --- Admin web recipe search ---
+
+export interface AiAdminWebRecipeSearchRequestDto {
+    instruction: string;
+    output_format: 'pycha_recipe_draft_v1';
+    language?: string;
+}
+
+export interface AiAdminWebRecipeSearchMetaDto {
+    confidence: number;
+    warnings: string[];
+    source_url: string;
+}
+
+export interface AiAdminWebRecipeSearchImageDto {
+    mime_type: 'image/jpeg' | 'image/png' | 'image/webp';
+    data_base64: string;
+}
+
+export interface AiAdminWebRecipeSearchResponseDto {
+    draft: AiRecipeDraftDto;
+    meta: AiAdminWebRecipeSearchMetaDto;
+    source_image: AiAdminWebRecipeSearchImageDto | null;
 }
 
 // #endregion

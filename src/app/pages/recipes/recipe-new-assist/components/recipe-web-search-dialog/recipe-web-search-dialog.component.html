@@ -1,0 +1,41 @@
+<h2 mat-dialog-title>Wyszukaj przepis w internecie</h2>
+<mat-dialog-content>
+    <p>Opisz krótko, jakiego przepisu szukasz. Otrzymasz jeden wiarygodny przepis.</p>
+    <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Instrukcja wyszukiwania</mat-label>
+        <textarea
+            matInput
+            [formControl]="instruction"
+            maxlength="500"
+            rows="5"
+            aria-describedby="web-search-counter"
+            placeholder="Np. oryginalny przepis na szakszukę po arabsku"
+        ></textarea>
+        <mat-hint id="web-search-counter" align="end">
+            {{ instruction.value.length }}/500
+        </mat-hint>
+        @if (instruction.touched && instruction.invalid) {
+            <mat-error>Wpisz od 3 do 500 znaków i co najmniej jedną literę.</mat-error>
+        }
+    </mat-form-field>
+    @if (error()) {
+        <p class="error" role="alert" aria-live="polite">{{ error() }}</p>
+    }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+    <button mat-button type="button" [disabled]="isLoading()" (click)="cancel()">Anuluj</button>
+    <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        [disabled]="isLoading()"
+        [attr.aria-busy]="isLoading()"
+        (click)="submit()"
+    >
+        @if (isLoading()) {
+            <mat-spinner diameter="20"></mat-spinner>
+        } @else {
+            Dalej
+        }
+    </button>
+</mat-dialog-actions>

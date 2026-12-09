@@ -7,6 +7,8 @@ import {
     AiRecipeDraftRequestDto,
     AiRecipeDraftResponseDto,
     AiRecipeDraftUnprocessableEntityDto,
+    AiAdminWebRecipeSearchRequestDto,
+    AiAdminWebRecipeSearchResponseDto,
 } from '../../../../../shared/contracts/types';
 import { AiCreditsExhaustedApiError } from '../../../core/models/ai-credits.model';
 import { AI_DRAFT_IMAGES_UI_MESSAGES } from '../recipe-new-assist/ai-draft-images.messages';
@@ -141,6 +143,63 @@ export class AiRecipeDraftService {
                     ? error.message
                     : 'Wystąpił błąd podczas generowania przepisu. Spróbuj ponownie.',
             );
+        }
+    }
+
+    async searchWebRecipe(
+        instruction: string,
+    ): Promise<AiAdminWebRecipeSearchResponseDto> {
+        const {
+            data: { session },
+        } = await this.supabase.auth.getSession();
+
+        if (!session) {
+            throw new Error('Brak autoryzacji. Zaloguj się ponownie.');
+        }
+
+        const request: AiAdminWebRecipeSearchRequestDto = {
+            instruction: instruction.trim(),
+            output_format: 'pycha_recipe_draft_v1',
+            language: 'pl',
+        };
+        const functionUrl = `${environment.supabase.url}/functions/v1/ai/recipes/web-search-draft`;
+
+        try {
+            const response = await fetch(functionUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${session.access_token}`,
+                    apikey: environment.supabase.anonKey,
+                },
+                body: JSON.stringify(request),
+            });
+
+            if (!response.ok) {
+                const body = await response.json().catch(() => ({}));
+                if (response.status === 401) {
+                    throw new Error('Brak autoryzacji. Zaloguj się ponownie.');
+                }
+                if (response.status === 403) {
+                    throw new Error('Brak uprawnień do wyszukiwania przepisów.');
+                }
+                if (response.status === 422) {
+                    throw new Error(
+                        'Nie udało się znaleźć wiarygodnego przepisu. Spróbuj opisać poszukiwanie inaczej.',
+                    );
+                }
+                if (response.status === 429 || response.status >= 500) {
+                    throw new Error('Wystąpił błąd podczas wyszukiwania. Spróbuj ponownie później.');
+                }
+                throw new Error(body.message || 'Nieprawidłowa instrukcja wyszukiwania.');
+            }
+
+            return (await response.json()) as AiAdminWebRecipeSearchResponseDto;
+        } catch (error) {
+            if (error instanceof Error) {
+                throw error;
+            }
+            throw new Error('Wystąpił błąd podczas wyszukiwania. Spróbuj ponownie później.');
         }
     }
 

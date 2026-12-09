@@ -128,9 +128,18 @@
                     </div>
                 </mat-card-header>
                 <mat-card-content>
+                    @if (sourceNote()) {
+                        <p class="source-note" role="note">{{ sourceNote() }}</p>
+                    }
+                    @if (webSearchContext()?.sourceImageWarning) {
+                        <p class="source-image-warning" role="alert">
+                            {{ webSearchContext()?.sourceImageWarning }}
+                        </p>
+                    }
                     <pych-recipe-image-upload
                         [recipeId]="recipeId()"
                         [currentImageUrl]="currentImageUrl()"
+                        [pendingFile]="pendingImageFile()"
                         [disabled]="saving() || aiGenerating()"
                         (imageEvent)="onImageEvent($event)"
                     />

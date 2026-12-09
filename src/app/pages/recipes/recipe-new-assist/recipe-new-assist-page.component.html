@@ -79,6 +79,15 @@
                         <mat-icon>link</mat-icon>
                         Link URL
                     </mat-button-toggle>
+                    @if (canUseWebSearch()) {
+                        <mat-button-toggle
+                            value="web_search"
+                            aria-label="Wyszukaj przepis w internecie"
+                        >
+                            <mat-icon>travel_explore</mat-icon>
+                            Wyszukaj w internecie
+                        </mat-button-toggle>
+                    }
                 </mat-button-toggle-group>
             </div>
 

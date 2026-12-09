@@ -64,6 +64,7 @@ import { of, switchMap } from 'rxjs';
 import {
     RecipeDraftStateService,
     RecipeVariantDraftContext,
+    RecipeWebSearchDraftContext,
 } from '../services/recipe-draft-state.service';
 import { SlugService } from '../../../shared/services/slug.service';
 import { ImageCompressionService } from '../../../shared/services/image-compression.service';
@@ -179,6 +180,11 @@ export class RecipeFormPageComponent implements OnInit {
     readonly draftImageWarningMessage = computed(() =>
         formatUnreadableImagesMessage(this.draftImageWarnings()),
     );
+    readonly webSearchContext = signal<RecipeWebSearchDraftContext | null>(null);
+    readonly sourceNote = computed(() => {
+        const url = this.webSearchContext()?.sourceUrl;
+        return url ? `Źródło: ${url}` : null;
+    });
 
     /** Pending draft to apply after categories are loaded */
     private pendingDraft: AiRecipeDraftDto | null = null;
@@ -235,7 +241,7 @@ export class RecipeFormPageComponent implements OnInit {
     readonly currentImagePath = signal<string | null>(null);
 
     /** Pending image file (for create mode) */
-    private readonly pendingImageFile = signal<File | null>(null);
+    readonly pendingImageFile = signal<File | null>(null);
 
     /** Page title computed based on mode */
     readonly pageTitle = computed(() =>
@@ -616,6 +622,7 @@ export class RecipeFormPageComponent implements OnInit {
                   }
                 : null,
         );
+        this.webSearchContext.set(draftData.webSearchContext);
         this.populateFormFromDraft(draftData.draft);
         this.applyVariantNameFieldState();
         this.setDraftImageWarnings(draftData.meta);
@@ -678,6 +685,10 @@ export class RecipeFormPageComponent implements OnInit {
             isGrill: draft.is_grill === true,
             isAirFryer: draft.is_air_fryer === true,
         });
+        if (this.webSearchContext()) {
+            this.form.controls.visibility.setValue('PUBLIC');
+            this.pendingImageFile.set(this.webSearchContext()!.sourceImage);
+        }
 
         // Parse and populate ingredients (split by newline)
         this.ingredientsArray.clear();
