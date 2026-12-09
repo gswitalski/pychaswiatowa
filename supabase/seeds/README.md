@@ -14,6 +14,7 @@ Seeds are executed in alphabetical/numerical order during `supabase db reset`:
 6. **`05_seed_normalized_ingredients.sql`** - Normalized ingredients for seeded recipes
 7. **`06_update_normalized_ingredients_status.sql`** - Marks normalized recipes as READY
 8. **`07_seed_recipe_variants.sql`** - Extra variants of four public recipes
+9. **`08_seed_recipe_images.sql`** - HTTPS photos for every seeded dish
 
 ## Seed Details
 
@@ -131,6 +132,16 @@ Wszystkie konta używają hasła: `12345678`.
 Each extra variant has its own description, ingredients, steps and classification (`diet_type`, cuisine, difficulty, servings, times, termorobot). The original recipe stays the default. Collections and the meal plan are unchanged. The `recipe_variants` feature flag stays disabled.
 
 Idempotent: a variant that already exists is skipped. The base name changes only while it is still „Wariant podstawowy”. Classification on the base is filled only when `diet_type` is null.
+
+### 08_seed_recipe_images.sql
+
+**Purpose**: Gives every seeded recipe a photo. Runs after recipe variants, because extra variants are inserted with an empty `image_path`.
+
+**Coverage**: all 50 base recipes of `simple@` and `premium@`, plus their extra variants. A variant keeps the same `name` as the dish, so Lasagne, Gołąbki, Bigos and Brownie czekoladowe share one photo per dish.
+
+**Storage**: `recipes.image_path` stores a public `https://images.unsplash.com/...` address. No file is uploaded to the `recipe-images` bucket. Cards, detail, collections and the meal plan already display an `http(s)` path as the image itself.
+
+**Idempotent**: running the file again refreshes those Unsplash addresses. A recipe whose `image_path` already points at the storage bucket is left unchanged. The seed fails if a seeded dish has no photo mapping, or a mapping has no recipe.
 
 ## Adding New Seeds
 
