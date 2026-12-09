@@ -45,10 +45,16 @@ import {
 /** OpenAI API endpoint */
 const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
 
-/** Model to use for text generation */
-// const OPENAI_MODEL = "gpt-4o-mini";
-// const OPENAI_MODEL = "gpt-6.1-sol";
-const OPENAI_MODEL = "gpt-6-luna";
+/** Default text model. Local override: OPENAI_MODEL in supabase/.env.local. */
+const DEFAULT_OPENAI_MODEL = "gpt-6-luna";
+
+function resolveOpenAiModel(): string {
+    const configured = Deno.env.get("OPENAI_MODEL")?.trim();
+    if (configured) {
+        return configured;
+    }
+    return DEFAULT_OPENAI_MODEL;
+}
 
 /** Maximum tokens for response */
 const MAX_TOKENS = 8000;
@@ -1013,7 +1019,7 @@ async function callOpenAI(
                 "Authorization": `Bearer ${apiKey}`,
             },
             body: JSON.stringify({
-                model: OPENAI_MODEL,
+                model: resolveOpenAiModel(),
                 messages,
                 max_completion_tokens: MAX_TOKENS,
                 response_format: { type: "json_object" },

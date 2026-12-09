@@ -383,6 +383,36 @@ Deno.test({
 });
 
 Deno.test({
+    name: 'generateRecipeDraft: OPENAI_MODEL nadpisuje domyślny model, a brak zmiennej zostawia gpt-6-luna',
+    permissions: { env: true },
+    fn: async () => {
+        const previous = Deno.env.get('OPENAI_MODEL');
+        const overridden: Array<Record<string, unknown>> = [];
+        const defaults: Array<Record<string, unknown>> = [];
+        const payload = {
+            is_valid_recipe: true,
+            draft: createDraft(),
+            meta: { confidence: 0.9, warnings: [] },
+        };
+
+        Deno.env.set('OPENAI_MODEL', 'gpt-4o-mini');
+        try {
+            await withMockedOpenAI(payload, generateTextDraft, overridden);
+            Deno.env.delete('OPENAI_MODEL');
+            await withMockedOpenAI(payload, generateTextDraft, defaults);
+            assertEquals(overridden[0].model, 'gpt-4o-mini');
+            assertEquals(defaults[0].model, 'gpt-6-luna');
+        } finally {
+            if (previous === undefined) {
+                Deno.env.delete('OPENAI_MODEL');
+            } else {
+                Deno.env.set('OPENAI_MODEL', previous);
+            }
+        }
+    },
+});
+
+Deno.test({
     name: 'generateRecipeDraft: wariant przekazuje pełny przepis i normalizuje changes_summary',
     permissions: { env: true },
     fn: async () => {

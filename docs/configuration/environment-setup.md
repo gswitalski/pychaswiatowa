@@ -41,6 +41,8 @@ Utwórz plik `supabase/.env.local` z następującą zawartością:
 ```bash
 OPENAI_API_KEY=sk-your-openai-api-key-here
 GEMINI_API_KEY=AIza-your-gemini-api-key-here
+# opcjonalnie: nadpisuje domyślny model tekstowy (gpt-6-luna)
+# OPENAI_MODEL=gpt-4o-mini
 ```
 
 Następnie uruchom funkcję z flagą `--env-file`:
