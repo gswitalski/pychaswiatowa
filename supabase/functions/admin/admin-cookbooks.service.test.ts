@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from "jsr:@std/assert@1";
+import { assertEquals, assertMatch, assertRejects } from "jsr:@std/assert@1";
 import { ApplicationError } from "../_shared/errors.ts";
 import {
     addAdminCookbookRecipes,
@@ -507,6 +507,105 @@ Deno.test("PS-136 copies a public cookbook recipe and removes the previous cover
         },
     });
     assertEquals(removed, [["cookbooks/4/old.webp"]]);
+});
+
+Deno.test("PS-136 uploads a remote recipe image instead of copying the URL", async () => {
+    const sourceUrl = "https://images.unsplash.com/photo-1.jpg?w=400";
+    const imageBytes = new Uint8Array([1, 2, 3, 4]);
+    const uploaded: Array<{
+        path: string;
+        body: Uint8Array;
+        contentType?: string;
+    }> = [];
+    const removed: string[][] = [];
+    let copyCalls = 0;
+    const originalFetch = globalThis.fetch;
+
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+        assertEquals(String(input), sourceUrl);
+        assertEquals(
+            new Headers(init?.headers).get("accept"),
+            "image/jpeg, image/png, image/webp",
+        );
+        return Promise.resolve(
+            new Response(imageBytes, {
+                status: 200,
+                headers: { "Content-Type": "image/png" },
+            }),
+        );
+    }) as typeof fetch;
+
+    try {
+        const { client, calls } = createPs131Client({
+            queryResults: [
+                { data: { recipe_id: 8 }, error: null },
+                {
+                    data: {
+                        image_path: `  ${sourceUrl}`,
+                        visibility: "PUBLIC",
+                        deleted_at: null,
+                    },
+                    error: null,
+                },
+            ],
+            rpcResults: [
+                {
+                    data: {
+                        previous_cover_image_path:
+                            "https://images.unsplash.com/old-cover.jpg",
+                    },
+                    error: null,
+                },
+                { data: { cookbook, recipes: [] }, error: null },
+            ],
+        });
+        const recipeImages = {
+            bound: true,
+            copy: async () => {
+                copyCalls += 1;
+                return { error: null };
+            },
+            async upload(
+                path: string,
+                body: Uint8Array,
+                options?: { contentType?: string },
+            ) {
+                assertEquals(this.bound, true);
+                uploaded.push({
+                    path,
+                    body,
+                    contentType: options?.contentType,
+                });
+                return { error: null };
+            },
+            remove: async (paths: string[]) => {
+                removed.push(paths);
+                return { error: null };
+            },
+        };
+        client.storage = {
+            from: (bucket: string) => {
+                assertEquals(bucket, "recipe-images");
+                return recipeImages;
+            },
+        };
+
+        await setAdminCookbookCover({
+            cookbookId: 4,
+            command: { recipe_id: 8 },
+            client,
+        });
+
+        assertEquals(copyCalls, 0);
+        assertEquals(uploaded.length, 1);
+        assertEquals(uploaded[0].body, imageBytes);
+        assertEquals(uploaded[0].contentType, "image/png");
+        assertMatch(uploaded[0].path, /^cookbooks\/4\/cover_\d+\.png$/);
+        assertEquals(calls[0].args.p_cover_image_path, uploaded[0].path);
+        assertEquals(removed, []);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
 });
 
 Deno.test("PS-136 rejects a recipe without a public non-empty image", async () => {

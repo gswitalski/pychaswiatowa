@@ -67,14 +67,21 @@ interface AdminCookbookQuery extends
     >;
 }
 
+interface AdminCookbookStorageBucket {
+    copy(
+        source: string,
+        destination: string,
+    ): Promise<{ error: RpcErrorShape | null }>;
+    upload?(
+        path: string,
+        body: Uint8Array,
+        options?: { contentType?: string; upsert?: boolean },
+    ): Promise<{ error: RpcErrorShape | null }>;
+    remove(paths: string[]): Promise<{ error: RpcErrorShape | null }>;
+}
+
 interface AdminCookbookStorage {
-    from(bucket: string): {
-        copy(
-            source: string,
-            destination: string,
-        ): Promise<{ error: RpcErrorShape | null }>;
-        remove(paths: string[]): Promise<{ error: RpcErrorShape | null }>;
-    };
+    from(bucket: string): AdminCookbookStorageBucket;
 }
 
 export interface AdminCookbookClient {
@@ -810,6 +817,206 @@ function getImageExtension(path: string): string {
     return match ? match[1] : ".jpg";
 }
 
+const COOKBOOK_COVER_SAVE_FAILED = "Nie udało się zapisać okładki.";
+const MAX_COOKBOOK_COVER_BYTES = 10 * 1024 * 1024;
+const REMOTE_COVER_ACCEPT = "image/jpeg, image/png, image/webp";
+const COVER_MIME_EXTENSIONS: Record<string, string> = {
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+};
+
+function isRemoteImagePath(path: string): boolean {
+    return path.startsWith("http://") || path.startsWith("https://");
+}
+
+function rejectCookbookCoverSave(
+    reason: string,
+    context: Record<string, unknown>,
+): never {
+    logger.error("[admin] Failed to save cookbook cover", {
+        reason,
+        ...context,
+    });
+    throw new ApplicationError("INTERNAL_ERROR", COOKBOOK_COVER_SAVE_FAILED);
+}
+
+function coverTypeFromContentType(contentType: string | null): {
+    mime: string;
+    extension: string;
+} | null {
+    if (!contentType) {
+        return null;
+    }
+    const mime = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+    const extension = COVER_MIME_EXTENSIONS[mime];
+    if (!extension) {
+        return null;
+    }
+    return { mime, extension };
+}
+
+function cookbookCoverDestination(
+    cookbookId: number,
+    extension: string,
+): string {
+    return `cookbooks/${cookbookId}/cover_${Date.now()}${extension}`;
+}
+
+async function discardCoverResponse(response: Response): Promise<void> {
+    await response.body?.cancel()?.catch(() => undefined);
+}
+
+async function uploadRemoteCookbookCover(params: {
+    bucket: AdminCookbookStorageBucket;
+    cookbookId: number;
+    sourceUrl: string;
+}): Promise<string> {
+    let response: Response;
+    try {
+        response = await fetch(params.sourceUrl, {
+            headers: { Accept: REMOTE_COVER_ACCEPT },
+        });
+    } catch (error) {
+        rejectCookbookCoverSave("fetch failed", {
+            cookbookId: params.cookbookId,
+            errorMessage: error instanceof Error ? error.message : String(error),
+        });
+    }
+
+    if (!response.ok) {
+        await discardCoverResponse(response);
+        rejectCookbookCoverSave("fetch failed", {
+            cookbookId: params.cookbookId,
+            status: response.status,
+        });
+    }
+
+    const coverType = coverTypeFromContentType(
+        response.headers.get("content-type"),
+    );
+    if (!coverType) {
+        await discardCoverResponse(response);
+        rejectCookbookCoverSave("unsupported content type", {
+            cookbookId: params.cookbookId,
+            contentType: response.headers.get("content-type"),
+        });
+    }
+
+    const declaredLength = response.headers.get("content-length");
+    if (declaredLength !== null) {
+        const declaredSize = Number(declaredLength);
+        if (Number.isFinite(declaredSize) && declaredSize <= 0) {
+            await discardCoverResponse(response);
+            rejectCookbookCoverSave("empty body", {
+                cookbookId: params.cookbookId,
+            });
+        }
+        if (
+            Number.isFinite(declaredSize) &&
+            declaredSize > MAX_COOKBOOK_COVER_BYTES
+        ) {
+            await discardCoverResponse(response);
+            rejectCookbookCoverSave("file too large", {
+                cookbookId: params.cookbookId,
+                size: declaredSize,
+            });
+        }
+    }
+
+    let bytes: Uint8Array;
+    try {
+        bytes = new Uint8Array(await response.arrayBuffer());
+    } catch (error) {
+        rejectCookbookCoverSave("fetch failed", {
+            cookbookId: params.cookbookId,
+            errorMessage: error instanceof Error ? error.message : String(error),
+        });
+    }
+
+    if (bytes.byteLength === 0) {
+        rejectCookbookCoverSave("empty body", {
+            cookbookId: params.cookbookId,
+        });
+    }
+    if (bytes.byteLength > MAX_COOKBOOK_COVER_BYTES) {
+        rejectCookbookCoverSave("file too large", {
+            cookbookId: params.cookbookId,
+            size: bytes.byteLength,
+        });
+    }
+
+    const destination = cookbookCoverDestination(
+        params.cookbookId,
+        coverType.extension,
+    );
+    if (!params.bucket.upload) {
+        rejectCookbookCoverSave("upload failed", {
+            cookbookId: params.cookbookId,
+            destination,
+            errorMessage: "Storage upload is unavailable",
+        });
+    }
+
+    let uploadError: RpcErrorShape | null;
+    try {
+        const uploaded = await params.bucket.upload(destination, bytes, {
+            contentType: coverType.mime,
+            upsert: false,
+        });
+        uploadError = uploaded.error;
+    } catch (error) {
+        rejectCookbookCoverSave("upload failed", {
+            cookbookId: params.cookbookId,
+            destination,
+            errorMessage: error instanceof Error ? error.message : String(error),
+        });
+    }
+
+    if (uploadError) {
+        rejectCookbookCoverSave("upload failed", {
+            cookbookId: params.cookbookId,
+            destination,
+            errorCode: uploadError.code,
+            errorMessage: uploadError.message,
+        });
+    }
+
+    return destination;
+}
+
+async function copyStoredCookbookCover(params: {
+    bucket: AdminCookbookStorageBucket;
+    cookbookId: number;
+    sourcePath: string;
+}): Promise<string> {
+    const destination = cookbookCoverDestination(
+        params.cookbookId,
+        getImageExtension(params.sourcePath),
+    );
+    let copyError: RpcErrorShape | null;
+    try {
+        const copied = await params.bucket.copy(params.sourcePath, destination);
+        copyError = copied.error;
+    } catch (error) {
+        rejectCookbookCoverSave("copy failed", {
+            cookbookId: params.cookbookId,
+            destination,
+            errorMessage: error instanceof Error ? error.message : String(error),
+        });
+    }
+    if (copyError) {
+        rejectCookbookCoverSave("copy failed", {
+            cookbookId: params.cookbookId,
+            destination,
+            errorCode: copyError.code,
+            errorMessage: copyError.message,
+        });
+    }
+    return destination;
+}
+
 export async function setAdminCookbookCover(params: {
     cookbookId: number;
     command: SetAdminCookbookCoverCommand;
@@ -874,17 +1081,19 @@ export async function setAdminCookbookCover(params: {
         );
     }
 
-    const destination = `cookbooks/${params.cookbookId}/cover_${Date.now()}${
-        getImageExtension(sourcePath)
-    }`;
     const bucket = storage.from("recipe-images");
-    const { error: copyError } = await bucket.copy(sourcePath, destination);
-    if (copyError) {
-        throw new ApplicationError(
-            "INTERNAL_ERROR",
-            "Nie udało się zapisać okładki.",
-        );
-    }
+    const trimmedSource = sourcePath.trim();
+    const destination = isRemoteImagePath(trimmedSource)
+        ? await uploadRemoteCookbookCover({
+            bucket,
+            cookbookId: params.cookbookId,
+            sourceUrl: trimmedSource,
+        })
+        : await copyStoredCookbookCover({
+            bucket,
+            cookbookId: params.cookbookId,
+            sourcePath,
+        });
 
     const { data: rpcData, error: rpcError } = await client.rpc(
         "admin_set_cookbook_cover",
@@ -902,7 +1111,7 @@ export async function setAdminCookbookCover(params: {
     const previousPath = (rpcData as {
         previous_cover_image_path?: string | null;
     } | null)?.previous_cover_image_path;
-    if (previousPath) {
+    if (previousPath && !isRemoteImagePath(previousPath.trim())) {
         const { error: cleanupError } = await bucket.remove([previousPath]);
         if (cleanupError) {
             logger.warn("[admin] Failed to remove previous cookbook cover", {
