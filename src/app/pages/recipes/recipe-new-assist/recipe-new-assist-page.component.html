@@ -138,6 +138,29 @@
                 </div>
             }
 
+            @if (source() === 'web_search') {
+                <div class="text-input-container">
+                    <mat-form-field appearance="outline" class="full-width">
+                        <mat-label>Instrukcja wyszukiwania</mat-label>
+                        <textarea
+                            matInput
+                            [value]="webSearchInstruction()"
+                            (input)="onWebSearchInstructionChange($any($event.target).value)"
+                            [disabled]="isLoading()"
+                            [attr.aria-invalid]="webSearchInstructionError() ? 'true' : null"
+                            [aria-describedby]="webSearchInstructionError() ? 'web-search-validation' : ''"
+                            placeholder="Np. oryginalny przepis na szakszukę"
+                            rows="5"
+                        ></textarea>
+                        <mat-hint>Opisz krótko, jakiego przepisu szukasz (3–500 znaków, co najmniej jedna litera).</mat-hint>
+                        <mat-hint align="end">{{ webSearchInstructionCounter() }}</mat-hint>
+                    </mat-form-field>
+                    @if (webSearchInstructionError(); as validationError) {
+                        <p id="web-search-validation" class="error-message" role="alert">{{ validationError }}</p>
+                    }
+                </div>
+            }
+
             <!-- Image paste area -->
             @if (source() === 'image') {
                 <div
@@ -378,7 +401,7 @@
             }
 
             <!-- Info hint -->
-            @if (source() !== 'image') {
+            @if (source() !== 'image' && source() !== 'web_search') {
                 <div class="info-hint">
                     <mat-icon>info</mat-icon>
                     <p>

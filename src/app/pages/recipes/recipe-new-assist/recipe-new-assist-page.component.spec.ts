@@ -8,6 +8,7 @@ import {
     BrowserDynamicTestingModule,
     platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,7 +46,7 @@ function assistPageProviders(
         },
         {
             provide: AiRecipeDraftService,
-            useValue: { generateDraft: vi.fn() },
+            useValue: { generateDraft: vi.fn(), searchWebRecipe: vi.fn() },
         },
         {
             provide: RecipeDraftStateService,
@@ -269,26 +270,80 @@ describe('RecipeNewAssistPageComponent (wyszukiwanie w sieci)', () => {
         TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
     });
 
-    it('przekazuje szkic nowego przepisu ze źródłem i zdjęciem bez kontekstu wariantu', () => {
-        TestBed.configureTestingModule({
+    it('wyszukuje z pola inline przyciskiem „Dalej” i przekazuje szkic ze źródłem i zdjęciem', async () => {
+        await TestBed.configureTestingModule({
+            imports: [RecipeNewAssistPageComponent, NoopAnimationsModule],
             providers: assistPageProviders(vi.fn()),
-        });
+        }).compileComponents();
         vi.mocked(TestBed.inject(AuthService).appRole).mockReturnValue('admin');
         const dialog = TestBed.inject(MatDialog);
+        const draftService = TestBed.inject(AiRecipeDraftService);
+        const searchWebRecipe = vi.mocked(draftService.searchWebRecipe);
         const draftState = TestBed.inject(RecipeDraftStateService);
+        const credits = TestBed.inject(AiCreditsService);
         const router = TestBed.inject(Router);
         const response = {
             draft: { name: 'Oryginalne węgierskie leczo' },
             meta: { confidence: 0.9, warnings: [], source_url: 'https://example.com/leczo' },
             source_image: { mime_type: 'image/jpeg', data_base64: '/9j/' },
-        };
-        vi.mocked(dialog.open).mockReturnValue({
-            afterClosed: () => of(response),
-        } as ReturnType<MatDialog['open']>);
-        const component = TestBed.runInInjectionContext(() => new RecipeNewAssistPageComponent());
+        } as Awaited<ReturnType<AiRecipeDraftService['searchWebRecipe']>>;
+        searchWebRecipe.mockRejectedValueOnce(new Error('Nie udało się wyszukać przepisu.'));
+        searchWebRecipe.mockResolvedValueOnce(response);
+        const fixture = TestBed.createComponent(RecipeNewAssistPageComponent);
+        const page: HTMLElement = fixture.nativeElement;
+        fixture.detectChanges();
 
-        component.onSourceChange('web_search');
+        page.querySelector<HTMLButtonElement>('button[aria-label="Wyszukaj przepis w internecie"]')!.click();
+        fixture.detectChanges();
 
+        const textarea = page.querySelector('mat-card-content textarea')!;
+        const nextButtons = Array.from(page.querySelectorAll('button')).filter(
+            (button) => button.textContent?.trim().startsWith('Dalej'),
+        );
+        expect(nextButtons).toHaveLength(1);
+        const [next] = nextButtons;
+        expect(next.closest('.page-header__actions')).not.toBeNull();
+        expect(textarea.closest('mat-form-field')?.textContent).toContain('Instrukcja wyszukiwania');
+        expect(textarea.value).toBe('');
+        expect(dialog.open).not.toHaveBeenCalled();
+        expect(searchWebRecipe).not.toHaveBeenCalled();
+
+        function enterInstruction(value: string): void {
+            textarea.value = value;
+            textarea.dispatchEvent(new Event('input'));
+            fixture.detectChanges();
+        }
+
+        expect(next.disabled).toBe(true);
+        next.click();
+        for (const invalid of ['   ', '  ab  ', '  123  ', 'a'.repeat(501)]) {
+            enterInstruction(invalid);
+            expect(next.disabled).toBe(true);
+            expect(page.querySelector('[role="alert"]')?.textContent).toContain('od 3 do 500 znaków');
+            next.click();
+        }
+        expect(searchWebRecipe).not.toHaveBeenCalled();
+        expect(router.navigate).not.toHaveBeenCalled();
+
+        enterInstruction('  oryginalne leczo  ');
+        expect(next.disabled).toBe(false);
+        next.click();
+        fixture.detectChanges();
+        expect(next.disabled).toBe(true);
+        expect(next.querySelector('mat-spinner')).not.toBeNull();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(page.querySelector('[role="alert"]')?.textContent).toContain('Nie udało się wyszukać przepisu.');
+        expect(textarea.value).toBe('  oryginalne leczo  ');
+        expect(next.disabled).toBe(false);
+        expect(router.navigate).not.toHaveBeenCalled();
+
+        next.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(searchWebRecipe.mock.calls).toEqual([['oryginalne leczo'], ['oryginalne leczo']]);
+        expect(draftService.generateDraft).not.toHaveBeenCalled();
+        expect(credits.refreshCredits).toHaveBeenCalledOnce();
         expect(draftState.setDraft).toHaveBeenCalledExactlyOnceWith(
             response.draft,
             { confidence: response.meta.confidence, warnings: response.meta.warnings },

@@ -37,6 +37,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { AiRecipeDraftService, AiDraftValidationError } from '../services/ai-recipe-draft.service';
 import { RecipeDraftStateService } from '../services/recipe-draft-state.service';
 import {
+    AiAdminWebRecipeSearchResponseDto,
     AiRecipeDraftRequestDto,
     AiRecipeDraftImageMimeType,
 } from '../../../../../shared/contracts/types';
@@ -53,14 +54,15 @@ import {
     AI_DRAFT_MAX_TOTAL_IMAGES_BYTES,
 } from './ai-draft-images.constants';
 import { AI_DRAFT_IMAGES_UI_MESSAGES } from './ai-draft-images.messages';
-import { RecipeWebSearchDialogComponent } from './components/recipe-web-search-dialog/recipe-web-search-dialog.component';
-import { AiAdminWebRecipeSearchResponseDto } from '../../../../../shared/contracts/types';
 
 /** Source type for AI input */
 type AiInputSource = 'text' | 'image' | 'url' | 'variant_instruction' | 'web_search';
 
 /** Allowed MIME types for image paste */
 const ALLOWED_IMAGE_TYPES: AiRecipeDraftImageMimeType[] = [...CLIPBOARD_IMAGE_ACCEPTED_MIME_TYPES];
+
+const WEB_SEARCH_INSTRUCTION_ERROR =
+    'Wpisz od 3 do 500 znaków, w tym co najmniej jedną literę.';
 
 interface AssistImageItem {
     id: string;
@@ -139,6 +141,19 @@ export class RecipeNewAssistPageComponent {
     });
     readonly instructionCounterLabel = computed(() => `${this.instruction().length}/500`);
 
+    readonly webSearchInstruction = signal('');
+    private readonly trimmedWebSearchInstruction = computed(() => this.webSearchInstruction().trim());
+    readonly webSearchInstructionIsValid = computed(() => {
+        const instruction = this.trimmedWebSearchInstruction();
+        return instruction.length >= 3 && instruction.length <= 500 && /[^\W\d_]/u.test(instruction);
+    });
+    readonly webSearchInstructionCounter = computed(() => `${this.trimmedWebSearchInstruction().length}/500`);
+    readonly webSearchInstructionError = computed(() =>
+        this.webSearchInstruction().length > 0 && !this.webSearchInstructionIsValid()
+            ? WEB_SEARCH_INSTRUCTION_ERROR
+            : null,
+    );
+
     private resolveInitialSource(): AiInputSource {
         const fromQuery = this.route.snapshot.queryParamMap.get('source');
         if (fromQuery === 'text' || fromQuery === 'image' || fromQuery === 'url') {
@@ -198,7 +213,8 @@ export class RecipeNewAssistPageComponent {
             (this.source() === 'text' && this.text().trim().length > 0) ||
             (this.source() === 'image' && this.readyImages().length > 0) ||
             (this.source() === 'url' && this.urlValue() !== null) ||
-            (this.source() === 'variant_instruction' && this.instructionIsValid()),
+            (this.source() === 'variant_instruction' && this.instructionIsValid()) ||
+            (this.source() === 'web_search' && this.canUseWebSearch() && this.webSearchInstructionIsValid()),
     );
 
     readonly isCreditsExhausted = computed(() => this.creditsService.isExhausted('draft'));
@@ -207,6 +223,7 @@ export class RecipeNewAssistPageComponent {
         () =>
             this.isLoading() ||
             (this.source() === 'variant_instruction' && !this.instructionIsValid()) ||
+            (this.source() === 'web_search' && (!this.canUseWebSearch() || !this.webSearchInstructionIsValid())) ||
             (this.source() === 'url' && this.urlValue() === null) ||
             this.isProcessingImages() ||
             (this.source() === 'image' && this.readyImages().length === 0) ||
@@ -252,11 +269,7 @@ export class RecipeNewAssistPageComponent {
      * Clears opposite input when switching modes.
      */
     onSourceChange(newSource: AiInputSource): void {
-        if (this.isLoading()) {
-            return;
-        }
-        if (newSource === 'web_search') {
-            this.openWebSearchDialog();
+        if (this.isLoading() || (newSource === 'web_search' && !this.canUseWebSearch())) {
             return;
         }
         this.resetDragOver();
@@ -294,6 +307,11 @@ export class RecipeNewAssistPageComponent {
 
     onInstructionChange(value: string): void {
         this.instruction.set(value.slice(0, 500));
+        this.clearError();
+    }
+
+    onWebSearchInstructionChange(value: string): void {
+        this.webSearchInstruction.set(value);
         this.clearError();
     }
 
@@ -631,6 +649,10 @@ export class RecipeNewAssistPageComponent {
             return;
         }
         const currentSource = this.source();
+        if (currentSource === 'web_search') {
+            await this.submitWebSearch();
+            return;
+        }
         if (currentSource === 'variant_instruction' && !this.instructionIsValid()) {
             this.errorMessage.set(
                 'Instrukcja musi mieć od 3 do 500 znaków i zawierać co najmniej jedną literę.',
@@ -694,26 +716,30 @@ export class RecipeNewAssistPageComponent {
         }
     }
 
-    private openWebSearchDialog(): void {
-        if (!this.canUseWebSearch() || this.isLoading()) {
+    private async submitWebSearch(): Promise<void> {
+        if (!this.canUseWebSearch() || this.isCreditsExhausted()) {
             return;
         }
-        const dialogRef = this.dialog.open<
-            RecipeWebSearchDialogComponent,
-            void,
-            AiAdminWebRecipeSearchResponseDto
-        >(RecipeWebSearchDialogComponent, {
-            width: '560px',
-            maxWidth: 'calc(100vw - 32px)',
-            data: undefined,
-            disableClose: true,
-        });
-        dialogRef.afterClosed().subscribe((response) => {
-            if (!response) {
-                return;
-            }
+        if (!this.webSearchInstructionIsValid()) {
+            this.errorMessage.set(WEB_SEARCH_INSTRUCTION_ERROR);
+            return;
+        }
+
+        this.isLoading.set(true);
+        this.clearError();
+        try {
+            const response = await this.aiDraftService.searchWebRecipe(this.trimmedWebSearchInstruction());
+            this.creditsService.refreshCredits();
             this.applyWebSearchResponse(response);
-        });
+        } catch (error) {
+            this.errorMessage.set(
+                error instanceof Error
+                    ? error.message
+                    : 'Nie udało się wyszukać przepisu. Spróbuj ponownie.',
+            );
+        } finally {
+            this.isLoading.set(false);
+        }
     }
 
     private applyWebSearchResponse(response: AiAdminWebRecipeSearchResponseDto): void {
