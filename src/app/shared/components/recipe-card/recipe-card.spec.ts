@@ -85,6 +85,42 @@ describe('RecipeCardComponent', () => {
         expect(element.querySelector('.favorite-indicator')).toBeNull();
     });
 
+    it('pokazuje ikonę air fryera jako fale powietrza', () => {
+        fixture.componentRef.setInput('recipe', {
+            id: 42,
+            name: 'Frytki',
+            imageUrl: null,
+            isAirFryer: true,
+        });
+        fixture.detectChanges();
+
+        const element = fixture.nativeElement as HTMLElement;
+        const indicator = element.querySelector('.icon-indicator');
+        const icon = indicator?.querySelector('mat-icon');
+
+        expect(indicator).not.toBeNull();
+        expect(icon?.textContent?.trim()).toBe('air');
+
+        const tooltip = fixture.debugElement
+            .query(By.css('.icon-indicator'))
+            .injector.get(MatTooltip);
+        expect(tooltip.message).toBe('Air fryer');
+
+        fixture.componentRef.setInput('recipe', {
+            id: 42,
+            name: 'Frytki',
+            imageUrl: null,
+            isAirFryer: false,
+        });
+        fixture.detectChanges();
+
+        const hidden = fixture.nativeElement as HTMLElement;
+        const airIndicators = Array.from(
+            hidden.querySelectorAll('.icon-indicator')
+        ).filter((node) => node.querySelector('mat-icon')?.textContent?.trim() === 'air');
+        expect(airIndicators).toHaveLength(0);
+    });
+
     it('pokazuje pełny wiersz nazw, separator i parametr variant', () => {
         fixture.componentRef.setInput('recipe', {
             id: 42,

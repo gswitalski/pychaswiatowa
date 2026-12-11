@@ -104,7 +104,7 @@ describe('RecipeHeaderComponent — sekcja autora', () => {
         const { container } = await setupHeader(makeRecipe({ is_air_fryer: true }));
 
         expect(container.textContent).toContain('Air fryer');
-        expect(container.textContent).toContain('mode_fan');
+        expect(container.textContent).toContain('air');
     });
 
     it('T1: wyświetla "Autor: jan.kowalski" gdy author.username jest ustawiony', async () => {
