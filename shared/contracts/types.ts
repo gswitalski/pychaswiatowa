@@ -1011,6 +1011,26 @@ export interface AdminCookbookRecipeSearchDto {
     in_cookbook: boolean;
 }
 
+export interface AdminCookbookRecipeTargetDto {
+    id: number;
+    title: string;
+    is_published: boolean;
+    in_cookbook: boolean;
+}
+
+export interface GetAdminCookbookRecipeTargetsResponseDto {
+    data: AdminCookbookRecipeTargetDto[];
+}
+
+export interface AddAdminRecipeToCookbooksCommand {
+    recipe_id: number;
+    cookbook_ids: number[];
+}
+
+export interface AddAdminRecipeToCookbooksResponseDto {
+    added_cookbook_ids: number[];
+}
+
 export interface SearchAdminCookbookRecipesResponseDto {
     data: AdminCookbookRecipeSearchDto[];
     has_more: boolean;

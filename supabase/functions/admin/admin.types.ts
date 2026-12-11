@@ -185,6 +185,26 @@ export interface ReorderAdminCookbookRecipesCommand {
     recipe_ids: number[];
 }
 
+export interface AdminCookbookRecipeTargetDto {
+    id: number;
+    title: string;
+    is_published: boolean;
+    in_cookbook: boolean;
+}
+
+export interface GetAdminCookbookRecipeTargetsResponseDto {
+    data: AdminCookbookRecipeTargetDto[];
+}
+
+export interface AddAdminRecipeToCookbooksCommand {
+    recipe_id: number;
+    cookbook_ids: number[];
+}
+
+export interface AddAdminRecipeToCookbooksResponseDto {
+    added_cookbook_ids: number[];
+}
+
 const APP_ROLES = ["user", "premium", "admin"] as const;
 const MAX_SMALLINT = 32767;
 
@@ -315,6 +335,16 @@ export const AdminCookbookCoverBodySchema = z.object({
     recipe_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 }).strict();
 
+export const AdminRecipeToCookbooksBodySchema = z.object({
+    recipe_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    cookbook_ids: z.array(
+        z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    ).min(1).max(100).refine(
+        (ids) => new Set(ids).size === ids.length,
+        "Identyfikatory książek muszą być unikalne.",
+    ),
+}).strict();
+
 export function validateAdminCookbookId(value: string): number {
     const result = AdminCookbookIdSchema.safeParse(value);
     if (!result.success) {
@@ -335,6 +365,27 @@ export function validateAdminRecipeId(value: string): number {
         );
     }
     return result.data;
+}
+
+export function parseAdminRecipeToCookbooksBody(
+    req: Request,
+): Promise<AddAdminRecipeToCookbooksCommand> {
+    return req.json().catch(() => {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Nieprawidłowe dane żądania.",
+        );
+    }).then((body: unknown) => {
+        const result = AdminRecipeToCookbooksBodySchema.safeParse(body);
+        if (!result.success) {
+            throw new ApplicationError(
+                "VALIDATION_ERROR",
+                result.error.issues[0]?.message ??
+                    "Nieprawidłowa lista książek.",
+            );
+        }
+        return result.data;
+    });
 }
 
 async function parseRecipeIdsBody(

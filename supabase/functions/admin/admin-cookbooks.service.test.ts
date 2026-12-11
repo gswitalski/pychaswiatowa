@@ -6,11 +6,13 @@ import {
     createAdminCookbook,
     deleteAdminCookbook,
     getAdminCookbookDetails,
+    getAdminCookbookRecipeTargets,
     getAdminCookbooks,
     removeAdminCookbookRecipe,
     reorderAdminCookbookRecipes,
     searchAdminCookbookRecipes,
     setAdminCookbookCover,
+    addAdminRecipeToCookbooks,
     updateAdminCookbook,
     updateAdminCookbookColor,
 } from "./admin.service.ts";
@@ -638,5 +640,199 @@ Deno.test("PS-136 rejects a recipe without a public non-empty image", async () =
             }),
         ApplicationError,
         "Nie udało się zapisać okładki.",
+    );
+});
+
+Deno.test("PS-141 returns both cookbook types in created/id descending order", async () => {
+    const { client, calls } = createPs131Client({
+        queryResults: [
+            {
+                data: { id: 8, visibility: "PUBLIC", deleted_at: null },
+                error: null,
+            },
+            {
+                data: [
+                    { id: "2", title: "Szkice", is_published: false },
+                    { id: "1", title: "Publikacje", is_published: true },
+                ],
+                error: null,
+            },
+            {
+                data: [{ cookbook_id: "1", recipe_id: "8" }],
+                error: null,
+            },
+        ],
+    });
+
+    const result = await getAdminCookbookRecipeTargets({ recipeId: 8, client });
+
+    assertEquals(result, {
+        data: [
+            { id: 2, title: "Szkice", is_published: false, in_cookbook: false },
+            {
+                id: 1,
+                title: "Publikacje",
+                is_published: true,
+                in_cookbook: true,
+            },
+        ],
+    });
+    assertEquals(calls, []);
+});
+
+Deno.test("PS-141 returns an empty target list", async () => {
+    const { client } = createPs131Client({
+        queryResults: [
+            {
+                data: { id: 8, visibility: "PUBLIC", deleted_at: null },
+                error: null,
+            },
+            { data: [], error: null },
+            { data: [], error: null },
+        ],
+    });
+
+    assertEquals(
+        await getAdminCookbookRecipeTargets({ recipeId: 8, client }),
+        { data: [] },
+    );
+});
+
+Deno.test("PS-141 rejects private, shared, and deleted recipes", async () => {
+    for (
+        const recipe of [
+            { id: 8, visibility: "PRIVATE", deleted_at: null },
+            { id: 9, visibility: "SHARED", deleted_at: null },
+            {
+                id: 10,
+                visibility: "PUBLIC",
+                deleted_at: "2026-12-11T00:00:00Z",
+            },
+        ]
+    ) {
+        const { client } = createPs131Client({
+            queryResults: [{ data: recipe, error: null }],
+        });
+
+        await assertRejects(
+            () =>
+                getAdminCookbookRecipeTargets({ recipeId: recipe.id, client }),
+            ApplicationError,
+            "Przepis nie jest już dostępny.",
+        );
+    }
+});
+
+Deno.test("PS-141 maps not-found recipe and target query errors", async () => {
+    const { client: missingClient } = createPs131Client({
+        queryResults: [{
+            data: null,
+            error: { code: "PGRST116", message: "not found" },
+        }],
+    });
+    await assertRejects(
+        () =>
+            getAdminCookbookRecipeTargets({
+                recipeId: 99,
+                client: missingClient,
+            }),
+        ApplicationError,
+        "Nie znaleziono przepisu.",
+    );
+
+    const { client: errorClient } = createPs131Client({
+        queryResults: [
+            {
+                data: { id: 8, visibility: "PUBLIC", deleted_at: null },
+                error: null,
+            },
+            {
+                data: null,
+                error: { code: "XX000", message: "database error" },
+            },
+            { data: [], error: null },
+        ],
+    });
+    await assertRejects(
+        () =>
+            getAdminCookbookRecipeTargets({ recipeId: 8, client: errorClient }),
+        ApplicationError,
+        "Nie udało się wczytać książek.",
+    );
+});
+
+Deno.test("PS-141 adds one or many cookbooks through one RPC without extra fields", async () => {
+    const { client, calls } = createPs131Client({
+        rpcResults: [
+            { data: { added_cookbook_ids: ["2"] }, error: null },
+            { data: { added_cookbook_ids: ["2", "3"] }, error: null },
+        ],
+    });
+
+    assertEquals(
+        await addAdminRecipeToCookbooks({
+            recipeId: 8,
+            command: { recipe_id: 8, cookbook_ids: [2] },
+            client,
+        }),
+        { added_cookbook_ids: [2] },
+    );
+    assertEquals(
+        await addAdminRecipeToCookbooks({
+            recipeId: 8,
+            command: { recipe_id: 8, cookbook_ids: [2, 3] },
+            client,
+        }),
+        { added_cookbook_ids: [2, 3] },
+    );
+    assertEquals(calls, [
+        {
+            name: "admin_add_recipe_to_cookbooks",
+            args: { p_recipe_id: 8, p_cookbook_ids: [2] },
+        },
+        {
+            name: "admin_add_recipe_to_cookbooks",
+            args: { p_recipe_id: 8, p_cookbook_ids: [2, 3] },
+        },
+    ]);
+});
+
+Deno.test("PS-141 rejects path/body mismatch and maps conflict/internal RPC errors", async () => {
+    const { client } = createPs131Client({
+        rpcResults: [
+            { data: null, error: { message: "CONFLICT: already linked" } },
+            { data: null, error: { message: "unexpected database failure" } },
+        ],
+    });
+
+    await assertRejects(
+        () =>
+            addAdminRecipeToCookbooks({
+                recipeId: 8,
+                command: { recipe_id: 9, cookbook_ids: [2] },
+                client,
+            }),
+        ApplicationError,
+        "Identyfikator przepisu nie zgadza się ze ścieżką.",
+    );
+    await assertRejects(
+        () =>
+            addAdminRecipeToCookbooks({
+                recipeId: 8,
+                command: { recipe_id: 8, cookbook_ids: [2, 3] },
+                client,
+            }),
+        ApplicationError,
+        "Nie udało się dodać przepisu.",
+    );
+    await assertRejects(
+        () =>
+            addAdminRecipeToCookbooks({
+                recipeId: 8,
+                command: { recipe_id: 8, cookbook_ids: [2] },
+                client,
+            }),
+        ApplicationError,
+        "Nie udało się dodać przepisu.",
     );
 });

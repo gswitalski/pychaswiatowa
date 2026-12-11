@@ -64,6 +64,7 @@ export class RecipeDetailViewComponent {
     readonly headerMode = input.required<RecipeDetailHeaderMode>();
     readonly pageTitle = input.required<string>();
     readonly isPublicView = input<boolean>(false);
+    readonly isAdmin = input<boolean>(false);
     readonly showPageHeader = input<boolean>(true);
     readonly showGuestCta = input<boolean>(false);
     readonly showAuthCtaOnError = input<boolean>(false);
@@ -75,6 +76,7 @@ export class RecipeDetailViewComponent {
     private readonly noteComponent = viewChild(RecipeNoteComponent);
 
     readonly addToCollection = output<void>();
+    readonly addToCookbook = output<void>();
     readonly edit = output<void>();
     readonly delete = output<void>();
     readonly back = output<void>();
@@ -88,6 +90,11 @@ export class RecipeDetailViewComponent {
     readonly ratingSessionExpired = output<void>();
     readonly noteChange = output<RecipeNoteResponseDto>();
     readonly noteSessionExpired = output<void>();
+
+    protected readonly canAddToCookbook = computed(() => {
+        const recipe = this.recipe();
+        return this.isAdmin() && recipe?.visibility === 'PUBLIC' && !recipe.deleted_at;
+    });
 
     readonly hasRecipe = computed(() => this.recipe() !== null);
     protected readonly showRating = computed(() => {
@@ -123,6 +130,10 @@ export class RecipeDetailViewComponent {
 
     onAddToCollection(): void {
         this.addToCollection.emit();
+    }
+
+    onAddToCookbook(): void {
+        this.addToCookbook.emit();
     }
 
     onEdit(): void {

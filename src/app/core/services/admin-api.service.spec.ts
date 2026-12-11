@@ -20,6 +20,8 @@ import {
     UpdateAdminCookbookFlagResponseDto,
     SetAdminCookbookCoverResponseDto,
     UpdateAdminCookbookColorResponseDto,
+    GetAdminCookbookRecipeTargetsResponseDto,
+    AddAdminRecipeToCookbooksResponseDto,
 } from '../../../../shared/contracts/types';
 
 interface MockSupabaseService {
@@ -408,6 +410,58 @@ describe('AdminApiService', () => {
             await expect(firstValueFrom(service.getRecipeIngredients(recipeId))).rejects.toThrow(
                 'Nie udało się pobrać składników przepisu'
             );
+        });
+    });
+
+    describe('recipe cookbook targets', () => {
+        const targets: GetAdminCookbookRecipeTargetsResponseDto = {
+            data: [
+                { id: 2, title: 'Śniadania', is_published: true, in_cookbook: false },
+                { id: 1, title: 'Zupy', is_published: false, in_cookbook: true },
+            ],
+        };
+        const added: AddAdminRecipeToCookbooksResponseDto = {
+            added_cookbook_ids: [2],
+        };
+
+        it('wywołuje GET oraz POST z recipe_id i cookbook_ids', async () => {
+            mockSupabaseService.functions.invoke
+                .mockResolvedValueOnce({ data: targets, error: null })
+                .mockResolvedValueOnce({ data: added, error: null });
+
+            await expect(firstValueFrom(service.getRecipeCookbookTargets(42))).resolves.toEqual(targets);
+            await expect(
+                firstValueFrom(service.addRecipeToCookbooks(42, { cookbook_ids: [2] }))
+            ).resolves.toEqual(added);
+
+            expect(mockSupabaseService.functions.invoke).toHaveBeenNthCalledWith(
+                1,
+                'admin/recipes/42/cookbooks',
+                { method: 'GET' }
+            );
+            expect(mockSupabaseService.functions.invoke).toHaveBeenNthCalledWith(
+                2,
+                'admin/recipes/42/cookbooks',
+                { method: 'POST', body: { recipe_id: 42, cookbook_ids: [2] } }
+            );
+        });
+
+        it.each([401, 403, 409, 500])('mapuje status %s', async (status) => {
+            mockSupabaseService.functions.invoke.mockResolvedValue({
+                data: null,
+                error: { message: `error-${status}`, status },
+            });
+            await expect(firstValueFrom(service.getRecipeCookbookTargets(42))).rejects.toMatchObject({
+                status,
+                message: `error-${status}`,
+            });
+        });
+
+        it('zgłasza błąd braku odpowiedzi POST', async () => {
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: null, error: null });
+            await expect(
+                firstValueFrom(service.addRecipeToCookbooks(42, { cookbook_ids: [1] }))
+            ).rejects.toThrow('Nie udało się dodać przepisu.');
         });
     });
 

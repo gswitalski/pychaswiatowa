@@ -67,6 +67,16 @@
                     >
                         <mat-icon>bookmark_add</mat-icon>
                     </button>
+                    @if (canAddToCookbook()) {
+                        <button
+                            mat-icon-button
+                            matTooltip="Dodaj do książki"
+                            aria-label="Dodaj do książki"
+                            (click)="onAddToCookbook()"
+                        >
+                            <mat-icon>menu_book</mat-icon>
+                        </button>
+                    }
                     @if (!recipe()!.in_my_plan && !isAddingToPlan()) {
                         <button
                             mat-icon-button
@@ -114,6 +124,19 @@
                         <mat-icon>delete</mat-icon>
                     </button>
                 } @else if (headerMode() === 'addToCollection') {
+                    @if (canAddToCookbook()) {
+                        <button
+                            mat-raised-button
+                            color="primary"
+                            class="add-to-cookbook-button"
+                            (click)="onAddToCookbook()"
+                            matTooltip="Dodaj do książki"
+                            aria-label="Dodaj do książki"
+                        >
+                            <mat-icon>menu_book</mat-icon>
+                            <span class="add-to-cookbook-label">Dodaj do książki</span>
+                        </button>
+                    }
                     <button
                         mat-raised-button
                         color="primary"

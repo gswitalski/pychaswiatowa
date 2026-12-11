@@ -1,3 +1,13 @@
+@media (max-width: 959px) {
+    .add-to-cookbook-label {
+        display: none;
+    }
+
+    .add-to-cookbook-button {
+        min-width: 40px;
+        padding-inline: 8px;
+    }
+}
 // Stany loading i error
 .loading-container,
 .error-container {

@@ -16,11 +16,15 @@ import {
     type AdminCookbookDto,
     type AdminCookbookRecipeDto,
     type AdminCookbookRecipeSearchDto,
+    type AdminCookbookRecipeTargetDto,
+    type AddAdminRecipeToCookbooksCommand,
+    type AddAdminRecipeToCookbooksResponseDto,
     type AdminUserListItemDto,
     type AdminUsersSortBy,
     type CreateAdminCookbookCommand,
     type CreateAdminCookbookResponseDto,
     type GetAdminCookbooksResponseDto,
+    type GetAdminCookbookRecipeTargetsResponseDto,
     type GetAdminUsersQueryDto,
     type GetAdminUsersResponseDto,
     type ReorderAdminCookbookRecipesCommand,
@@ -62,6 +66,7 @@ interface AdminCookbookQuery extends
     update(values: Record<string, unknown>): AdminCookbookQuery;
     delete(): AdminCookbookQuery;
     eq(column: string, value: unknown): AdminCookbookQuery;
+    in(column: string, values: unknown[]): AdminCookbookQuery;
     single(): Promise<
         { data: AdminCookbookRow | null; error: RpcErrorShape | null }
     >;
@@ -446,6 +451,103 @@ export async function getAdminCookbooks(params: {
 
     const rows = (data ?? []) as unknown as AdminCookbookRow[];
     return { data: rows.map(mapCookbookRow) };
+}
+
+export async function getAdminCookbookRecipeTargets(params: {
+    recipeId: number;
+    client?: AdminCookbookClient;
+}): Promise<GetAdminCookbookRecipeTargetsResponseDto> {
+    const client = params.client ??
+        (createServiceRoleClient() as unknown as AdminCookbookClient);
+    const recipeLookup = await client
+        .from("recipes")
+        .select("id, visibility, deleted_at")
+        .eq("id", params.recipeId)
+        .single();
+    const recipe = recipeLookup.data as unknown as {
+        id: number;
+        visibility: string;
+        deleted_at: string | null;
+    } | null;
+    if (recipeLookup.error?.code === "PGRST116" || !recipe) {
+        throw new ApplicationError("NOT_FOUND", "Nie znaleziono przepisu.");
+    }
+    if (recipe.deleted_at !== null || recipe.visibility !== "PUBLIC") {
+        throw new ApplicationError(
+            "CONFLICT",
+            "Przepis nie jest już dostępny.",
+        );
+    }
+
+    const [cookbooksResult, relationsResult] = await Promise.all([
+        client.from("cookbooks")
+            .select("id, title, is_published")
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false }),
+        client.from("cookbook_recipes")
+            .select("cookbook_id, recipe_id")
+            .eq("recipe_id", params.recipeId),
+    ]);
+    if (cookbooksResult.error || relationsResult.error) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Nie udało się wczytać książek.",
+        );
+    }
+    const relations = new Set(
+        ((relationsResult.data ?? []) as unknown as Array<{
+            cookbook_id: number | string;
+        }>).map((row) => Number(row.cookbook_id)),
+    );
+    const rows = (cookbooksResult.data ?? []) as unknown as Array<{
+        id: number | string;
+        title: string;
+        is_published: boolean;
+    }>;
+    return {
+        data: rows.map((row): AdminCookbookRecipeTargetDto => ({
+            id: Number(row.id),
+            title: row.title,
+            is_published: row.is_published,
+            in_cookbook: relations.has(Number(row.id)),
+        })),
+    };
+}
+
+export async function addAdminRecipeToCookbooks(params: {
+    recipeId: number;
+    command: AddAdminRecipeToCookbooksCommand;
+    client?: AdminCookbookClient;
+}): Promise<AddAdminRecipeToCookbooksResponseDto> {
+    if (params.command.recipe_id !== params.recipeId) {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Identyfikator przepisu nie zgadza się ze ścieżką.",
+        );
+    }
+    const client = (params.client ?? cookbookClient()) as AdminCookbookRpcClient;
+    const { data, error } = await client.rpc(
+        "admin_add_recipe_to_cookbooks",
+        {
+            p_recipe_id: params.recipeId,
+            p_cookbook_ids: params.command.cookbook_ids,
+        },
+    );
+    if (error) {
+        mapRpcDomainError(
+            error,
+            "Nie udało się dodać przepisu. Przepis nie jest już dostępny, książka zniknęła albo przepis jest już w wybranej książce.",
+        );
+    }
+    const added = (data as { added_cookbook_ids?: number[] } | null)
+        ?.added_cookbook_ids;
+    if (!Array.isArray(added)) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Nie udało się dodać przepisu.",
+        );
+    }
+    return { added_cookbook_ids: added.map(Number) };
 }
 
 export async function createAdminCookbook(params: {
