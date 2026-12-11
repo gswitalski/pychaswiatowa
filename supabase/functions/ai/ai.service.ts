@@ -412,6 +412,42 @@ NOTACJA THERMOMIX:
  * System prompt for recipe extraction.
  * Enforces single recipe validation and structured output.
  */
+const RECIPE_CATEGORY_NAMES = [
+    "Śniadanie",
+    "Przekąska",
+    "Zupa",
+    "Danie główne",
+    "Dodatek",
+    "Pieczywo",
+    "Deser",
+    "Napój",
+    "Lody",
+    "Półprodukt",
+    "Inne",
+] as const;
+
+const WEB_SEARCH_FALLBACK_CATEGORY_NAME = "Danie główne";
+
+/**
+ * Maps a web-search category onto the dictionary.
+ * Obiad and Kolacja, and any other unknown name, become Danie główne.
+ */
+function resolveWebSearchCategoryName(categoryName: string | null): string {
+    const normalizedName = categoryName?.trim().toLocaleLowerCase("pl-PL") ?? "";
+    if (
+        normalizedName.length === 0
+        || normalizedName === "obiad"
+        || normalizedName === "kolacja"
+    ) {
+        return WEB_SEARCH_FALLBACK_CATEGORY_NAME;
+    }
+
+    const dictionaryName = RECIPE_CATEGORY_NAMES.find(
+        (name) => name.toLocaleLowerCase("pl-PL") === normalizedName,
+    );
+    return dictionaryName ?? WEB_SEARCH_FALLBACK_CATEGORY_NAME;
+}
+
 export function getSystemPrompt(language: string): string {
     return `Jesteś asystentem AI specjalizującym się w ekstrakcji i strukturyzacji przepisów kulinarnych. Twoje zadanie to przeanalizowanie podanej treści, określenie czy zawiera dokładnie jeden przepis kulinarny, a następnie wyekstrahowanie i ustrukturyzowanie go w standardowym formacie JSON.
 
@@ -491,7 +527,7 @@ ${getIngredientAndStepRulesPrompt()}
    - To pole jest całkowicie opcjonalne
 
 6. KATEGORIA (category_name):
-   - Wybierz JEDNĄ z: Śniadanie, Obiad, Kolacja, Deser, Przekąska, Napój, Zupa, Sałatka, Pieczywo
+   - Wybierz JEDNĄ z: ${RECIPE_CATEGORY_NAMES.join(", ")}
    - Jeśli nie pasuje do żadnej, użyj null
 
 7. TAGI (tags):
@@ -537,7 +573,7 @@ json
     "ingredients_raw": "Składnik 1\nSkładnik 2\n# Sekcja opcjonalna\nSkładnik 3",
     "steps_raw": "Krok 1\nKrok 2\n# Sekcja opcjonalna\nKrok 3",
     "tips_raw": "Wskazówka 1\nWskazówka 2\n# Sekcja opcjonalna\nWskazówka 3",
-    "category_name": "Obiad",
+    "category_name": "${WEB_SEARCH_FALLBACK_CATEGORY_NAME}",
     "tags": ["tag1", "tag2", "tag3"],
     "servings": 4,
     "prep_time_minutes": 20,
@@ -603,6 +639,11 @@ DODATKOWA WALIDACJA PRZEPISU Z WYSZUKIWARKI:
 - W takim przypadku odrzuć przepisy na przetwory do słoików i inne reinterpretacje zmieniające przeznaczenie dania, kluczowe składniki lub technikę, chyba że użytkownik wyraźnie prosi o taką wersję. Sama porada o przechowywaniu gotowego dania nie jest powodem do odrzucenia przepisu.
 - Jeśli główny przepis nie pasuje lub treść źródła nie pozwala potwierdzić dopasowania, zwróć {"is_valid_recipe":false,"reasons":["Powód odrzucenia"]}.
 - Nie przerabiaj przepisu tak, by pasował do kryteriów, i nie przypisuj mu pochodzenia bez podstaw w treści. Zachowaj składniki i sposób przygotowania; tłumacz i porządkuj zgodnie z zasadami ekstrakcji.
+- is_air_fryer zwracaj zawsze jako boolean. Ustaw true przy air fryerze, frytkownicy beztłuszczowej lub airfryerze w treści przepisu; w przeciwnym razie false.
+- servings, prep_time_minutes, total_time_minutes, diet_type i difficulty zawsze wywnioskuj, gdy strona ich nie podaje (nigdy null).
+- tags: wywnioskuj 2–6 tagów, nie zwracaj pustej tablicy.
+- category_name: jedna nazwa ze słownika; gdy nie pasuje żadna albo nie wiadomo — „${WEB_SEARCH_FALLBACK_CATEGORY_NAME}”, nigdy null.
+- Nie zmieniaj składników ani kroków pod kryteria.
 `;
 
 /**
@@ -1475,6 +1516,35 @@ function inheritMissingVariantMetadata(
 }
 
 /**
+ * Copies a web-search air-fryer flag without inventing one from the query.
+ * Boolean air_fryer is already rewritten; a string alternative key is copied here.
+ * A missing key stays absent so coercion returns false.
+ */
+function copyWebSearchAirFryerFlag(
+    rawMetadata: Record<string, unknown>,
+    llmResponse: unknown,
+): void {
+    if (typeof llmResponse !== "object" || llmResponse === null) {
+        return;
+    }
+
+    const rawDraft = (llmResponse as Record<string, unknown>).draft;
+    if (typeof rawDraft !== "object" || rawDraft === null) {
+        return;
+    }
+
+    const draft = rawDraft as Record<string, unknown>;
+    if (Object.prototype.hasOwnProperty.call(draft, "is_air_fryer")) {
+        rawMetadata.is_air_fryer = draft.is_air_fryer;
+        return;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(draft, "air_fryer")) {
+        rawMetadata.is_air_fryer = draft.air_fryer;
+    }
+}
+
+/**
  * Copies a present variant air-fryer flag without treating it as draft metadata.
  * A missing key stays absent so inheritance can fill it from the saved recipe.
  */
@@ -1916,6 +1986,11 @@ export async function generateRecipeDraft(
 
     // Normalize content and untrusted metadata independently.
     const normalizedContent = normalizeDraft(successResponse.draft);
+    if (webSearchMatchCriteria !== undefined) {
+        normalizedContent.category_name = resolveWebSearchCategoryName(
+            normalizedContent.category_name,
+        );
+    }
     if (source === "variant_instruction" && sourceRecipe) {
         normalizedContent.name = shortenVariantDraftName(
             normalizedContent.name,
@@ -1928,6 +2003,8 @@ export async function generateRecipeDraft(
         copyPresentAirFryerFlag(rawMetadata, normalizedLlmResponse);
         inheritMissingVariantFlags(rawMetadata, sourceRecipe);
         inheritMissingVariantMetadata(rawMetadata, sourceRecipe);
+    } else if (webSearchMatchCriteria !== undefined) {
+        copyWebSearchAirFryerFlag(rawMetadata, normalizedLlmResponse);
     }
     const {
         metadata,
@@ -1960,7 +2037,7 @@ export async function generateRecipeDraft(
         draft: {
             ...normalizedContent,
             ...metadata,
-            is_air_fryer: source === 'variant_instruction'
+            is_air_fryer: source === 'variant_instruction' || webSearchMatchCriteria !== undefined
                 ? coerceVariantAirFryerFlag(rawMetadata.is_air_fryer)
                 : false,
         },

@@ -279,6 +279,97 @@ Deno.test({
 });
 
 Deno.test({
+    name: 'generateRecipeDraft: wyszukiwanie w internecie zachowuje air fryer i słownik kategorii',
+    permissions: { env: true },
+    fn: async () => {
+        const searchDraft = (criteria: string) => generateRecipeDraft({
+            userId: '5fb3646f-8980-4afb-aeb1-8a4e5fa58212',
+            source: 'text',
+            text: 'Frytki z air fryera',
+            language: 'pl',
+            webSearchMatchCriteria: criteria,
+        });
+        const airFryerPayload = {
+            is_valid_recipe: true,
+            draft: createDraft({ is_air_fryer: true }),
+            meta: { confidence: 0.9, warnings: [] },
+        };
+        const requests: Array<Record<string, unknown>> = [];
+        const withCriteria = await withMockedOpenAI(
+            airFryerPayload,
+            () => searchDraft('przepis na air fryer'),
+            requests,
+        );
+        assertEquals(withCriteria.success, true);
+        if (!withCriteria.success) {
+            return;
+        }
+        assertEquals(withCriteria.data.draft.is_air_fryer, true);
+        assertEquals(withCriteria.data.draft.category_name, 'Danie główne');
+        const systemPrompt = (requests[0].messages as Array<{ content: string }>)[0].content;
+        assertEquals(systemPrompt.includes('is_air_fryer'), true);
+        assertEquals(systemPrompt.includes('Danie główne'), true);
+        assertEquals(systemPrompt.includes('nigdy null'), true);
+
+        const withoutCriteria = await withMockedOpenAI(airFryerPayload, generateTextDraft);
+        assertEquals(withoutCriteria.success, true);
+        if (!withoutCriteria.success) {
+            return;
+        }
+        assertEquals(withoutCriteria.data.draft.is_air_fryer, false);
+        assertEquals(withoutCriteria.data.draft.category_name, 'Obiad');
+
+        const nullCategory = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ category_name: null, is_air_fryer: false }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => searchDraft('przepis na air fryer'));
+        assertEquals(nullCategory.success, true);
+        if (!nullCategory.success) {
+            return;
+        }
+        assertEquals(nullCategory.data.draft.category_name, 'Danie główne');
+        assertEquals(nullCategory.data.draft.is_air_fryer, false);
+
+        const snack = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ category_name: 'Przekąska' }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => searchDraft('przekąska na wynos'));
+        assertEquals(snack.success, true);
+        if (!snack.success) {
+            return;
+        }
+        assertEquals(snack.data.draft.category_name, 'Przekąska');
+        assertEquals(snack.data.draft.is_air_fryer, false);
+
+        const fromText = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ is_air_fryer: 'true', category_name: 'Kolacja' }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => searchDraft('kolacja'));
+        assertEquals(fromText.success, true);
+        if (!fromText.success) {
+            return;
+        }
+        assertEquals(fromText.data.draft.is_air_fryer, true);
+        assertEquals(fromText.data.draft.category_name, 'Danie główne');
+
+        const alternativeKey = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ air_fryer: true, category_name: 'Sałatka' }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, () => searchDraft('sałatka'));
+        assertEquals(alternativeKey.success, true);
+        if (!alternativeKey.success) {
+            return;
+        }
+        assertEquals(alternativeKey.data.draft.is_air_fryer, true);
+        assertEquals(alternativeKey.data.draft.category_name, 'Danie główne');
+    },
+});
+
+Deno.test({
     name: 'generateRecipeDraft: wariant wymaga opisu, tagów i metadanych oraz dziedziczy pominięte ze źródła',
     permissions: { env: true },
     fn: async () => {
