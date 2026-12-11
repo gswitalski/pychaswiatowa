@@ -1464,6 +1464,8 @@ export type AiRecipeDraftRequestDto =
           /** @deprecated Użyj `images`. */
           image: AiRecipeDraftImageDto;
           images?: never;
+          /** Opcjonalna wskazówka dla analizy obrazu. */
+          text?: string;
           output_format: 'pycha_recipe_draft_v1';
           language?: string;
       }
@@ -1472,6 +1474,8 @@ export type AiRecipeDraftRequestDto =
           /** Zdjęcia jednego przepisu, w kolejności stron (1–5). */
           images: AiRecipeDraftImageDto[];
           image?: never;
+          /** Opcjonalna wskazówka dla analizy obrazu. */
+          text?: string;
           output_format: 'pycha_recipe_draft_v1';
           language?: string;
       }

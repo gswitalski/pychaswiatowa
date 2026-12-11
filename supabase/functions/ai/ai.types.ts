@@ -146,7 +146,13 @@ const ImageSourceSchema = BaseRequestSchema.extend({
         .min(1, `images must contain between 1 and ${MAX_DRAFT_IMAGES} items`)
         .max(MAX_DRAFT_IMAGES, `images must contain between 1 and ${MAX_DRAFT_IMAGES} items`)
         .optional(),
-    text: z.undefined().optional(),
+    text: z.string()
+        .max(MAX_TEXT_LENGTH, `Text exceeds maximum length of ${MAX_TEXT_LENGTH} characters`)
+        .optional()
+        .transform((value) => {
+            const trimmed = value?.trim();
+            return trimmed ? trimmed : undefined;
+        }),
 });
 
 /**

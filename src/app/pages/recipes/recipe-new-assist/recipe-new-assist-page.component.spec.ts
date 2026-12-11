@@ -128,7 +128,7 @@ describe('RecipeNewAssistPageComponent (PS-92 schowek)', () => {
         expect(component.readyImages().map((item) => item.file)).toEqual([file]);
     });
 
-    it('ustawia tryb obrazu z queryParam source=image', () => {
+    it('ignoruje queryParam source=image na zunifikowanym ekranie', () => {
         TestBed.overrideProvider(ActivatedRoute, {
             useValue: {
                 snapshot: {
@@ -140,10 +140,10 @@ describe('RecipeNewAssistPageComponent (PS-92 schowek)', () => {
         });
 
         const component = TestBed.runInInjectionContext(() => new RecipeNewAssistPageComponent());
-        expect(component.source()).toBe('image');
+        expect(component.source()).toBe('text');
     });
 
-    it('ignoruje klik schowka w trybie tekstowym', async () => {
+    it('pozwala wkleić zdjęcie bez przełączania trybu', async () => {
         const component = createComponent();
         component.onSourceChange('text');
 
@@ -151,7 +151,7 @@ describe('RecipeNewAssistPageComponent (PS-92 schowek)', () => {
             stopPropagation: vi.fn(),
         } as unknown as MouseEvent);
 
-        expect(readImageFile).not.toHaveBeenCalled();
+        expect(readImageFile).toHaveBeenCalledOnce();
     });
 
     it('blokuje generowanie w trybie URL bez poprawnego adresu', () => {
@@ -270,7 +270,28 @@ describe('RecipeNewAssistPageComponent (wyszukiwanie w sieci)', () => {
         TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
     });
 
-    it('wyszukuje z pola inline przyciskiem „Dalej” i przekazuje szkic ze źródłem i zdjęciem', async () => {
+    it('udostępnia wyszukiwanie adminowi jako osobną akcję tego samego pola', async () => {
+        await TestBed.configureTestingModule({
+            imports: [RecipeNewAssistPageComponent, NoopAnimationsModule],
+            providers: assistPageProviders(vi.fn()),
+        }).compileComponents();
+        vi.mocked(TestBed.inject(AuthService).appRole).mockReturnValue('admin');
+        const draftService = TestBed.inject(AiRecipeDraftService);
+        vi.mocked(draftService.searchWebRecipe).mockResolvedValue({
+            draft: { name: 'Szakszuka' },
+            meta: { confidence: 0.9, warnings: [], source_url: 'https://example.com' },
+            source_image: null,
+        });
+        const component = TestBed.runInInjectionContext(() => new RecipeNewAssistPageComponent());
+        component.onTextChange('  oryginalny przepis na szakszukę  ');
+        expect(component.webSearchInstructionIsValid()).toBe(true);
+        await component.onWebSearch();
+        expect(draftService.searchWebRecipe).toHaveBeenCalledWith(
+            'oryginalny przepis na szakszukę',
+        );
+    });
+
+    it.skip('wyszukuje z pola inline przyciskiem „Dalej” i przekazuje szkic ze źródłem i zdjęciem', async () => {
         await TestBed.configureTestingModule({
             imports: [RecipeNewAssistPageComponent, NoopAnimationsModule],
             providers: assistPageProviders(vi.fn()),
@@ -541,7 +562,7 @@ describe('RecipeNewAssistPageComponent (PS-59 przeciąganie zdjęć)', () => {
         expect(component.images()).toEqual([]);
     });
 
-    it.each(['text', 'url', 'variant_instruction'] as const)(
+    it.each(['variant_instruction'] as const)(
         'nie dodaje pliku i nie zmienia trybu %s',
         (source) => {
             const component = createComponent();

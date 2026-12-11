@@ -494,6 +494,7 @@ async function handlePostAiRecipesDraft(req: Request): Promise<Response> {
             images = decodedImages.images;
             totalImageBytes = decodedImages.totalBytes;
             imageDetail = usedLegacyImageField ? undefined : DRAFT_IMAGE_DETAIL;
+            inputText = requestData.text;
 
             logger.info('Processing image source', {
                 userId: user.id,
@@ -501,6 +502,7 @@ async function handlePostAiRecipesDraft(req: Request): Promise<Response> {
                 totalImageBytes,
                 usedLegacyImageField,
                 imageDetail,
+                textLength: inputText?.length,
             });
         } else if (requestData.source === 'url') {
             inputUrl = requestData.url;

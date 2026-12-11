@@ -176,6 +176,32 @@ Deno.test('AiRecipeDraftRequestSchema: obsługuje nowe i stare pole obrazu', () 
     if (!both.success) assertEquals(both.error.errors.some((error) => error.path.join('.') === 'image'), true);
 });
 
+Deno.test('AiRecipeDraftRequestSchema: trimuje opcjonalną wskazówkę obrazu i odrzuca zbyt długą', () => {
+    const base = { source: 'image', output_format: 'pycha_recipe_draft_v1', image: createDraftImage() };
+    const withHint = AiRecipeDraftRequestSchema.safeParse({
+        ...base,
+        text: '  Przepis widoczny na zdjęciu  ',
+    });
+    assertEquals(withHint.success, true);
+    if (withHint.success && withHint.data.source === 'image') {
+        assertEquals(withHint.data.text, 'Przepis widoczny na zdjęciu');
+    }
+
+    const blankHint = AiRecipeDraftRequestSchema.safeParse({ ...base, text: '   ' });
+    assertEquals(blankHint.success, true);
+    if (blankHint.success && blankHint.data.source === 'image') {
+        assertEquals(blankHint.data.text, undefined);
+    }
+
+    assertEquals(
+        AiRecipeDraftRequestSchema.safeParse({
+            ...base,
+            text: 'x'.repeat(50_001),
+        }).success,
+        false,
+    );
+});
+
 Deno.test('AiRecipeDraftRequestSchema: waliduje listę zdjęć i zabrania jej dla innych źródeł', () => {
     const base = { source: 'image', output_format: 'pycha_recipe_draft_v1' };
     const empty = AiRecipeDraftRequestSchema.safeParse({ ...base, images: [] });

@@ -1,5 +1,5 @@
 .recipe-new-assist-page {
-    max-width: 800px;
+    max-width: 1200px;
     margin: 0 auto;
     padding: 24px;
 
@@ -379,5 +379,22 @@
     .credits-banner {
         align-items: stretch;
         flex-direction: column;
+    }
+}
+
+@media (min-width: 901px) {
+    .input-card mat-card-content {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .text-input-container {
+        grid-column: 1;
+    }
+
+    .image-input-container {
+        grid-column: 2;
+        grid-row: 1 / span 4;
     }
 }
