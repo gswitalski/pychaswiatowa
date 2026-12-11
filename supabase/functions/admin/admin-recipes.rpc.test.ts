@@ -434,3 +434,188 @@ Deno.test({
         }
     },
 });
+
+Deno.test({
+    name:
+        "PS-141 local RPC is atomic, appends positions, and preserves cookbook metadata",
+    ignore: !guard.allowed || !reachable,
+    sanitizeOps: false,
+    sanitizeResources: false,
+    async fn() {
+        if (!localOrigin || !serviceRoleKey) {
+            throw new Error("Local Supabase credentials are required");
+        }
+        const serviceClient = createClient(localOrigin, serviceRoleKey);
+        const recipeResult = await serviceClient.from("recipes")
+            .select("id")
+            .eq("visibility", "PUBLIC")
+            .is("deleted_at", null)
+            .limit(1)
+            .single();
+        assertEquals(recipeResult.error, null);
+        assert(recipeResult.data?.id);
+
+        const cookbooksResult = await serviceClient.from("cookbooks")
+            .select(
+                "id, title, description, subtitle, title_color, is_published, is_promoted, cover_image_path, cover_recipe_id",
+            )
+            .order("id", { ascending: true })
+            .limit(20);
+        assertEquals(cookbooksResult.error, null);
+        const cookbooks = cookbooksResult.data ?? [];
+        assert(cookbooks.length >= 2, "PS-141 requires two local cookbooks");
+
+        const relationResult = await serviceClient.from("cookbook_recipes")
+            .select("cookbook_id")
+            .eq("recipe_id", recipeResult.data.id);
+        assertEquals(relationResult.error, null);
+        const linkedIds = new Set(
+            (relationResult.data ?? []).map((row) => Number(row.cookbook_id)),
+        );
+        const targets = cookbooks.filter((cookbook) =>
+            !linkedIds.has(cookbook.id)
+        )
+            .slice(0, 2);
+        assertEquals(targets.length, 2);
+        const targetIds = targets.map((cookbook) => cookbook.id);
+        const originalRelations = new Map<number, number>();
+        const originalMetadata = new Map<number, unknown>();
+
+        try {
+            for (const cookbook of targets) {
+                originalMetadata.set(cookbook.id, {
+                    title: cookbook.title,
+                    description: cookbook.description,
+                    subtitle: cookbook.subtitle,
+                    title_color: cookbook.title_color,
+                    is_published: cookbook.is_published,
+                    is_promoted: cookbook.is_promoted,
+                    cover_image_path: cookbook.cover_image_path,
+                    cover_recipe_id: cookbook.cover_recipe_id,
+                });
+                const rows = await serviceClient.from("cookbook_recipes")
+                    .select("position")
+                    .eq("cookbook_id", cookbook.id)
+                    .order("position", { ascending: false })
+                    .limit(1);
+                assertEquals(rows.error, null);
+                originalRelations.set(
+                    cookbook.id,
+                    rows.data?.[0]?.position === undefined
+                        ? -1
+                        : Number(rows.data[0].position),
+                );
+            }
+
+            const added = await serviceClient.rpc(
+                "admin_add_recipe_to_cookbooks",
+                {
+                    p_recipe_id: recipeResult.data.id,
+                    p_cookbook_ids: targetIds,
+                },
+            );
+            assertEquals(added.error, null);
+            assertEquals(added.data?.added_cookbook_ids, targetIds);
+
+            const insertedRows = await serviceClient.from("cookbook_recipes")
+                .select("cookbook_id, position")
+                .eq("recipe_id", recipeResult.data.id)
+                .in("cookbook_id", targetIds);
+            assertEquals(insertedRows.error, null);
+            for (const row of insertedRows.data ?? []) {
+                assertEquals(
+                    Number(row.position),
+                    (originalRelations.get(Number(row.cookbook_id)) ?? -1) + 1,
+                );
+            }
+
+            const conflict = await serviceClient.rpc(
+                "admin_add_recipe_to_cookbooks",
+                {
+                    p_recipe_id: recipeResult.data.id,
+                    p_cookbook_ids: targetIds,
+                },
+            );
+            assertEquals(conflict.data, null);
+            assert(conflict.error?.message.includes("CONFLICT"));
+            const rolledBack = await serviceClient.from("cookbook_recipes")
+                .select("cookbook_id")
+                .eq("recipe_id", recipeResult.data.id)
+                .in("cookbook_id", targetIds);
+            assertEquals(rolledBack.error, null);
+            assertEquals(rolledBack.data?.length, targetIds.length);
+
+            const afterMetadata = await serviceClient.from("cookbooks")
+                .select(
+                    "id, title, description, subtitle, title_color, is_published, is_promoted, cover_image_path, cover_recipe_id",
+                )
+                .in("id", targetIds);
+            assertEquals(afterMetadata.error, null);
+            for (const cookbook of afterMetadata.data ?? []) {
+                assertEquals(originalMetadata.get(cookbook.id), {
+                    title: cookbook.title,
+                    description: cookbook.description,
+                    subtitle: cookbook.subtitle,
+                    title_color: cookbook.title_color,
+                    is_published: cookbook.is_published,
+                    is_promoted: cookbook.is_promoted,
+                    cover_image_path: cookbook.cover_image_path,
+                    cover_recipe_id: cookbook.cover_recipe_id,
+                });
+            }
+        } finally {
+            const cleanup = await serviceClient.from("cookbook_recipes")
+                .delete()
+                .eq("recipe_id", recipeResult.data.id)
+                .in("cookbook_id", targetIds);
+            assertEquals(cleanup.error, null);
+        }
+    },
+});
+
+Deno.test({
+    name: "PS-141 local RPC denies anon and authenticated roles and table RLS",
+    ignore: !guard.allowed || !reachable || !anonKey,
+    sanitizeOps: false,
+    sanitizeResources: false,
+    async fn() {
+        if (!localOrigin || !anonKey) {
+            throw new Error("Local Supabase credentials are required");
+        }
+        const anonClient = createClient(localOrigin, anonKey);
+        const anonRpc = await anonClient.rpc(
+            "admin_add_recipe_to_cookbooks",
+            { p_recipe_id: 1, p_cookbook_ids: [1] },
+        );
+        assertEquals(anonRpc.data, null);
+        assert(["42501", "PGRST301"].includes(anonRpc.error?.code ?? ""));
+
+        const signIn = await anonClient.auth.signInWithPassword({
+            email: "simple@pychaswiatowa.pl",
+            password: "12345678",
+        });
+        assertEquals(signIn.error, null);
+        const authenticatedRpc = await anonClient.rpc(
+            "admin_add_recipe_to_cookbooks",
+            { p_recipe_id: 1, p_cookbook_ids: [1] },
+        );
+        assertEquals(authenticatedRpc.data, null);
+        assert(
+            ["42501", "PGRST301"].includes(
+                authenticatedRpc.error?.code ?? "",
+            ),
+        );
+
+        const tableRead = await anonClient.from("cookbook_recipes")
+            .select("cookbook_id")
+            .limit(1);
+        assert(
+            tableRead.error === null ||
+                ["42501", "PGRST301"].includes(tableRead.error.code ?? ""),
+        );
+        if (tableRead.error === null) {
+            assertEquals(tableRead.data, []);
+        }
+        await anonClient.auth.signOut();
+    },
+});

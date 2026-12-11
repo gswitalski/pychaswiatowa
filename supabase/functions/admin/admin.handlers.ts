@@ -27,10 +27,12 @@ import {
     createAdminCookbook,
     deleteAdminCookbook,
     getAdminCookbookDetails,
+    getAdminCookbookRecipeTargets,
     getAdminCookbooks,
     getAdminHealth,
     getAdminSummary,
     getAdminUsers,
+    addAdminRecipeToCookbooks,
     removeAdminCookbookRecipe,
     reorderAdminCookbookRecipes,
     searchAdminCookbookRecipes,
@@ -41,13 +43,16 @@ import {
 } from "./admin.service.ts";
 import {
     type AddAdminCookbookRecipesResponseDto,
+    type AddAdminRecipeToCookbooksResponseDto,
     type CreateAdminCookbookResponseDto,
     type GetAdminCookbookDetailsResponseDto,
     type GetAdminCookbooksResponseDto,
+    type GetAdminCookbookRecipeTargetsResponseDto,
     type GetAdminUsersResponseDto,
     parseAdminCookbookCoverBody,
     parseAdminCookbookOrderBody,
     parseAdminCookbookRecipesBody,
+    parseAdminRecipeToCookbooksBody,
     parseAndValidateAdminCookbookBody,
     parseAndValidateAdminCookbookColorBody,
     parseAndValidateAdminCookbookUpdateBody,
@@ -150,6 +155,46 @@ export async function handleGetAdminCookbooks(req: Request): Promise<Response> {
             await getAdminCookbooks();
         logger.info("[admin] GET /admin/cookbooks completed", { userId });
         return createSuccessResponse(response);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+export async function handleGetAdminCookbookRecipeTargets(
+    req: Request,
+    rawRecipeId: string,
+): Promise<Response> {
+    try {
+        const { userId } = await requireAdminContext(req);
+        const recipeId = validateAdminRecipeId(rawRecipeId);
+        const response: GetAdminCookbookRecipeTargetsResponseDto =
+            await getAdminCookbookRecipeTargets({ recipeId });
+        logger.info("[admin] GET recipe cookbook targets completed", {
+            userId,
+            recipeId,
+        });
+        return createSuccessResponse(response);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+export async function handlePostAdminRecipeToCookbooks(
+    req: Request,
+    rawRecipeId: string,
+): Promise<Response> {
+    try {
+        const { userId } = await requireAdminContext(req);
+        const recipeId = validateAdminRecipeId(rawRecipeId);
+        const command = await parseAdminRecipeToCookbooksBody(req);
+        const response: AddAdminRecipeToCookbooksResponseDto =
+            await addAdminRecipeToCookbooks({ recipeId, command });
+        logger.info("[admin] POST recipe cookbook targets completed", {
+            userId,
+            recipeId,
+            cookbookCount: command.cookbook_ids.length,
+        });
+        return createSuccessResponse(response, 201);
     } catch (error) {
         return handleError(error);
     }
@@ -444,6 +489,25 @@ export async function adminRouter(req: Request): Promise<Response> {
         }
         if (method === "POST") {
             return handlePostAdminCookbook(req);
+        }
+        return createMethodNotAllowedResponse(method, "GET, POST, OPTIONS");
+    }
+
+    const recipeCookbooksMatch = subPath.match(
+        /^\/recipes\/([^/]+)\/cookbooks$/,
+    );
+    if (recipeCookbooksMatch) {
+        if (method === "GET") {
+            return handleGetAdminCookbookRecipeTargets(
+                req,
+                recipeCookbooksMatch[1],
+            );
+        }
+        if (method === "POST") {
+            return handlePostAdminRecipeToCookbooks(
+                req,
+                recipeCookbooksMatch[1],
+            );
         }
         return createMethodNotAllowedResponse(method, "GET, POST, OPTIONS");
     }

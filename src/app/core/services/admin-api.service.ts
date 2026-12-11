@@ -17,6 +17,9 @@ import {
     SearchAdminCookbookRecipesResponseDto,
     AddAdminCookbookRecipesCommand,
     AddAdminCookbookRecipesResponseDto,
+    AddAdminRecipeToCookbooksCommand,
+    AddAdminRecipeToCookbooksResponseDto,
+    GetAdminCookbookRecipeTargetsResponseDto,
     ReorderAdminCookbookRecipesCommand,
     SetAdminCookbookCoverCommand,
     SetAdminCookbookCoverResponseDto,
@@ -231,6 +234,25 @@ export class AdminApiService {
 
                 return response.data;
             })
+        );
+    }
+
+    getRecipeCookbookTargets(recipeId: number): Observable<GetAdminCookbookRecipeTargetsResponseDto> {
+        return this.invokeAdmin<GetAdminCookbookRecipeTargetsResponseDto>(
+            `admin/recipes/${recipeId}/cookbooks`,
+            { method: 'GET' },
+            'Nie udało się wczytać książek.'
+        );
+    }
+
+    addRecipeToCookbooks(
+        recipeId: number,
+        command: Omit<AddAdminRecipeToCookbooksCommand, 'recipe_id'>
+    ): Observable<AddAdminRecipeToCookbooksResponseDto> {
+        return this.invokeAdmin<AddAdminRecipeToCookbooksResponseDto>(
+            `admin/recipes/${recipeId}/cookbooks`,
+            { method: 'POST', body: { recipe_id: recipeId, ...command } },
+            'Nie udało się dodać przepisu.'
         );
     }
 

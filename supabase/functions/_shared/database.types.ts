@@ -585,6 +585,9 @@ isOneToOne: false
 "admin_add_cookbook_recipes":
 { Args: { "p_cookbook_id": number,"p_recipe_ids": (number)[] }; Returns: Json
                            },
+"admin_add_recipe_to_cookbooks":
+{ Args: { "p_cookbook_ids": (number)[],"p_recipe_id": number }; Returns: Json
+                           },
 "admin_enqueue_normalized_ingredients_refresh":
 { Args: { "p_recipe_id": number }; Returns: Json
                            },

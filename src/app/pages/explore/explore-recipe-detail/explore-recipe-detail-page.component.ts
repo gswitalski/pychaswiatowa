@@ -16,6 +16,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { ExploreRecipesService } from '../../../core/services/explore-recipes.service';
 import { RecipesService } from '../../recipes/services/recipes.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { AddToCookbookDialogComponent } from '../../../shared/components/add-to-cookbook-dialog/add-to-cookbook-dialog.component';
 import { MyPlanService } from '../../../core/services/my-plan.service';
 import { BrowserTabTitleService } from '../../../core/services/browser-tab-title.service';
 import { SlugService } from '../../../shared/services/slug.service';
@@ -76,6 +78,7 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
     private readonly exploreRecipesService = inject(ExploreRecipesService);
     private readonly recipesService = inject(RecipesService);
     private readonly supabase = inject(SupabaseService);
+    private readonly authService = inject(AuthService);
     private readonly myPlanService = inject(MyPlanService);
     private readonly browserTabTitleService = inject(BrowserTabTitleService);
     private readonly slugService = inject(SlugService);
@@ -102,6 +105,7 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
     readonly isLoading = computed(() => this.state().isLoading);
     readonly error = computed(() => this.state().error);
     readonly hasRecipe = computed(() => this.state().recipe !== null);
+    readonly isAdmin = computed(() => this.authService.appRole() === 'admin');
     private requestId = 0;
 
     /** Tytuł strony - nazwa przepisu lub fallback */
@@ -424,6 +428,21 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
                         } : null,
                     }));
                 }
+            }
+        });
+    }
+
+    onAddToCookbook(): void {
+        const recipe = this.recipe();
+        if (!recipe || recipe.id === null || !this.isAdmin() || recipe.visibility !== 'PUBLIC') return;
+        const dialogRef = this.dialog.open(AddToCookbookDialogComponent, {
+            data: { recipeId: recipe.id },
+            width: '560px',
+            maxWidth: '90vw',
+        });
+        dialogRef.afterClosed().subscribe((result: { action?: string } | undefined) => {
+            if (result?.action === 'saved') {
+                this.snackBar.open('Dodano do książki', 'OK', { duration: 3000 });
             }
         });
     }

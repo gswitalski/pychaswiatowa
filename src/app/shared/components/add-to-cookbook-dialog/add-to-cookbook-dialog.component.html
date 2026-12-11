@@ -1,0 +1,53 @@
+<h2 mat-dialog-title>Dodaj do książki</h2>
+<mat-dialog-content [attr.aria-busy]="isSaving()">
+    @if (isLoading()) {
+        <div role="status"><mat-spinner diameter="32"></mat-spinner><p>Ładowanie książek...</p></div>
+    } @else if (loadError() && !books().length) {
+        <div role="alert">
+            <mat-icon color="warn">error_outline</mat-icon>
+            <p>{{ loadError() }}</p>
+            <button mat-stroked-button type="button" (click)="loadBooks()">Ponów</button>
+        </div>
+    } @else {
+        @if (loadError()) {
+            <div role="alert">{{ loadError() }}</div>
+        }
+        <mat-form-field appearance="outline" class="search-field">
+            <mat-label>Szukaj książki</mat-label>
+            <input matInput [ngModel]="query()" (ngModelChange)="query.set($event)" aria-label="Szukaj książki" />
+            <mat-icon matPrefix>search</mat-icon>
+        </mat-form-field>
+        @if (books().length === 0) {
+            <p role="status">Nie ma jeszcze żadnej książki.</p>
+        } @else if (filteredBooks().length === 0) {
+            <p role="status">Brak książek o tym tytule.</p>
+        } @else {
+            <div class="books-list">
+                @for (book of filteredBooks(); track book.id) {
+                    <mat-checkbox
+                        [checked]="book.in_cookbook || isSelected(book.id)"
+                        [disabled]="book.in_cookbook || isSaving()"
+                        [attr.aria-label]="book.in_cookbook ? book.title + ', Już w tej książce' : book.title"
+                        (change)="toggle(book, $event.checked)"
+                    >
+                        {{ book.title }}
+                        @if (book.in_cookbook) { <span> (Już w tej książce)</span> }
+                    </mat-checkbox>
+                }
+            </div>
+        }
+    }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+    <button mat-stroked-button type="button" (click)="onCancel()" [disabled]="isSaving()">Anuluj</button>
+    <button
+        mat-raised-button
+        color="primary"
+        type="button"
+        [disabled]="isLoading() || isSaving() || newSelectedIds().length === 0"
+        (click)="onSave()"
+    >
+        @if (isSaving()) { <mat-spinner diameter="18"></mat-spinner> }
+        Dodaj
+    </button>
+</mat-dialog-actions>

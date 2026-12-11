@@ -1,0 +1,23 @@
+:host {
+    display: block;
+    min-width: min(520px, 90vw);
+}
+
+.search-field {
+    width: 100%;
+}
+
+.books-list {
+    display: grid;
+    gap: 8px;
+    max-height: 45vh;
+    overflow: auto;
+}
+
+[role='status'],
+[role='alert'] {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+}
