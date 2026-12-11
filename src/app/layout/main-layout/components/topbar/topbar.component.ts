@@ -81,9 +81,7 @@ export class TopbarComponent {
         return !url.startsWith('/recipes/new');
     });
 
-    readonly addRecipeAriaLabel = computed(() =>
-        this.isMobileOrTablet() ? 'Dodaj przepis ze zdjęcia AI' : 'Dodaj przepis',
-    );
+    readonly addRecipeAriaLabel = () => 'Dodaj przepis';
 
     /** Topbar navigation items with conditional Admin entry */
     readonly mainNavItems = computed<MainNavigationItem[]>(() => {
@@ -110,15 +108,9 @@ export class TopbarComponent {
         this.layoutService.toggleSidebar();
     }
 
-    /** Navigate to recipe creation (mobile/tablet: AI image assist; desktop: mode chooser) */
+    /** Navigate to the unified recipe creation screen. */
     onAddRecipe(): void {
-        if (this.isMobileOrTablet()) {
-            void this.router.navigate(['/recipes/new/assist'], {
-                queryParams: { source: 'image' },
-            });
-            return;
-        }
-        void this.router.navigate(['/recipes/new/start']);
+        void this.router.navigate(['/recipes/new/assist']);
     }
 
     /**

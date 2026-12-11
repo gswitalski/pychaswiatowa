@@ -241,7 +241,7 @@ describe('TopbarComponent', () => {
         expect(fixture.nativeElement.querySelector('.topbar__add-recipe')).toBeTruthy();
     });
 
-    it('nawiguje do AI z obrazem na mobile/tablet', () => {
+    it('nawiguje do zunifikowanego ekranu na mobile/tablet', () => {
         isAuthenticatedSignal.set(true);
         isMobileOrTabletSignal.set(true);
         const fixture = TestBed.createComponent(TopbarComponent);
@@ -254,13 +254,11 @@ describe('TopbarComponent', () => {
         const button = fixture.nativeElement.querySelector('.topbar__add-recipe') as HTMLButtonElement;
         button.click();
 
-        expect(router.navigate).toHaveBeenCalledWith(['/recipes/new/assist'], {
-            queryParams: { source: 'image' },
-        });
-        expect(button.getAttribute('aria-label')).toBe('Dodaj przepis ze zdjęcia AI');
+        expect(router.navigate).toHaveBeenCalledWith(['/recipes/new/assist']);
+        expect(button.getAttribute('aria-label')).toBe('Dodaj przepis');
     });
 
-    it('nawiguje do strony wyboru na desktopie', () => {
+    it('nawiguje do zunifikowanego ekranu na desktopie', () => {
         isAuthenticatedSignal.set(true);
         isMobileOrTabletSignal.set(false);
         const fixture = TestBed.createComponent(TopbarComponent);
@@ -273,7 +271,7 @@ describe('TopbarComponent', () => {
         const button = fixture.nativeElement.querySelector('.topbar__add-recipe') as HTMLButtonElement;
         button.click();
 
-        expect(router.navigate).toHaveBeenCalledWith(['/recipes/new/start']);
+        expect(router.navigate).toHaveBeenCalledWith(['/recipes/new/assist']);
         expect(button.getAttribute('aria-label')).toBe('Dodaj przepis');
     });
 

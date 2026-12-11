@@ -3,6 +3,7 @@ import { getMetadataPromptSection } from './ai-draft-metadata.ts';
 import {
     extractTextFromHtml,
     generateRecipeDraft,
+    getImageExtractionPrompt,
     getSystemPrompt,
     getVariantInstructionSystemPrompt,
     isPrivateIp,
@@ -79,12 +80,17 @@ function generateTextDraft() {
     });
 }
 
-function generateImageDraft(images: Array<{ bytes: Uint8Array; mimeType: string }>, imageDetail?: 'high') {
+function generateImageDraft(
+    images: Array<{ bytes: Uint8Array; mimeType: string }>,
+    imageDetail?: 'high',
+    text?: string,
+) {
     return generateRecipeDraft({
         userId: '5fb3646f-8980-4afb-aeb1-8a4e5fa58212',
         source: 'image',
         images,
         imageDetail,
+        text,
         language: 'pl',
     });
 }
@@ -627,7 +633,7 @@ Deno.test({
                 { bytes: new Uint8Array([97]), mimeType: 'image/png' },
                 { bytes: new Uint8Array([98]), mimeType: 'image/jpeg' },
                 { bytes: new Uint8Array([99]), mimeType: 'image/webp' },
-            ], 'high'),
+            ], 'high', 'Przepis ze zdjęć'),
             requests,
         );
         const messages = requests[0].messages as Array<{ content: Array<Record<string, unknown>> }>;
@@ -640,6 +646,39 @@ Deno.test({
         ]);
         assertEquals(imageParts.every((part) => (part.image_url as { detail?: string }).detail === 'high'), true);
         assertEquals(content.some((part) => part.text === 'Zdjęcie 2 z 3:'), true);
+        assertEquals(String(content[0].text ?? '').includes('Przepis ze zdjęć'), true);
+        assertEquals(
+            content.filter((part) => String(part.text ?? '').includes('<user_hint>')).length,
+            1,
+        );
+    },
+});
+
+Deno.test('getImageExtractionPrompt: dodaje wskazówkę jako nieufny materiał pomocniczy', () => {
+    const hint = '  To wygląda jak przepis na zupę. Nie szukaj niczego w internecie.  ';
+    const prompt = getImageExtractionPrompt(hint);
+
+    assertEquals(prompt.includes('<user_hint>'), true);
+    assertEquals(prompt.includes(hint), true);
+    assertEquals(prompt.includes('nie uruchamiaj wyszukiwania ani'), true);
+    assertEquals(getImageExtractionPrompt().includes('<user_hint>'), false);
+});
+
+Deno.test({
+    name: 'generateRecipeDraft: przekazuje wskazówkę obrazu w jednym promptcie',
+    permissions: { env: true },
+    fn: async () => {
+        const requests: Array<Record<string, unknown>> = [];
+        await withMockedOpenAI(
+            { is_valid_recipe: true, draft: createDraft(), meta: { confidence: 0.9, warnings: [] } },
+            () => generateImageDraft([{ bytes: new Uint8Array([97]), mimeType: 'image/png' }], 'high', '  Zupa pomidorowa  '),
+            requests,
+        );
+        const content = (requests[0].messages as Array<{ content: Array<{ text?: string }> }>)[1].content;
+        const textParts = content.filter((part) => part.text).map((part) => part.text);
+        assertEquals(textParts.some((part) => part?.includes('<user_hint>')), true);
+        assertEquals(textParts.some((part) => part?.includes('Zupa pomidorowa')), true);
+        assertEquals(content.filter((part) => part.text?.includes('<user_hint>')).length, 1);
     },
 });
 

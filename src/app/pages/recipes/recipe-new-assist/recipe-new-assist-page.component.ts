@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -111,6 +112,7 @@ export class RecipeNewAssistPageComponent {
     private readonly destroyRef = inject(DestroyRef);
     private readonly injector = inject(Injector);
     private readonly recipesService = inject(RecipesService, { optional: true });
+    private readonly location = inject(Location);
 
     readonly clipboardSupported = this.clipboardImageService.isClipboardReadSupported();
 
@@ -155,10 +157,6 @@ export class RecipeNewAssistPageComponent {
     );
 
     private resolveInitialSource(): AiInputSource {
-        const fromQuery = this.route.snapshot.queryParamMap.get('source');
-        if (fromQuery === 'text' || fromQuery === 'image' || fromQuery === 'url') {
-            return fromQuery;
-        }
         return this.route.snapshot.paramMap?.get('id') != null
             ? 'variant_instruction'
             : 'text';
@@ -187,9 +185,6 @@ export class RecipeNewAssistPageComponent {
             this.readyImages().length >= AI_DRAFT_ANALYZING_HINT_MIN_IMAGES,
     );
 
-    /** Current valid URL from the URL input component */
-    readonly urlValue = signal<string | null>(null);
-
     /** Loading state during API call */
     readonly isLoading = signal<boolean>(false);
     readonly isDragOver = signal(false);
@@ -199,7 +194,7 @@ export class RecipeNewAssistPageComponent {
     readonly variantCountKnown = signal(true);
     readonly variantCount = signal<number | null>(null);
     readonly pageTitle = computed(() =>
-        this.isVariantAssist() ? 'Dodaj wariant przepisu (AI)' : 'Dodaj przepis (AI)',
+        this.isVariantAssist() ? 'Dodaj wariant przepisu (AI)' : 'Dodaj przepis',
     );
 
     /** Error message for display */
@@ -208,25 +203,40 @@ export class RecipeNewAssistPageComponent {
     /** Unprocessable entity reasons (422 response) */
     readonly unprocessableReasons = signal<string[]>([]);
 
-    readonly hasAiInput = computed(
+    readonly trimmedText = computed(() => this.text().trim());
+    readonly standaloneUrl = computed(() => {
+        const value = this.trimmedText();
+        if (!value || value.length > 2048) {
+            return null;
+        }
+        try {
+            const url = new URL(value);
+            return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname
+                ? value
+                : null;
+        } catch {
+            return null;
+        }
+    });
+    readonly urlValue = signal<string | null>(null);
+    readonly hasInput = computed(
         () =>
-            (this.source() === 'text' && this.text().trim().length > 0) ||
-            (this.source() === 'image' && this.readyImages().length > 0) ||
-            (this.source() === 'url' && this.urlValue() !== null) ||
-            (this.source() === 'variant_instruction' && this.instructionIsValid()) ||
-            (this.source() === 'web_search' && this.canUseWebSearch() && this.webSearchInstructionIsValid()),
+            (this.isVariantAssist() && this.instructionIsValid()) ||
+            (!this.isVariantAssist() &&
+                (this.trimmedText().length > 0 ||
+                    this.readyImages().length > 0 ||
+                    (this.source() === 'url' && this.urlValue() !== null))),
     );
+    readonly hasAiInput = this.hasInput;
 
     readonly isCreditsExhausted = computed(() => this.creditsService.isExhausted('draft'));
 
     readonly isNextDisabled = computed(
         () =>
             this.isLoading() ||
-            (this.source() === 'variant_instruction' && !this.instructionIsValid()) ||
-            (this.source() === 'web_search' && (!this.canUseWebSearch() || !this.webSearchInstructionIsValid())) ||
+            (this.isVariantAssist() && !this.instructionIsValid()) ||
             (this.source() === 'url' && this.urlValue() === null) ||
             this.isProcessingImages() ||
-            (this.source() === 'image' && this.readyImages().length === 0) ||
             (this.isVariantAssist() && (!this.variantCountKnown() || (this.variantCount() ?? 0) >= 10)) ||
             (this.hasAiInput() && this.isCreditsExhausted()),
     );
@@ -292,16 +302,17 @@ export class RecipeNewAssistPageComponent {
         }
     }
 
-    onUrlChange(url: string | null): void {
-        this.urlValue.set(url);
-        this.clearError();
-    }
-
     /**
      * Handle text input change
      */
     onTextChange(value: string): void {
         this.text.set(value);
+        this.webSearchInstruction.set(value);
+        this.clearError();
+    }
+
+    onUrlChange(url: string | null): void {
+        this.urlValue.set(url);
         this.clearError();
     }
 
@@ -320,7 +331,11 @@ export class RecipeNewAssistPageComponent {
      */
     @HostListener('paste', ['$event'])
     onPaste(event: ClipboardEvent): void {
-        if (this.source() !== 'image' || this.isLoading()) {
+        if (
+            this.source() === 'variant_instruction' ||
+            (this.isVariantAssist() && this.source() !== 'image') ||
+            this.isLoading()
+        ) {
             return;
         }
 
@@ -411,7 +426,11 @@ export class RecipeNewAssistPageComponent {
     }
 
     async onImageDrop(event: DragEvent): Promise<void> {
-        if (this.source() !== 'image' || this.isLoading()) {
+        if (
+            this.source() === 'variant_instruction' ||
+            (this.isVariantAssist() && this.source() !== 'image') ||
+            this.isLoading()
+        ) {
             return;
         }
 
@@ -427,7 +446,7 @@ export class RecipeNewAssistPageComponent {
     }
 
     private canHandleImageDrop(event: DragEvent): boolean {
-        return this.source() === 'image' && !this.isLoading() && this.hasDraggedFiles(event);
+        return !this.isVariantAssist() && !this.isLoading() && this.hasDraggedFiles(event);
     }
 
     private hasDraggedFiles(event: DragEvent): boolean {
@@ -445,7 +464,11 @@ export class RecipeNewAssistPageComponent {
     async onPasteFromClipboardClick(event: MouseEvent): Promise<void> {
         event.stopPropagation();
 
-        if (this.source() !== 'image' || this.isLoading() || !this.clipboardSupported) {
+        if (
+            (this.isVariantAssist() && this.source() !== 'image') ||
+            this.isLoading() ||
+            !this.clipboardSupported
+        ) {
             return;
         }
 
@@ -649,33 +672,26 @@ export class RecipeNewAssistPageComponent {
             return;
         }
         const currentSource = this.source();
-        if (currentSource === 'web_search') {
-            await this.submitWebSearch();
-            return;
-        }
         if (currentSource === 'variant_instruction' && !this.instructionIsValid()) {
             this.errorMessage.set(
                 'Instrukcja musi mieć od 3 do 500 znaków i zawierać co najmniej jedną literę.',
             );
             return;
         }
-        const hasText = currentSource === 'text' && this.text().trim().length > 0;
-        const hasImage = currentSource === 'image' && this.readyImages().length > 0;
-        const hasUrl = currentSource === 'url' && this.urlValue() !== null;
+        const hasText = !this.isVariantAssist() && this.trimmedText().length > 0;
+        const hasImage = this.readyImages().length > 0;
         const hasInstruction = currentSource === 'variant_instruction' && this.instructionIsValid();
 
-        if (currentSource === 'image' && (!hasImage || this.isProcessingImages())) {
+        if (!this.isVariantAssist() && this.isProcessingImages()) {
             return;
         }
 
-        if (!hasText && !hasImage && !hasUrl && !hasInstruction) {
-            this.draftStateService.clearDraft();
-            this.router.navigate(['/recipes/new']);
+        if (!hasText && !hasImage && !hasInstruction) {
             return;
         }
 
         if (
-            currentSource === 'image' &&
+            hasImage &&
             this.readyImages().reduce((total, item) => total + item.file!.size, 0) >
                 AI_DRAFT_MAX_TOTAL_IMAGES_BYTES
         ) {
@@ -716,10 +732,11 @@ export class RecipeNewAssistPageComponent {
         }
     }
 
-    private async submitWebSearch(): Promise<void> {
+    async onWebSearch(): Promise<void> {
         if (!this.canUseWebSearch() || this.isCreditsExhausted()) {
             return;
         }
+        this.webSearchInstruction.set(this.text());
         if (!this.webSearchInstructionIsValid()) {
             this.errorMessage.set(WEB_SEARCH_INSTRUCTION_ERROR);
             return;
@@ -800,14 +817,7 @@ export class RecipeNewAssistPageComponent {
                 language: 'pl',
             };
         }
-        if (this.source() === 'text') {
-            return {
-                source: 'text',
-                text: this.text().trim(),
-                output_format: 'pycha_recipe_draft_v1',
-                language: 'pl',
-            };
-        } else if (this.source() === 'image') {
+        if (this.readyImages().length > 0) {
             const images = await Promise.all(
                 this.readyImages().map(async (item) => ({
                     mime_type: item.file!.type as AiRecipeDraftImageMimeType,
@@ -815,19 +825,17 @@ export class RecipeNewAssistPageComponent {
                 })),
             );
 
-            return {
+            const request: AiRecipeDraftRequestDto = {
                 source: 'image',
                 images,
+                ...(this.trimmedText() ? { text: this.trimmedText() } : {}),
                 output_format: 'pycha_recipe_draft_v1',
                 language: 'pl',
             };
-        } else {
-            const url = this.urlValue();
-
-            if (!url) {
-                throw new Error('Wklej poprawny adres strony z przepisem.');
-            }
-
+            return request;
+        }
+        const url = this.isVariantAssist() ? this.urlValue() : this.standaloneUrl();
+        if (url) {
             return {
                 source: 'url',
                 url,
@@ -835,6 +843,12 @@ export class RecipeNewAssistPageComponent {
                 language: 'pl',
             };
         }
+        return {
+            source: 'text',
+            text: this.trimmedText(),
+            output_format: 'pycha_recipe_draft_v1',
+            language: 'pl',
+        };
     }
 
     /**
@@ -892,7 +906,19 @@ export class RecipeNewAssistPageComponent {
             this.router.navigate(['/recipes', this.route.snapshot.paramMap.get('id'), 'edit']);
             return;
         }
-        this.router.navigate(['/recipes/new/start']);
+        this.location.back();
+    }
+
+    onEmptyForm(): void {
+        if (this.isLoading()) {
+            return;
+        }
+        this.draftStateService.clearDraft();
+        this.clearAllImages();
+        this.text.set('');
+        this.webSearchInstruction.set('');
+        this.clearError();
+        void this.router.navigate(['/recipes/new']);
     }
 
     onUpgrade(): void {

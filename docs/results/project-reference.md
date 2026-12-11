@@ -1,6 +1,6 @@
 # PychaŚwiatowa — referencja wygenerowana z kodu
 
-Wygenerowano: 2026-12-09 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
+Wygenerowano: 2026-12-11 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
 Źródła: `shared/types/database.types.ts`, `supabase/functions`, `src/app/**/*.routes.ts`,
 `src/app/core/guards`, `supabase/migrations`. Wzorce ścieżek Edge Functions są wyciągnięte
 z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
@@ -29,7 +29,7 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 ### ai
 - pliki: ai.handlers.ts, ai.service.ts, ai.types.ts, ai-credits.handlers.ts, ai-credits.service.ts, ai-draft-images.ts, ai-draft-metadata.ts, ai-web-recipe-search.ts, index.ts
 - metody: GET, POST
-- wzorce ścieżek: `/\balt=["']([^"']*)["']/i` · `/\bsrc=["']([^"']+)["']/i` · `/^([\p{L}\p{N}]+)([\s:,.-]*)(.*)$/u` · `/^([\p{L}]+)(\s+)(.*)$/u` · `'/credits'` · `'/credits/'` · `'/recipes/draft'` · `'/recipes/draft/'` · `'/recipes/image'` · `'/recipes/image/'` · `'/recipes/normalized-ingredients'` · `'/recipes/normalized-ingredients/'` · `'/recipes/web-search-draft'` · `'/recipes/web-search-draft/'`
+- wzorce ścieżek: `/\balt=["']([^"']*)["']/i` · `/\bsrc=["']([^"']+)["']/i` · `/^([\p{L}\p{N}]+)([\s:,.-]*)(.*)$/u` · `/^([\p{L}]+)(\s+)(.*)$/u` · `/<html\b[^>]*?\blang\s*=\s*["']?([a-z]+)/i` · `'/credits'` · `'/credits/'` · `'/recipes/draft'` · `'/recipes/draft/'` · `'/recipes/image'` · `'/recipes/image/'` · `'/recipes/normalized-ingredients'` · `'/recipes/normalized-ingredients/'` · `'/recipes/web-search-draft'` · `'/recipes/web-search-draft/'`
 
 ### billing
 - pliki: billing.handlers.ts, billing.service.ts, billing.types.ts, index.ts

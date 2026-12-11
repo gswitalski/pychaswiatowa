@@ -23,10 +23,8 @@ export const recipesRoutes: Routes = [
             },
             {
                 path: 'start',
-                loadComponent: () =>
-                    import('./recipe-new-start/recipe-new-start-page.component').then(
-                        (m) => m.RecipeNewStartPageComponent
-                    ),
+                redirectTo: '/recipes/new/assist',
+                pathMatch: 'full',
                 data: { breadcrumb: 'Dodaj przepis' },
             },
             {
