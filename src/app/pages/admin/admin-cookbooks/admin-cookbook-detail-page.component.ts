@@ -13,6 +13,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
     AdminCookbookDetailsDto,
@@ -37,6 +38,7 @@ type PageState = 'loading' | 'ready' | 'error' | 'not-found';
         MatDialogModule,
         MatIconModule,
         MatProgressSpinnerModule,
+        MatSlideToggleModule,
         MatTooltipModule,
         RouterLink,
     ],
@@ -65,6 +67,13 @@ export class AdminCookbookDetailPageComponent implements OnInit {
     readonly coverImageLoadError = signal(false);
     readonly savingCoverRecipeId = signal<number | null>(null);
     readonly isSavingTitleColor = signal(false);
+    readonly editingField = signal<'title' | 'subtitle' | 'description' | null>(null);
+    readonly draftValue = signal('');
+    readonly isSavingField = signal(false);
+    readonly fieldError = signal<string | null>(null);
+    private fieldRequestVersion = 0;
+    private readonly savingFlags = new Set<'is_published' | 'is_promoted'>();
+    private readonly flagRequestVersions = new Map<string, number>();
 
     ngOnInit(): void {
         const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -111,6 +120,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
 
     openAddDialog(trigger: { focus: () => void }): void {
         if (this.pageState() !== 'ready') return;
+        this.cancelEditing();
         const ref = this.dialog.open(AdminCookbookRecipeDialogComponent, {
             width: 'min(720px, calc(100vw - 32px))',
             maxWidth: '100vw',
@@ -126,6 +136,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
 
     remove(recipe: AdminCookbookRecipeDto): void {
         if (this.deletingRecipeId() !== null) return;
+        this.cancelEditing();
         const ref = this.dialog.open(AdminCookbookConfirmDialogComponent, {
             width: 'min(480px, calc(100vw - 32px))',
             data: {
@@ -153,6 +164,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
     }
 
     move(recipe: AdminCookbookRecipeDto, direction: -1 | 1): void {
+        this.cancelEditing();
         const current = this.recipes();
         const index = current.indexOf(recipe);
         const target = index + direction;
@@ -163,6 +175,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
     }
 
     drop(event: CdkDragDrop<AdminCookbookRecipeDto[]>): void {
+        this.cancelEditing();
         if (event.previousIndex === event.currentIndex || this.isReordering()) return;
         const previous = this.recipes();
         const next = [...previous];
@@ -257,6 +270,121 @@ export class AdminCookbookDetailPageComponent implements OnInit {
             });
     }
 
+    startEditing(field: 'title' | 'subtitle' | 'description'): void {
+        const cookbook = this.cookbook();
+        if (this.pageState() !== 'ready' || !cookbook) return;
+        this.editingField.set(field);
+        this.draftValue.set(cookbook[field] ?? '');
+        this.fieldError.set(null);
+    }
+
+    cancelEditing(): void {
+        this.editingField.set(null);
+        this.draftValue.set('');
+        this.fieldError.set(null);
+    }
+
+    onDraftInput(event: Event): void {
+        this.draftValue.set((event.target as HTMLInputElement | HTMLTextAreaElement).value);
+    }
+
+    saveField(): void {
+        const field = this.editingField();
+        const cookbook = this.cookbook();
+        if (!field || !cookbook || this.isSavingField()) return;
+
+        const value = this.draftValue().trim();
+        const limit = field === 'title' ? 100 : field === 'subtitle' ? 150 : 500;
+        if (field === 'title' && !value) {
+            this.fieldError.set('Podaj tytuł.');
+            return;
+        }
+        if (value.length > limit) {
+            this.fieldError.set(
+                field === 'title'
+                    ? 'Tytuł może mieć najwyżej 100 znaków.'
+                    : field === 'subtitle'
+                        ? 'Podtytuł może mieć najwyżej 150 znaków.'
+                        : 'Opis może mieć najwyżej 500 znaków.'
+            );
+            return;
+        }
+
+        const version = ++this.fieldRequestVersion;
+        this.isSavingField.set(true);
+        this.fieldError.set(null);
+        this.api.updateCookbookField(this.cookbookId(), { field, value })
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (response) => {
+                    if (version !== this.fieldRequestVersion) return;
+                    this.cookbook.update((current) => current ? { ...current, [field]: response.data[field] } : current);
+                    this.isSavingField.set(false);
+                    this.cancelEditing();
+                },
+                error: (error: Error & { status?: number }) => {
+                    if (version !== this.fieldRequestVersion) return;
+                    this.isSavingField.set(false);
+                    if (error.status === 401) {
+                        this.router.navigate(['/login'], {
+                            queryParams: { returnUrl: `/admin/cookbooks/${this.cookbookId()}` },
+                        });
+                        return;
+                    }
+                    if (error.status === 403) {
+                        this.router.navigate(['/forbidden']);
+                        return;
+                    }
+                    this.fieldError.set(error.status === 409
+                        ? 'Książka o tym tytule już istnieje.'
+                        : error.status === 404
+                            ? 'Nie znaleziono książki.'
+                            : 'Nie udało się zapisać książki.');
+                },
+            });
+    }
+
+    isFlagSaving(flag: 'is_published' | 'is_promoted'): boolean {
+        return this.savingFlags.has(flag);
+    }
+
+    toggleFlag(flag: 'is_published' | 'is_promoted'): void {
+        const cookbook = this.cookbook();
+        if (!cookbook || this.savingFlags.has(flag)) return;
+        const previousValue = cookbook[flag];
+        const version = (this.flagRequestVersions.get(flag) ?? 0) + 1;
+        this.flagRequestVersions.set(flag, version);
+        this.savingFlags.add(flag);
+        this.cookbook.update((current) => current ? { ...current, [flag]: !previousValue } : current);
+        this.api.updateCookbookFlag(this.cookbookId(), { flag, value: !previousValue })
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (response) => {
+                    if (this.flagRequestVersions.get(flag) !== version) return;
+                    this.savingFlags.delete(flag);
+                    this.cookbook.update((current) => current ? { ...current, [flag]: response.data.value } : current);
+                },
+                error: (error: Error & { status?: number }) => {
+                    if (this.flagRequestVersions.get(flag) !== version) return;
+                    this.savingFlags.delete(flag);
+                    if (error.status === 401) {
+                        this.router.navigate(['/login'], {
+                            queryParams: { returnUrl: `/admin/cookbooks/${this.cookbookId()}` },
+                        });
+                        return;
+                    }
+                    if (error.status === 403) {
+                        this.router.navigate(['/forbidden']);
+                        return;
+                    }
+                    this.cookbook.update((current) => current ? { ...current, [flag]: previousValue } : current);
+                    this.message.set(error.status === 404
+                        ? 'Nie znaleziono książki.'
+                        : 'Nie udało się zmienić flagi.');
+                },
+            });
+    }
+
     canSetCover(recipe: AdminCookbookRecipeDto): boolean {
         return !recipe.is_deleted && recipe.is_public && !!recipe.image_path?.trim();
     }
@@ -280,6 +408,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
 
     setCover(recipe: AdminCookbookRecipeDto): void {
         if (!this.canSetCover(recipe) || this.savingCoverRecipeId() !== null) return;
+        this.cancelEditing();
         this.savingCoverRecipeId.set(recipe.recipe_id);
         this.message.set(null);
         this.api.setCookbookCover(this.cookbookId(), { recipe_id: recipe.recipe_id })

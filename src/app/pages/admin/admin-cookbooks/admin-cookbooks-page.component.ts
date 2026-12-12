@@ -8,9 +8,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router } from '@angular/router';
 import {
     AdminCookbookDto,
@@ -18,16 +18,13 @@ import {
     UpdateAdminCookbookFlagResponseDto,
 } from '../../../../../shared/contracts/types';
 import { AdminApiService } from '../../../core/services/admin-api.service';
-import {
-    AdminCookbookDialogComponent,
-    AdminCookbookDialogResult,
-} from './admin-cookbook-dialog.component';
+import { AdminCookbookDialogComponent } from './admin-cookbook-dialog.component';
 import { AdminCookbookDeleteDialogComponent } from './admin-cookbook-delete-dialog.component';
 
 @Component({
     selector: 'pych-admin-cookbooks-page',
     standalone: true,
-    imports: [MatButtonModule, MatCheckboxModule, MatDialogModule, MatIconModule],
+    imports: [MatButtonModule, MatDialogModule, MatIconModule, MatSlideToggleModule],
     templateUrl: './admin-cookbooks-page.component.html',
     styleUrl: './admin-cookbooks-page.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,7 +37,6 @@ export class AdminCookbooksPageComponent implements OnInit {
     private latestRequestId = 0;
     private readonly savingFlags = new Set<string>();
     private readonly flagRequestVersions = new Map<string, number>();
-    private readonly editingIds = new Set<number>();
     private readonly deletingIds = new Set<number>();
     private readonly deleteRequestVersions = new Map<number, number>();
 
@@ -65,40 +61,14 @@ export class AdminCookbooksPageComponent implements OnInit {
 
         dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((created) => {
             trigger.focus();
-            if (created) {
-                this.loadCookbooks();
+            if (typeof created === 'number') {
+                void this.router.navigate(['/admin/cookbooks', created]);
             }
         });
     }
 
-    openEditDialog(row: AdminCookbookDto, trigger: { focus: () => void }): void {
-        if (this.editingIds.has(row.id)) {
-            return;
-        }
-
-        this.editingIds.add(row.id);
-        const dialogRef = this.dialog.open(AdminCookbookDialogComponent, {
-            width: 'min(560px, calc(100vw - 32px))',
-            maxWidth: '100vw',
-            panelClass: 'admin-cookbook-dialog',
-            ariaLabel: `Edytuj książkę, ${row.title}`,
-            data: { cookbook: { ...row } },
-        });
-
-        dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((result: AdminCookbookDialogResult | undefined) => {
-            this.editingIds.delete(row.id);
-            trigger.focus();
-            if (result && typeof result === 'object' && 'cookbook' in result) {
-                this.rows.update((rows) =>
-                    rows.map((currentRow) => currentRow.id === row.id ? result.cookbook : currentRow)
-                );
-                return;
-            }
-            if (result && typeof result === 'object' && 'notFound' in result) {
-                this.saveErrorMessage.set('Nie znaleziono książki.');
-                this.loadCookbooks();
-            }
-        });
+    openCookbook(row: AdminCookbookDto): void {
+        void this.router.navigate(['/admin/cookbooks', row.id]);
     }
 
     openDeleteDialog(row: AdminCookbookDto, trigger: { focus: () => void }): void {
@@ -129,10 +99,6 @@ export class AdminCookbooksPageComponent implements OnInit {
                     this.handleDeleteError(error, row.id, version, trigger),
             });
         });
-    }
-
-    isEditing(id: number): boolean {
-        return this.editingIds.has(id);
     }
 
     isDeleting(id: number): boolean {

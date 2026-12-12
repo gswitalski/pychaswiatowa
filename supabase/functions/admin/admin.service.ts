@@ -32,10 +32,10 @@ import {
     type SetAdminCookbookCoverCommand,
     type SetAdminCookbookCoverResponseDto,
     type SortDirection,
-    type UpdateAdminCookbookCommand,
     type UpdateAdminCookbookColorCommand,
     type UpdateAdminCookbookColorResponseDto,
-    type UpdateAdminCookbookResponseDto,
+    type UpdateAdminCookbookFieldCommand,
+    type UpdateAdminCookbookFieldResponseDto,
     type UpdateAdminUserRoleResponseDto,
 } from "./admin.types.ts";
 
@@ -561,10 +561,11 @@ export async function createAdminCookbook(params: {
         .from("cookbooks")
         .insert({
             title: params.command.title,
-            description: params.command.description,
-            subtitle: params.command.subtitle,
-            is_published: params.command.is_published,
-            is_promoted: params.command.is_promoted,
+            description: "",
+            subtitle: "",
+            is_published: false,
+            is_promoted: false,
+            title_color: "#FFFFFF",
             created_by: params.adminUserId,
         })
         .select(ADMIN_COOKBOOK_SELECT)
@@ -597,22 +598,23 @@ export async function createAdminCookbook(params: {
     return { data: mapCookbookRow(data) };
 }
 
-export async function updateAdminCookbook(params: {
+const ADMIN_COOKBOOK_FIELD_COLUMNS = {
+    title: "title",
+    subtitle: "subtitle",
+    description: "description",
+} as const;
+
+export async function updateAdminCookbookField(params: {
     cookbookId: number;
-    command: UpdateAdminCookbookCommand;
+    command: UpdateAdminCookbookFieldCommand;
     client?: AdminCookbookClient;
-}): Promise<UpdateAdminCookbookResponseDto> {
+}): Promise<UpdateAdminCookbookFieldResponseDto> {
     const client = params.client ??
         (createServiceRoleClient() as unknown as AdminCookbookClient);
+    const column = ADMIN_COOKBOOK_FIELD_COLUMNS[params.command.field];
     const { data, error } = await client
         .from("cookbooks")
-        .update({
-            title: params.command.title,
-            description: params.command.description,
-            subtitle: params.command.subtitle,
-            is_published: params.command.is_published,
-            is_promoted: params.command.is_promoted,
-        })
+        .update({ [column]: params.command.value })
         .eq("id", params.cookbookId)
         .select(ADMIN_COOKBOOK_SELECT)
         .single();

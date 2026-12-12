@@ -13,7 +13,7 @@ import {
     searchAdminCookbookRecipes,
     setAdminCookbookCover,
     addAdminRecipeToCookbooks,
-    updateAdminCookbook,
+    updateAdminCookbookField,
     updateAdminCookbookColor,
 } from "./admin.service.ts";
 
@@ -68,6 +68,37 @@ Deno.test("returns complete cookbook list without audit author", async () => {
     assertEquals("created_by" in result.data[0], false);
 });
 
+Deno.test("PS-145 creates a cookbook with server defaults", async () => {
+    let inserted: Record<string, unknown> | null = null;
+    const query = {
+        insert: (values: Record<string, unknown>) => {
+            inserted = values;
+            return query;
+        },
+        select: () => query,
+        single: async () => ({ data: cookbook, error: null }),
+    };
+    const client = {
+        from: () => query,
+    } as unknown as AdminCookbookClient;
+
+    await createAdminCookbook({
+        adminUserId: "admin-id",
+        command: { title: "Zupy" },
+        client,
+    });
+
+    assertEquals(inserted, {
+        title: "Zupy",
+        description: "",
+        subtitle: "",
+        is_published: false,
+        is_promoted: false,
+        title_color: "#FFFFFF",
+        created_by: "admin-id",
+    });
+});
+
 Deno.test("maps unique title violation to conflict", async () => {
     await assertRejects(
         () =>
@@ -75,10 +106,6 @@ Deno.test("maps unique title violation to conflict", async () => {
                 adminUserId: "admin-id",
                 command: {
                     title: "Zupa",
-                    description: "",
-                    subtitle: "",
-                    is_published: false,
-                    is_promoted: false,
                 },
                 client: createClient({
                     data: null,
@@ -90,22 +117,16 @@ Deno.test("maps unique title violation to conflict", async () => {
     );
 });
 
-Deno.test("PS-134 updates four cookbook fields and returns the full DTO", async () => {
+Deno.test("PS-145 updates only the selected cookbook field", async () => {
     const updated = {
         ...cookbook,
         title: "Nowa nazwa",
-        description: "Opis",
-        is_published: false,
-        is_promoted: true,
     };
-    const result = await updateAdminCookbook({
+    const result = await updateAdminCookbookField({
         cookbookId: 4,
         command: {
-            title: "Nowa nazwa",
-            description: "Opis",
-            subtitle: "Na jesień",
-            is_published: false,
-            is_promoted: true,
+            field: "title",
+            value: "Nowa nazwa",
         },
         client: createClient({ data: updated, error: null }),
     });
@@ -113,17 +134,14 @@ Deno.test("PS-134 updates four cookbook fields and returns the full DTO", async 
     assertEquals("created_by" in result.data, false);
 });
 
-Deno.test("PS-134 maps update conflicts, not-found and database errors", async () => {
+Deno.test("PS-145 maps field update conflicts and not-found", async () => {
     await assertRejects(
         () =>
-            updateAdminCookbook({
+            updateAdminCookbookField({
                 cookbookId: 4,
                 command: {
-                    title: "Zupa",
-                    description: "",
-                    subtitle: "",
-                    is_published: false,
-                    is_promoted: false,
+                    field: "title",
+                    value: "Zupa",
                 },
                 client: createClient({
                     data: null,
@@ -135,14 +153,11 @@ Deno.test("PS-134 maps update conflicts, not-found and database errors", async (
     );
     await assertRejects(
         () =>
-            updateAdminCookbook({
+            updateAdminCookbookField({
                 cookbookId: 99,
                 command: {
-                    title: "Zupa",
-                    description: "",
-                    subtitle: "",
-                    is_published: false,
-                    is_promoted: false,
+                    field: "description",
+                    value: "Opis",
                 },
                 client: createClient({
                     data: null,
