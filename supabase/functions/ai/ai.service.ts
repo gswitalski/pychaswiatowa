@@ -6,6 +6,7 @@
 
 import { ApplicationError } from "../_shared/errors.ts";
 import { logger } from "../_shared/logger.ts";
+import { callGeminiImage as callSharedGeminiImage } from "../_shared/gemini-image.ts";
 import { encodeBase64 } from 'https://deno.land/std@0.224.0/encoding/base64.ts';
 import {
     getDraftApiTimeoutMs,
@@ -2617,7 +2618,7 @@ export async function generateRecipeImage(
         });
     }
 
-    const geminiResult = await callGeminiImageAPI(prompt, referenceImage);
+    const geminiResult = await callSharedGeminiImage(prompt, referenceImage);
     const imageBase64 = geminiResult.imageBase64;
     const imageMimeType = geminiResult.mimeType;
 

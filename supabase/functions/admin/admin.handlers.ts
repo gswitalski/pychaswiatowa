@@ -12,6 +12,10 @@ import {
 } from "./admin-ai-credits.handlers.ts";
 import { updateAdminCookbookFlag } from "./admin-cookbook-flags.service.ts";
 import {
+    generateAdminCookbookAiCover,
+    setAdminCookbookAiCover,
+} from "./admin-cookbook-ai-cover.service.ts";
+import {
     parseAdminCookbookFlagBody,
     type UpdateAdminCookbookFlagResponseDto,
 } from "./admin-cookbook-flags.types.ts";
@@ -22,6 +26,7 @@ import {
 } from "./admin-recipes.handlers.ts";
 import {
     addAdminCookbookRecipes,
+    addAdminRecipeToCookbooks,
     type AdminHealthDto,
     type AdminSummaryDto,
     createAdminCookbook,
@@ -32,23 +37,24 @@ import {
     getAdminHealth,
     getAdminSummary,
     getAdminUsers,
-    addAdminRecipeToCookbooks,
     removeAdminCookbookRecipe,
     reorderAdminCookbookRecipes,
     searchAdminCookbookRecipes,
     setAdminCookbookCover,
-    updateAdminCookbookField,
     updateAdminCookbookColor,
+    updateAdminCookbookField,
     updateUserRole,
 } from "./admin.service.ts";
 import {
     type AddAdminCookbookRecipesResponseDto,
     type AddAdminRecipeToCookbooksResponseDto,
     type CreateAdminCookbookResponseDto,
+    type GenerateAdminCookbookAiCoverResponseDto,
     type GetAdminCookbookDetailsResponseDto,
-    type GetAdminCookbooksResponseDto,
     type GetAdminCookbookRecipeTargetsResponseDto,
+    type GetAdminCookbooksResponseDto,
     type GetAdminUsersResponseDto,
+    parseAdminCookbookAiCoverBody,
     parseAdminCookbookCoverBody,
     parseAdminCookbookOrderBody,
     parseAdminCookbookRecipesBody,
@@ -58,9 +64,10 @@ import {
     parseAndValidateAdminCookbookFieldBody,
     parseAndValidateAdminUserRoleBody,
     type SearchAdminCookbookRecipesResponseDto,
+    type SetAdminCookbookAiCoverResponseDto,
     type SetAdminCookbookCoverResponseDto,
-    type UpdateAdminCookbookFieldResponseDto,
     type UpdateAdminCookbookColorResponseDto,
+    type UpdateAdminCookbookFieldResponseDto,
     type UpdateAdminUserRoleResponseDto,
     validateAdminCookbookId,
     validateAdminCookbookSearch,
@@ -267,10 +274,13 @@ export async function handlePatchAdminCookbookColor(
         const command = await parseAndValidateAdminCookbookColorBody(req);
         const response: UpdateAdminCookbookColorResponseDto =
             await updateAdminCookbookColor({ cookbookId, command });
-        logger.info("[admin] PATCH /admin/cookbooks/:id/title-color completed", {
-            userId,
-            cookbookId,
-        });
+        logger.info(
+            "[admin] PATCH /admin/cookbooks/:id/title-color completed",
+            {
+                userId,
+                cookbookId,
+            },
+        );
         return createSuccessResponse(response);
     } catch (error) {
         return handleError(error);
@@ -327,6 +337,37 @@ export async function handlePostAdminCookbookCover(
         const command = await parseAdminCookbookCoverBody(req);
         const data = await setAdminCookbookCover({ cookbookId, command });
         const response: SetAdminCookbookCoverResponseDto = data;
+        return createSuccessResponse(response);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+export async function handlePostAdminCookbookAiCoverGenerate(
+    req: Request,
+    rawCookbookId: string,
+): Promise<Response> {
+    try {
+        await requireAdminContext(req);
+        const cookbookId = validateAdminCookbookId(rawCookbookId);
+        const response: GenerateAdminCookbookAiCoverResponseDto =
+            await generateAdminCookbookAiCover({ cookbookId });
+        return createSuccessResponse(response);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+export async function handlePostAdminCookbookAiCover(
+    req: Request,
+    rawCookbookId: string,
+): Promise<Response> {
+    try {
+        await requireAdminContext(req);
+        const cookbookId = validateAdminCookbookId(rawCookbookId);
+        const command = await parseAdminCookbookAiCoverBody(req);
+        const response: SetAdminCookbookAiCoverResponseDto =
+            await setAdminCookbookAiCover({ cookbookId, command });
         return createSuccessResponse(response);
     } catch (error) {
         return handleError(error);
@@ -561,6 +602,32 @@ export async function adminRouter(req: Request): Promise<Response> {
         return createMethodNotAllowedResponse(method, "POST, OPTIONS");
     }
 
+    const cookbookAiCoverGenerateMatch = subPath.match(
+        /^\/cookbooks\/([^/]+)\/ai-cover\/generate$/,
+    );
+    if (cookbookAiCoverGenerateMatch) {
+        if (method === "POST") {
+            return handlePostAdminCookbookAiCoverGenerate(
+                req,
+                cookbookAiCoverGenerateMatch[1],
+            );
+        }
+        return createMethodNotAllowedResponse(method, "POST, OPTIONS");
+    }
+
+    const cookbookAiCoverMatch = subPath.match(
+        /^\/cookbooks\/([^/]+)\/ai-cover$/,
+    );
+    if (cookbookAiCoverMatch) {
+        if (method === "POST") {
+            return handlePostAdminCookbookAiCover(
+                req,
+                cookbookAiCoverMatch[1],
+            );
+        }
+        return createMethodNotAllowedResponse(method, "POST, OPTIONS");
+    }
+
     const cookbookOrderMatch = subPath.match(
         /^\/cookbooks\/([^/]+)\/recipes\/order$/,
     );
@@ -607,7 +674,10 @@ export async function adminRouter(req: Request): Promise<Response> {
             return handleGetAdminCookbookDetails(req, cookbookDetailsMatch[1]);
         }
         if (method === "PATCH") {
-            return createMethodNotAllowedResponse(method, "GET, DELETE, OPTIONS");
+            return createMethodNotAllowedResponse(
+                method,
+                "GET, DELETE, OPTIONS",
+            );
         }
         if (method === "DELETE") {
             return handleDeleteAdminCookbook(req, cookbookDetailsMatch[1]);

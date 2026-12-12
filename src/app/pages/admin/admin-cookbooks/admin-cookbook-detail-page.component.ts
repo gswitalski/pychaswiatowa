@@ -26,6 +26,10 @@ import {
     AdminCookbookRecipeDialogComponent,
     AdminCookbookRecipeDialogResult,
 } from './admin-cookbook-recipe-dialog.component';
+import {
+    AdminCookbookAiCoverDialogComponent,
+    AdminCookbookAiCoverDialogResult,
+} from './admin-cookbook-ai-cover-dialog.component';
 
 type PageState = 'loading' | 'ready' | 'error' | 'not-found';
 
@@ -67,6 +71,9 @@ export class AdminCookbookDetailPageComponent implements OnInit {
     readonly coverImageLoadError = signal(false);
     readonly savingCoverRecipeId = signal<number | null>(null);
     readonly isSavingTitleColor = signal(false);
+    readonly isGeneratingAiCover = signal(false);
+    readonly isSavingAiCover = signal(false);
+    readonly aiCoverError = signal<string | null>(null);
     readonly editingField = signal<'title' | 'subtitle' | 'description' | null>(null);
     readonly draftValue = signal('');
     readonly isSavingField = signal(false);
@@ -131,6 +138,33 @@ export class AdminCookbookDetailPageComponent implements OnInit {
             if (result?.added) {
                 this.load('Dodano przepisy.');
             }
+        });
+    }
+
+    openAiCoverDialog(trigger: { focus: () => void }): void {
+        if (this.pageState() !== 'ready' || !this.cookbook() || this.isGeneratingAiCover() || this.isSavingAiCover()) {
+            return;
+        }
+        this.cancelEditing();
+        this.aiCoverError.set(null);
+        this.isGeneratingAiCover.set(true);
+        const ref = this.dialog.open(AdminCookbookAiCoverDialogComponent, {
+            width: 'min(960px, calc(100vw - 32px))',
+            maxWidth: '100vw',
+            maxHeight: 'calc(100vh - 32px)',
+            disableClose: false,
+            data: { cookbookId: this.cookbookId(), cookbook: this.cookbook() },
+        });
+        ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((result: AdminCookbookAiCoverDialogResult | undefined) => {
+            setTimeout(() => trigger.focus());
+            this.isGeneratingAiCover.set(false);
+            this.isSavingAiCover.set(false);
+            if (!result?.cookbook) return;
+            this.cookbook.set(result.cookbook.cookbook);
+            this.recipes.set(result.cookbook.recipes);
+            this.imageLoadErrors.set(new Set());
+            this.coverImageLoadError.set(false);
+            this.message.set('Ustawiono okładkę książki.');
         });
     }
 

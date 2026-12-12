@@ -1033,7 +1033,32 @@ export interface SetAdminCookbookCoverCommand {
 export interface SetAdminCookbookCoverResponseDto {
     data: AdminCookbookDetailsDto;
 }
+export type AdminCookbookAiCoverMimeType =
+    | 'image/jpeg'
+    | 'image/png'
+    | 'image/webp';
 
+export interface AdminCookbookAiCoverImageDto {
+    mime_type: AdminCookbookAiCoverMimeType;
+    data_base64: string;
+}
+
+export interface GenerateAdminCookbookAiCoverRequestDto {}
+
+export interface GenerateAdminCookbookAiCoverResponseDto {
+    data: {
+        image: AdminCookbookAiCoverImageDto;
+    };
+}
+
+export interface SetAdminCookbookAiCoverCommand {
+    image: AdminCookbookAiCoverImageDto;
+    title_color: string;
+}
+
+export interface SetAdminCookbookAiCoverResponseDto {
+    data: AdminCookbookDetailsDto;
+}
 export interface GetAdminCookbookDetailsResponseDto {
     data: AdminCookbookDetailsDto;
 }

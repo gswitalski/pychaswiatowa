@@ -109,16 +109,28 @@
                 <p class="status-message" role="status" aria-live="polite">{{ message() }}</p>
             }
             @if (pageState() === 'ready') {
-                <label class="title-color-control">
-                    <span>Kolor tytułu i podtytułu</span>
-                    <input
-                        type="color"
-                        [value]="cookbook()?.title_color"
-                        [disabled]="isSavingTitleColor()"
-                        aria-label="Kolor tytułu i podtytułu"
-                        (change)="updateTitleColor($event)"
-                    />
-                </label>
+                <div class="cover-controls">
+                    <label class="title-color-control">
+                        <span>Kolor tytułu i podtytułu</span>
+                        <input
+                            type="color"
+                            [value]="cookbook()?.title_color"
+                            [disabled]="isSavingTitleColor()"
+                            aria-label="Kolor tytułu i podtytułu"
+                            (change)="updateTitleColor($event)"
+                        />
+                    </label>
+                    <button
+                        #aiCoverButton
+                        mat-stroked-button
+                        color="primary"
+                        type="button"
+                        [disabled]="isGeneratingAiCover() || isSavingAiCover()"
+                        (click)="openAiCoverDialog(aiCoverButton)"
+                    >
+                        Generuj okładkę AI
+                    </button>
+                </div>
             }
             @if (recipes().length === 0) {
                 <p class="status-message" role="status">Ta książka nie ma jeszcze przepisów.</p>

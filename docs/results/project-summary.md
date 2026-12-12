@@ -72,3 +72,4 @@ Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tyl
 `service_role`; inne funkcje admin/RPC z niepełnym `revoke` nie zostały zinwentaryzowane
 (osobne zgłoszenie bezpieczeństwa). Przyszłe migracje przebudowujące te funkcje muszą
 powtórzyć `revoke`.
+| PS-146 | Generowanie okładki książki przez AI (Nano Banana): podgląd i zatwierdzenie, kolor tytułu z canvasu (`POST /admin/cookbooks/{id}/ai-cover/generate`, `PUT /admin/cookbooks/{id}/ai-cover`) | zakończone | usunięcie starego pliku w Storage nie sprawdzone bezpośrednio |

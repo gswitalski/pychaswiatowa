@@ -22,6 +22,8 @@ import {
     UpdateAdminCookbookColorResponseDto,
     GetAdminCookbookRecipeTargetsResponseDto,
     AddAdminRecipeToCookbooksResponseDto,
+    GenerateAdminCookbookAiCoverResponseDto,
+    SetAdminCookbookAiCoverResponseDto,
 } from '../../../../shared/contracts/types';
 
 interface MockSupabaseService {
@@ -272,6 +274,64 @@ describe('AdminApiService', () => {
                 'admin/cookbooks/1/title-color',
                 { method: 'PATCH', body: { title_color: '#ABCDEF' } }
             );
+        });
+
+        it('generuje i zapisuje okładkę AI przez właściwe endpointy', async () => {
+            const generated: GenerateAdminCookbookAiCoverResponseDto = {
+                data: { image: { mime_type: 'image/png', data_base64: 'AAAA' } },
+            };
+            const saved: SetAdminCookbookAiCoverResponseDto = {
+                data: {
+                    cookbook: {
+                        ...createdResponse.data,
+                        title_color: '#FFFFFF',
+                        cover_image_path: 'cookbooks/1/cover.png',
+                        cover_recipe_id: null,
+                    },
+                    recipes: [],
+                },
+            };
+            mockSupabaseService.functions.invoke
+                .mockResolvedValueOnce({ data: generated, error: null })
+                .mockResolvedValueOnce({ data: saved, error: null });
+
+            await expect(firstValueFrom(service.generateAiCookbookCover(1))).resolves.toEqual(generated);
+            await expect(
+                firstValueFrom(service.saveAiCookbookCover(1, {
+                    image: generated.data.image,
+                    title_color: '#FFFFFF',
+                }))
+            ).resolves.toEqual(saved);
+            expect(mockSupabaseService.functions.invoke).toHaveBeenNthCalledWith(
+                1,
+                'admin/cookbooks/1/ai-cover/generate',
+                { method: 'POST', body: {} }
+            );
+            expect(mockSupabaseService.functions.invoke).toHaveBeenNthCalledWith(
+                2,
+                'admin/cookbooks/1/ai-cover',
+                {
+                    method: 'POST',
+                    body: { image: generated.data.image, title_color: '#FFFFFF' },
+                }
+            );
+
+            mockSupabaseService.functions.invoke.mockResolvedValueOnce({
+                data: null,
+                error: { message: 'Timeout', status: 504 },
+            });
+            await expect(firstValueFrom(service.generateAiCookbookCover(1))).rejects.toMatchObject({
+                message: 'Timeout',
+                status: 504,
+            });
+            mockSupabaseService.functions.invoke.mockResolvedValueOnce({
+                data: null,
+                error: { message: 'Forbidden', status: 403 },
+            });
+            await expect(firstValueFrom(service.saveAiCookbookCover(1, {
+                image: generated.data.image,
+                title_color: '#FFFFFF',
+            }))).rejects.toMatchObject({ status: 403 });
         });
     });
 

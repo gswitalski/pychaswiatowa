@@ -625,6 +625,9 @@ isOneToOne: false
               "author_username": string,"has_more": boolean,"id": number,"title": string,"variant_name": string
             }[]
                            },
+"admin_set_cookbook_ai_cover":
+{ Args: { "p_cookbook_id": number,"p_cover_image_path": string,"p_title_color": string }; Returns: Json
+                           },
 "admin_set_cookbook_cover":
 { Args: { "p_cookbook_id": number,"p_cover_image_path": string,"p_recipe_id": number }; Returns: Json
                            },

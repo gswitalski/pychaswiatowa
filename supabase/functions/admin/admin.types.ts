@@ -149,6 +149,31 @@ export interface SetAdminCookbookCoverResponseDto {
     data: AdminCookbookDetailsDto;
 }
 
+export type AdminCookbookAiCoverMimeType =
+    | "image/jpeg"
+    | "image/png"
+    | "image/webp";
+
+export interface AdminCookbookAiCoverImage {
+    mime_type: AdminCookbookAiCoverMimeType;
+    data_base64: string;
+}
+
+export interface SetAdminCookbookAiCoverCommand {
+    image: AdminCookbookAiCoverImage;
+    title_color: string;
+}
+
+export interface GenerateAdminCookbookAiCoverResponseDto {
+    data: {
+        image: AdminCookbookAiCoverImage;
+    };
+}
+
+export interface SetAdminCookbookAiCoverResponseDto {
+    data: AdminCookbookDetailsDto;
+}
+
 export interface GetAdminCookbookDetailsResponseDto {
     data: AdminCookbookDetailsDto;
 }
@@ -322,6 +347,40 @@ export const AdminCookbookOrderBodySchema = z.object({
 export const AdminCookbookCoverBodySchema = z.object({
     recipe_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 }).strict();
+
+const AdminCookbookAiCoverImageSchema = z.object({
+    mime_type: z.enum(["image/jpeg", "image/png", "image/webp"]),
+    data_base64: z.string().min(1),
+}).strict();
+
+export const AdminCookbookAiCoverBodySchema = z.object({
+    image: AdminCookbookAiCoverImageSchema,
+    title_color: z.string()
+        .regex(/^#[0-9A-Fa-f]{6}$/, "Kolor musi mieć format #RRGGBB.")
+        .transform((value) => value.toUpperCase()),
+}).strict();
+
+export async function parseAdminCookbookAiCoverBody(
+    req: Request,
+): Promise<SetAdminCookbookAiCoverCommand> {
+    let body: unknown;
+    try {
+        body = await req.json();
+    } catch {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Nieprawidłowe dane żądania.",
+        );
+    }
+    const result = AdminCookbookAiCoverBodySchema.safeParse(body);
+    if (!result.success) {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            result.error.issues[0]?.message ?? "Nieprawidłowa okładka.",
+        );
+    }
+    return result.data;
+}
 
 export const AdminRecipeToCookbooksBodySchema = z.object({
     recipe_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
