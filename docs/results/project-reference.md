@@ -22,7 +22,7 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 Ścieżka: `/functions/v1/{funkcja}`. Metody i wzorce wyciągnięte z kodu handlerów i `index.ts`.
 
 ### admin
-- pliki: admin.handlers.ts, admin.service.ts, admin.types.ts, admin-ai-credits.handlers.ts, admin-ai-credits.service.ts, admin-auth.ts, admin-cookbook-ai-cover.service.ts, admin-cookbook-flags.service.ts, admin-cookbook-flags.types.ts, admin-recipes.filters.ts, admin-recipes.handlers.ts, admin-recipes.rpc-guard.ts, admin-recipes.service.ts, admin-recipes.types.ts, index.ts
+- pliki: admin.handlers.ts, admin.service.ts, admin.types.ts, admin-ai-credits.handlers.ts, admin-ai-credits.service.ts, admin-auth.ts, admin-cookbook-ai-cover.service.ts, admin-cookbook-flags.service.ts, admin-cookbook-flags.types.ts, admin-cookbook-text.service.ts, admin-recipes.filters.ts, admin-recipes.handlers.ts, admin-recipes.rpc-guard.ts, admin-recipes.service.ts, admin-recipes.types.ts, index.ts
 - metody: n/d
 - wzorce ścieżek: `/(\.[a-z0-9]+)$/i` · `/\/admin(\/.*)?$/` · `/^\/cookbooks\/([^/]+)$/` · `/^\/users\/([^/]+)\/ai-credits$/` · `/^\/users\/([^/]+)\/role$/`
 
@@ -128,11 +128,11 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ## Strony (`src/app/pages`): admin, auth, checkout, collections, cookbooks, dashboard, explore, forbidden, landing, legal, login, pricing, recipes, register, settings, shopping
 
-## Migracje: 119 plików, ostatnie 5
+## Migracje: 120 plików, ostatnie 5
 
-- `20261206231500_ps133_admin_cookbook_recipe_image_path.sql`
 - `20261208230000_ps136_cookbook_covers.sql`
 - `20261209120000_ps137_cookbook_cover_title_subtitle_color.sql`
 - `20261211150000_ps141_add_recipe_to_cookbooks.sql`
 - `20261212210000_ps146_admin_cookbook_ai_cover.sql`
+- `20261212220000_ps147_admin_cookbook_texts.sql`
 

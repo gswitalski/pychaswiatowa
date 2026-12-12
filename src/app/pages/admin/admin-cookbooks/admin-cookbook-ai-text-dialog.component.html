@@ -1,0 +1,58 @@
+<h2 mat-dialog-title>Podtytuł i opis wygenerowane przez AI</h2>
+<mat-dialog-content class="dialog-content">
+    <p class="context">Książka: <strong>{{ data.title }}</strong></p>
+    @if (isGenerating()) {
+        <div class="loading" role="status" aria-live="polite">
+            <mat-spinner diameter="40"></mat-spinner>
+            <span>Generowanie podtytułu i opisu...</span>
+        </div>
+    } @else if (hasGenerated()) {
+        <label>
+            <span>Podtytuł</span>
+            <input
+                [value]="subtitle()"
+                maxlength="300"
+                [attr.aria-describedby]="'subtitle-help'"
+                [disabled]="isSaving()"
+                (input)="updateSubtitle($event)"
+            />
+            <span id="subtitle-help" class="counter" [class.invalid]="subtitleCount() > 150">
+                {{ subtitleCount() }}/150 znaków
+            </span>
+        </label>
+        <label>
+            <span>Opis</span>
+            <textarea
+                [value]="description()"
+                maxlength="1000"
+                rows="6"
+                [attr.aria-describedby]="'description-help'"
+                [disabled]="isSaving()"
+                (input)="updateDescription($event)"
+            ></textarea>
+            <span id="description-help" class="counter" [class.invalid]="descriptionCount() > 500">
+                {{ descriptionCount() }}/500 znaków
+            </span>
+        </label>
+        @if (subtitleCount() > 150) {
+            <p class="field-error" role="alert">Podtytuł może mieć najwyżej 150 znaków.</p>
+        }
+        @if (descriptionCount() > 500) {
+            <p class="field-error" role="alert">Opis może mieć najwyżej 500 znaków.</p>
+        }
+    }
+    @if (error()) {
+        <p class="error-message" role="alert" aria-live="assertive">{{ error() }}</p>
+    }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="close()" [disabled]="isSaving()">Anuluj</button>
+    @if (error() && !hasGenerated()) {
+        <button mat-stroked-button type="button" (click)="generate()" [disabled]="isGenerating() || isSaving()">
+            Spróbuj ponownie
+        </button>
+    }
+    <button mat-flat-button color="primary" type="button" (click)="save()" [disabled]="!canSave()">
+        {{ isSaving() ? 'Zapisywanie...' : 'Zapisz podtytuł i opis' }}
+    </button>
+</mat-dialog-actions>

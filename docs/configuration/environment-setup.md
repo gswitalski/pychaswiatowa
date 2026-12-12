@@ -30,9 +30,9 @@ Następnie wklej powyższe zmienne i zapisz plik.
 
 ### Zmienne wymagane dla AI Services
 
-Funkcje AI wymagają kluczy API do generowania draftów przepisów i obrazów:
-- **OpenAI API** - dla generowania draftów przepisów i normalizacji składników
-- **Gemini API** - dla generowania obrazów w obu trybach (`recipe_only` i `with_reference`)
+Funkcje Edge wymagają kluczy API do generowania tekstów i obrazów:
+- **OpenAI API** — generowanie szkiców przepisów, normalizacja składników i generowanie podtytułu oraz opisu książki w panelu administratora.
+- **Gemini API** — generowanie obrazów przepisów (`recipe_only` i `with_reference`) i okładek książek.
 
 #### Środowisko lokalne
 
@@ -45,11 +45,15 @@ GEMINI_API_KEY=AIza-your-gemini-api-key-here
 # OPENAI_MODEL=gpt-4o-mini
 ```
 
-Następnie uruchom funkcję z flagą `--env-file`:
+Po uruchomieniu lokalnego Supabase (`supabase start`) w osobnym terminalu
+uruchom funkcje Edge z tym plikiem i zostaw proces włączony:
 
 ```bash
-supabase functions serve ai --env-file ./supabase/.env.local
+supabase functions serve --env-file ./supabase/.env.local
 ```
+
+Samo `supabase start` nie wczytuje `supabase/.env.local`. Po zmianie tego
+pliku uruchom ponownie `supabase functions serve`.
 
 #### Środowisko produkcyjne (Supabase Cloud)
 

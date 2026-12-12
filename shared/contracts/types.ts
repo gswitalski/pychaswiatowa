@@ -1059,6 +1059,25 @@ export interface SetAdminCookbookAiCoverCommand {
 export interface SetAdminCookbookAiCoverResponseDto {
     data: AdminCookbookDetailsDto;
 }
+
+export interface GenerateAdminCookbookTextResponseDto {
+    data: {
+        subtitle: string;
+        description: string;
+    };
+}
+
+export interface UpdateAdminCookbookTextsCommand {
+    subtitle: string;
+    description: string;
+    expected_subtitle: string;
+    expected_description: string;
+}
+
+export interface UpdateAdminCookbookTextsResponseDto {
+    data: AdminCookbookDetailsDto;
+}
+
 export interface GetAdminCookbookDetailsResponseDto {
     data: AdminCookbookDetailsDto;
 }

@@ -24,6 +24,8 @@ import {
     AddAdminRecipeToCookbooksResponseDto,
     GenerateAdminCookbookAiCoverResponseDto,
     SetAdminCookbookAiCoverResponseDto,
+    GenerateAdminCookbookTextResponseDto,
+    UpdateAdminCookbookTextsResponseDto,
 } from '../../../../shared/contracts/types';
 
 interface MockSupabaseService {
@@ -332,6 +334,54 @@ describe('AdminApiService', () => {
                 image: generated.data.image,
                 title_color: '#FFFFFF',
             }))).rejects.toMatchObject({ status: 403 });
+        });
+
+        it('generuje i zapisuje tekst książki z bazowymi wartościami', async () => {
+            const generated: GenerateAdminCookbookTextResponseDto = {
+                data: { subtitle: 'Nowy podtytuł', description: 'Nowy opis' },
+            };
+            const saved: UpdateAdminCookbookTextsResponseDto = {
+                data: {
+                    cookbook: {
+                        ...createdResponse.data,
+                        subtitle: generated.data.subtitle,
+                        description: generated.data.description,
+                        title_color: '#000000',
+                        cover_image_path: null,
+                        cover_recipe_id: null,
+                    },
+                    recipes: [],
+                },
+            };
+            mockSupabaseService.functions.invoke
+                .mockResolvedValueOnce({ data: generated, error: null })
+                .mockResolvedValueOnce({ data: saved, error: null });
+
+            await expect(firstValueFrom(service.generateCookbookAiText(1))).resolves.toEqual(generated);
+            await expect(firstValueFrom(service.saveCookbookAiText(1, {
+                subtitle: '  dokładnie  ',
+                description: 'opis',
+                expected_subtitle: 'Stary podtytuł',
+                expected_description: 'Stary opis',
+            }))).resolves.toEqual(saved);
+            expect(mockSupabaseService.functions.invoke).toHaveBeenNthCalledWith(
+                1,
+                'admin/cookbooks/1/ai-text/generate',
+                { method: 'POST', body: {} }
+            );
+            expect(mockSupabaseService.functions.invoke).toHaveBeenNthCalledWith(
+                2,
+                'admin/cookbooks/1/ai-text',
+                {
+                    method: 'POST',
+                    body: {
+                        subtitle: '  dokładnie  ',
+                        description: 'opis',
+                        expected_subtitle: 'Stary podtytuł',
+                        expected_description: 'Stary opis',
+                    },
+                }
+            );
         });
     });
 

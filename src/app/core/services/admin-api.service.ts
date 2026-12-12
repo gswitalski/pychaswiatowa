@@ -26,6 +26,9 @@ import {
     GenerateAdminCookbookAiCoverResponseDto,
     SetAdminCookbookAiCoverCommand,
     SetAdminCookbookAiCoverResponseDto,
+    GenerateAdminCookbookTextResponseDto,
+    UpdateAdminCookbookTextsCommand,
+    UpdateAdminCookbookTextsResponseDto,
     UpdateAdminUserAiCreditsCommand,
     UpdateAdminUserAiCreditsResponseDto,
     UpdateAdminUserRoleResponseDto,
@@ -407,6 +410,25 @@ export class AdminApiService {
             `admin/cookbooks/${id}/ai-cover`,
             { method: 'POST', body: command },
             'Nie udało się zapisać okładki.'
+        );
+    }
+
+    generateCookbookAiText(id: number): Observable<GenerateAdminCookbookTextResponseDto> {
+        return this.invokeAdmin<GenerateAdminCookbookTextResponseDto>(
+            `admin/cookbooks/${id}/ai-text/generate`,
+            { method: 'POST', body: {} },
+            'Nie udało się wygenerować podtytułu i opisu.'
+        );
+    }
+
+    saveCookbookAiText(
+        id: number,
+        command: UpdateAdminCookbookTextsCommand
+    ): Observable<UpdateAdminCookbookTextsResponseDto> {
+        return this.invokeAdmin<UpdateAdminCookbookTextsResponseDto>(
+            `admin/cookbooks/${id}/ai-text`,
+            { method: 'POST', body: command },
+            'Nie udało się zapisać podtytułu i opisu.'
         );
     }
 
