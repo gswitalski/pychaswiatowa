@@ -11,6 +11,7 @@ import {
     GetPublicRecipesFeedQuery,
     GetTryRandomRecipesQuery,
 } from './public.types.ts';
+import type { CookbookIdParam } from './public.types.ts';
 import {
     decodeCursor,
     buildFiltersHash,
@@ -122,6 +123,253 @@ export async function getPromotedCookbooks(
         returnedCount: result.data.length,
     });
     return result;
+}
+
+export interface PublicCookbookRow {
+    id: number;
+    title: string;
+    subtitle: string;
+    description: string;
+    title_color: string;
+    cover_image_path: string | null;
+    is_published: boolean;
+    is_promoted: boolean;
+}
+
+export interface PublicCookbookRecipeRow {
+    id: number;
+    user_id: string;
+    name: string;
+    image_path: string | null;
+    category_id: number | null;
+    category_name: string | null;
+    recipe_family_id: string | null;
+    variant_name: string | null;
+    active_variant_count: number | null;
+    is_termorobot: boolean;
+    is_grill: boolean;
+    is_air_fryer: boolean;
+}
+
+export interface PublicCookbookRelationRow {
+    position: number;
+    recipe_id: number;
+}
+
+export interface PublicCookbookRecipeDto {
+    id: number;
+    name: string;
+    image_path: string | null;
+    category: { id: number; name: string } | null;
+    author: { id: string; username: string };
+    variant_name: string | null;
+    active_variant_count: number;
+    is_termorobot: boolean;
+    is_grill: boolean;
+    is_air_fryer: boolean;
+    is_owner: boolean;
+    in_my_collections: boolean;
+    is_favorite: boolean;
+}
+
+export interface PublicCookbookDetailDto {
+    id: number;
+    title: string;
+    subtitle: string;
+    description: string;
+    title_color: string;
+    cover_image_path: string;
+    recipes: PublicCookbookRecipeDto[];
+}
+
+export function qualifyPublicCookbook(
+    row: PublicCookbookRow | null,
+): PublicCookbookRow | null {
+    if (!row || !row.is_published || !row.is_promoted) {
+        return null;
+    }
+
+    const coverImagePath = row.cover_image_path?.trim();
+    if (!coverImagePath) {
+        return null;
+    }
+
+    return { ...row, cover_image_path: coverImagePath };
+}
+
+export function mapPublicCookbookRecipes(params: {
+    relations: PublicCookbookRelationRow[];
+    recipes: PublicCookbookRecipeRow[];
+    authors: Map<string, { id: string; username: string }>;
+    collectionRecipeIds: Set<number>;
+    favoriteRecipeIds: Set<number>;
+    userId: string | null;
+}): PublicCookbookRecipeDto[] {
+    const recipesById = new Map(params.recipes.map((recipe) => [recipe.id, recipe]));
+
+    return [...params.relations]
+        .sort((left, right) => left.position - right.position || left.recipe_id - right.recipe_id)
+        .flatMap((relation) => {
+            const recipe = recipesById.get(relation.recipe_id);
+            const author = recipe ? params.authors.get(recipe.user_id) : undefined;
+            if (!recipe || !author) {
+                return [];
+            }
+
+            const activeVariantCount = Math.max(
+                1,
+                Number(recipe.active_variant_count ?? 1),
+            );
+            return [{
+                id: recipe.id,
+                name: recipe.name,
+                image_path: recipe.image_path,
+                category: recipe.category_id !== null && recipe.category_name !== null
+                    ? { id: recipe.category_id, name: recipe.category_name }
+                    : null,
+                author,
+                variant_name: activeVariantCount > 1 ? recipe.variant_name?.trim() ?? null : null,
+                active_variant_count: activeVariantCount,
+                is_termorobot: Boolean(recipe.is_termorobot),
+                is_grill: Boolean(recipe.is_grill),
+                is_air_fryer: Boolean(recipe.is_air_fryer),
+                is_owner: params.userId !== null && recipe.user_id === params.userId,
+                in_my_collections: params.userId !== null
+                    && recipe.user_id !== params.userId
+                    && params.collectionRecipeIds.has(recipe.id),
+                is_favorite: params.userId !== null && params.favoriteRecipeIds.has(recipe.id),
+            }];
+        });
+}
+
+const PUBLIC_COOKBOOK_SELECT =
+    'id, title, subtitle, description, title_color, cover_image_path, is_published, is_promoted';
+const PUBLIC_COOKBOOK_RECIPE_SELECT =
+    'id, user_id, name, image_path, category_id, category_name, recipe_family_id, variant_name, active_variant_count, is_termorobot, is_grill, is_air_fryer';
+
+export async function getPublicCookbookById(
+    client: TypedSupabaseClient,
+    params: CookbookIdParam,
+    userId: string | null = null,
+): Promise<PublicCookbookDetailDto> {
+    const { data: cookbookData, error: cookbookError } = await client
+        .from('cookbooks')
+        .select(PUBLIC_COOKBOOK_SELECT)
+        .eq('id', params.id)
+        .eq('is_published', true)
+        .eq('is_promoted', true)
+        .single();
+
+    const cookbookPostgrestError = cookbookError as {
+        code: string;
+        message: string;
+    } | null;
+    if (cookbookPostgrestError?.code === 'PGRST116' || !cookbookData) {
+        throw new ApplicationError('NOT_FOUND', 'Cookbook not found or not publicly accessible');
+    }
+    if (cookbookPostgrestError) {
+        logger.error('Database error while fetching public cookbook', {
+            errorCode: cookbookPostgrestError.code,
+            errorMessage: cookbookPostgrestError.message,
+            cookbookId: params.id,
+        });
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch cookbook');
+    }
+
+    const cookbook = qualifyPublicCookbook(cookbookData as unknown as PublicCookbookRow);
+    if (!cookbook) {
+        throw new ApplicationError('NOT_FOUND', 'Cookbook not found or not publicly accessible');
+    }
+
+    const { data: relationData, error: relationError } = await client
+        .from('cookbook_recipes')
+        .select('position, recipe_id')
+        .eq('cookbook_id', params.id)
+        .order('position', { ascending: true })
+        .order('recipe_id', { ascending: true });
+    if (relationError) {
+        logger.error('Database error while fetching public cookbook contents', {
+            errorCode: relationError.code,
+            errorMessage: relationError.message,
+            cookbookId: params.id,
+        });
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch cookbook recipes');
+    }
+
+    const relations = (relationData ?? []) as unknown as PublicCookbookRelationRow[];
+    const recipeIds = relations.map((relation) => relation.recipe_id);
+    let recipeRows: PublicCookbookRecipeRow[] = [];
+    if (recipeIds.length > 0) {
+        const { data, error } = await client
+            .from('recipe_details')
+            .select(PUBLIC_COOKBOOK_RECIPE_SELECT)
+            .in('id', recipeIds)
+            .eq('visibility', 'PUBLIC')
+            .is('deleted_at', null);
+        if (error) {
+            logger.error('Database error while fetching public cookbook recipes', {
+                errorCode: error.code,
+                errorMessage: error.message,
+                cookbookId: params.id,
+            });
+            throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch cookbook recipes');
+        }
+        recipeRows = (data ?? []) as unknown as PublicCookbookRecipeRow[];
+    }
+
+    const userIds = [...new Set(recipeRows.map((recipe) => recipe.user_id))];
+    const authors = new Map<string, { id: string; username: string }>();
+    if (userIds.length > 0) {
+        const { data, error } = await client
+            .from('profiles')
+            .select('id, username')
+            .in('id', userIds);
+        if (error) {
+            throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch cookbook recipe authors');
+        }
+        for (const profile of (data ?? []) as Array<{ id: string; username: string }>) {
+            authors.set(profile.id, profile);
+        }
+    }
+
+    const recipeIdSet = new Set(recipeRows.map((recipe) => recipe.id));
+    const [collectionResults, flagsMap] = userId === null
+        ? [[], new Map<number, { is_favorite: boolean; is_want_to_try: boolean }>()] as const
+        : await Promise.all([
+            Promise.all([...recipeIdSet].map((recipeId) =>
+                getCollectionIdsForRecipe(client, recipeId, userId).then((ids) => ({
+                    recipeId,
+                    ids,
+                }))
+            )),
+            getRecipeFlagsMap(client, [...recipeIdSet], userId),
+        ]);
+    const collectionRecipeIds = new Set(
+        collectionResults.filter((result) => result.ids.length > 0).map((result) => result.recipeId),
+    );
+    const favoriteRecipeIds = new Set(
+        [...flagsMap.entries()]
+            .filter(([, flags]) => flags.is_favorite)
+            .map(([recipeId]) => recipeId),
+    );
+
+    const recipes = mapPublicCookbookRecipes({
+        relations,
+        recipes: recipeRows,
+        authors,
+        collectionRecipeIds,
+        favoriteRecipeIds,
+        userId,
+    });
+    return {
+        id: cookbook.id,
+        title: cookbook.title,
+        subtitle: cookbook.subtitle,
+        description: cookbook.description,
+        title_color: cookbook.title_color,
+        cover_image_path: cookbook.cover_image_path as string,
+        recipes,
+    };
 }
 
 /**

@@ -59,8 +59,9 @@ Używaj `rg -n "<fraza>"` i `Read` z `offset`/`limit`. Przy sprzeczności prawd�
 - `core` (serwisy, guardy, modele), `shared`, `layout`, `pages/{strona}`:
   `admin`, `auth`, `checkout`, `collections`, `dashboard`, `explore`,
   `forbidden`, `landing`, `legal`, `login`, `pricing`, `recipes`, `register`,
-  `settings`, `shopping`.
+  `settings`, `shopping`, `cookbooks`.
 - Panel: od PS-130 trasa `/admin/cookbooks` (lista i utworzenie pustej książki); od PS-131 `/admin/cookbooks/:id` (spis wariantów, dodawanie, usuwanie, kolejność); od PS-136 na tej stronie nagłówek pokazuje okładkę, a spis ma „Ustaw jako okładkę” / „Odśwież okładkę” (`POST /admin/cookbooks/:id/cover`). Ten sam guard co `/admin`.
+- Publiczna książka: od PS-144 trasa `/cookbooks/:id` (gość i zalogowany, ten sam komponent) czyta `GET /public/cookbooks/{id}` z funkcji `public`.
 - Trasy: `app.routes.ts`; guardy m.in. `authenticatedMatchGuard`,
   `usernameCompleteMatchGuard`, `adminRoleMatchGuard`, `premiumRoleMatchGuard`,
   `unsavedChangesGuard`. Layout: App Shell (Sidebar + Topbar), Bottom Bar

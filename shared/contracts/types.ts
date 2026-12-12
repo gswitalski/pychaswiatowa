@@ -252,6 +252,34 @@ export interface PublicPromotedCookbooksResponseDto {
     data: PublicPromotedCookbookDto[];
 }
 
+/** DTO for a single public cookbook and its currently public recipes. */
+export interface PublicCookbookDetailDto {
+    id: number;
+    title: string;
+    subtitle: string;
+    description: string;
+    title_color: string;
+    cover_image_path: string;
+    recipes: PublicCookbookRecipeDto[];
+}
+
+/** Recipe card DTO used by the public cookbook detail page. */
+export interface PublicCookbookRecipeDto {
+    id: number;
+    name: string;
+    image_path: string | null;
+    category: CategoryDto | null;
+    author: ProfileDto;
+    variant_name: string | null;
+    active_variant_count: number;
+    is_termorobot: boolean;
+    is_grill: boolean;
+    is_air_fryer: boolean;
+    is_owner: boolean;
+    in_my_collections: boolean;
+    is_favorite: boolean;
+}
+
 /**
  * DTO for detailed view of a single public recipe.
  * Used for anonymous access to full recipe details (no authentication required).

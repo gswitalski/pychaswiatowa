@@ -65,6 +65,7 @@ summary bez ponownej weryfikacji);
 | PS-139 | Jeden ekran dodawania przepisu: tekst i zdjęcia naraz, adres z treści, wskazówka do analizy obrazu, wyszukiwanie administratora osobnym przyciskiem | zakończone | — |
 | PS-141 | Dodawanie publicznego przepisu do książek z widoku przepisu (tylko administrator) | zakończone | — |
 | PS-143 | Promowane książki kucharskie na stronie głównej (do 8 okładek, `GET /public/cookbooks/promoted`) | zakończone | — |
+| PS-144 | Widok publicznej książki kucharskiej (`GET /public/cookbooks/{id}`, trasa `/cookbooks/:id`) | zakończone | — |
 
 Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tylko dla
 `service_role`; inne funkcje admin/RPC z niepełnym `revoke` nie zostały zinwentaryzowane

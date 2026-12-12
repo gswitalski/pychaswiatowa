@@ -1,0 +1,137 @@
+.cookbook-detail {
+    padding: 2rem 1rem 4rem;
+}
+
+.cookbook-detail__content {
+    width: min(100%, 1400px);
+    margin: 0 auto;
+}
+
+.cookbook-detail__header {
+    display: grid;
+    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+    gap: clamp(2rem, 6vw, 6rem);
+    align-items: start;
+    margin-bottom: 3rem;
+}
+
+.cookbook-detail__cover {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--mat-sys-surface-container-high);
+}
+
+.cookbook-detail__cover img,
+.cookbook-detail__cover-fallback {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cookbook-detail__cover-fallback {
+    display: grid;
+    place-items: center;
+    color: var(--mat-sys-primary);
+}
+
+.cookbook-detail__cover-fallback mat-icon {
+    width: 4rem;
+    height: 4rem;
+    font-size: 4rem;
+}
+
+.cookbook-detail__cover-text {
+    position: absolute;
+    top: 1rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    overflow: hidden;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+.cookbook-detail__cover-text span,
+.cookbook-detail__cover-text small {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+}
+
+.cookbook-detail__cover-text span {
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 1.2;
+    -webkit-line-clamp: 3;
+}
+
+.cookbook-detail__cover-text small {
+    font-size: 1rem;
+    line-height: 1.3;
+    -webkit-line-clamp: 2;
+}
+
+.cookbook-detail__intro h1 {
+    margin: 0;
+    color: var(--mat-sys-on-surface);
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    line-height: 1;
+}
+
+.cookbook-detail__intro p {
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 1.1rem;
+    line-height: 1.6;
+}
+
+.cookbook-detail__subtitle {
+    font-size: 1.35rem !important;
+}
+
+.cookbook-detail h2 {
+    margin: 0 0 1.5rem;
+}
+
+.cookbook-detail__recipes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1.5rem;
+}
+
+.cookbook-detail__state {
+    display: grid;
+    min-height: 40vh;
+    place-content: center;
+    gap: 1rem;
+    text-align: center;
+}
+
+.cookbook-detail__empty {
+    color: var(--mat-sys-on-surface-variant);
+}
+
+@media (max-width: 599px) {
+    .cookbook-detail {
+        padding-top: 1rem;
+    }
+
+    .cookbook-detail__header {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .cookbook-detail__cover {
+        width: min(100%, 240px);
+        align-self: center;
+    }
+
+    .cookbook-detail__recipes {
+        grid-template-columns: 1fr;
+    }
+}

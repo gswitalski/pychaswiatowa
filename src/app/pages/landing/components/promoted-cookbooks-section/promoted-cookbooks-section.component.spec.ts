@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { RouterTestingModule } from '@angular/router/testing';
 import {
     BrowserDynamicTestingModule,
     platformBrowserDynamicTesting,
@@ -27,7 +28,7 @@ describe('PromotedCookbooksSectionComponent', () => {
         getPublicUrl.mockImplementation((path: string) => ({ data: { publicUrl: `https://cdn/${path}` } }));
 
         await TestBed.configureTestingModule({
-            imports: [PromotedCookbooksSectionComponent],
+            imports: [PromotedCookbooksSectionComponent, RouterTestingModule],
             providers: [
                 {
                     provide: SupabaseService,
@@ -69,7 +70,10 @@ describe('PromotedCookbooksSectionComponent', () => {
         expect(element.textContent).toContain('Na każdy dzień');
         expect(element.textContent.indexOf('Smaki lata')).toBeLessThan(element.textContent.indexOf('Druga'));
         expect(element.querySelector('img')?.getAttribute('src')).toBe('https://cdn/covers/summer.webp');
-        expect(element.querySelectorAll('a').length).toBe(0);
+        const links = element.querySelectorAll('a.promoted-cookbook-card');
+        expect(links.length).toBe(2);
+        expect(links[0].getAttribute('href')).toBe('/cookbooks/1');
+        expect(links[0].getAttribute('aria-label')).toBe('Smaki lata');
     });
 
     it('pomija pusty podtytuł i wyświetla fallback tylko dla uszkodzonej okładki', () => {
@@ -117,7 +121,7 @@ describe('PromotedCookbooksSectionComponent', () => {
         expect(styles).toMatch(
             /\.promoted-cookbooks__wide,\s+\.promoted-cookbooks__wide:has\(> :nth-child\(3\)\),\s+\.promoted-cookbooks__wide:has\(> :nth-child\(4\)\)/,
         );
-        expect(element.querySelectorAll('a').length).toBe(0);
+        expect(element.querySelectorAll('a.promoted-cookbook-card').length).toBe(1);
     });
 
     it('przewija wyłącznie po wywołaniu strzałki i aktualizuje kierunki', () => {
