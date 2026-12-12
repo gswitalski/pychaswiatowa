@@ -174,3 +174,23 @@ Deno.test("PS-146 AI cover routes require admin context and expose POST only", a
     assertEquals(unsupported.status, 405);
     assertEquals(unsupported.headers.get("Allow"), "POST, OPTIONS");
 });
+
+Deno.test("PS-147 AI text routes require admin context", async () => {
+    const generate = await adminRouter(
+        new Request(
+            "http://localhost/admin/cookbooks/4/ai-text/generate",
+            { method: "POST", body: "{}" },
+        ),
+    );
+    const save = await adminRouter(
+        new Request("http://localhost/admin/cookbooks/4/ai-text", {
+            method: "POST",
+            body: JSON.stringify({}),
+        }),
+    );
+
+    assertEquals(generate.status, 401);
+    assertEquals(save.status, 401);
+    assertEquals((await generate.json()).code, "UNAUTHORIZED");
+    assertEquals((await save.json()).code, "UNAUTHORIZED");
+});

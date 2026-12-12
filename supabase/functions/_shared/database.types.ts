@@ -631,6 +631,9 @@ isOneToOne: false
 "admin_set_cookbook_cover":
 { Args: { "p_cookbook_id": number,"p_cover_image_path": string,"p_recipe_id": number }; Returns: Json
                            },
+"admin_update_cookbook_texts":
+{ Args: { "p_cookbook_id": number,"p_description": string,"p_expected_description": string,"p_expected_subtitle": string,"p_subtitle": string }; Returns: Json
+                           },
 "admin_update_user_role":
 { Args: { "p_actor_user_id": string,"p_new_role": string,"p_target_user_id": string }; Returns: {
               "created_at": string,"id": string,"last_sign_in_at": string,"login": string,"recipes_count": number,"role": string,"username": string

@@ -30,6 +30,10 @@ import {
     AdminCookbookAiCoverDialogComponent,
     AdminCookbookAiCoverDialogResult,
 } from './admin-cookbook-ai-cover-dialog.component';
+import {
+    AdminCookbookAiTextDialogComponent,
+    AdminCookbookAiTextDialogResult,
+} from './admin-cookbook-ai-text-dialog.component';
 
 type PageState = 'loading' | 'ready' | 'error' | 'not-found';
 
@@ -74,6 +78,7 @@ export class AdminCookbookDetailPageComponent implements OnInit {
     readonly isGeneratingAiCover = signal(false);
     readonly isSavingAiCover = signal(false);
     readonly aiCoverError = signal<string | null>(null);
+    readonly isGeneratingAiText = signal(false);
     readonly editingField = signal<'title' | 'subtitle' | 'description' | null>(null);
     readonly draftValue = signal('');
     readonly isSavingField = signal(false);
@@ -165,6 +170,41 @@ export class AdminCookbookDetailPageComponent implements OnInit {
             this.imageLoadErrors.set(new Set());
             this.coverImageLoadError.set(false);
             this.message.set('Ustawiono okładkę książki.');
+        });
+    }
+
+    openAiTextDialog(trigger: { focus: () => void }): void {
+        const cookbook = this.cookbook();
+        if (
+            this.pageState() !== 'ready'
+            || !cookbook
+            || this.editingField() !== null
+            || this.isSavingField()
+            || this.isGeneratingAiText()
+        ) {
+            return;
+        }
+        this.isGeneratingAiText.set(true);
+        const ref = this.dialog.open(AdminCookbookAiTextDialogComponent, {
+            width: 'min(680px, calc(100vw - 32px))',
+            maxWidth: '100vw',
+            maxHeight: 'calc(100vh - 32px)',
+            data: {
+                cookbookId: this.cookbookId(),
+                title: cookbook.title,
+                subtitle: cookbook.subtitle,
+                description: cookbook.description,
+            },
+        });
+        ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((result: AdminCookbookAiTextDialogResult | undefined) => {
+            setTimeout(() => trigger.focus());
+            this.isGeneratingAiText.set(false);
+            if (!result?.cookbook) return;
+            this.cookbook.set(result.cookbook.cookbook);
+            this.recipes.set(result.cookbook.recipes);
+            this.imageLoadErrors.set(new Set());
+            this.coverImageLoadError.set(false);
+            this.message.set('Zapisano podtytuł i opis książki.');
         });
     }
 

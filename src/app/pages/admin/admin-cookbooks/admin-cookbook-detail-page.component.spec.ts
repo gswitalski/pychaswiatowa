@@ -85,6 +85,8 @@ describe('AdminCookbookDetailPageComponent', () => {
             setCookbookCover: vi.fn().mockReturnValue(of({
                 data: { cookbook, recipes: [recipe(1), recipe(2)] },
             })),
+            generateCookbookAiText: vi.fn(),
+            saveCookbookAiText: vi.fn(),
         };
         router = {
             navigate: vi.fn(),
@@ -571,5 +573,33 @@ describe('AdminCookbookDetailPageComponent', () => {
         expect(api.updateCookbookField).not.toHaveBeenCalled();
         expect(fixture.componentInstance.fieldError()).toBe('Opis może mieć najwyżej 500 znaków.');
         expect(fixture.componentInstance.editingField()).toBe('description');
+    });
+
+    it('otwiera generator tekstu tylko poza aktywną edycją i odświeża książkę po zapisie', () => {
+        const updatedCookbook = { ...cookbook, subtitle: 'Nowy podtytuł', description: 'Nowy opis' };
+        const fixture = createComponent();
+        const trigger = { focus: vi.fn() };
+        fixture.componentInstance.startEditing('description');
+        fixture.componentInstance.openAiTextDialog(trigger);
+        expect(dialog.open).not.toHaveBeenCalled();
+
+        fixture.componentInstance.cancelEditing();
+        fixture.componentInstance.openAiTextDialog(trigger);
+        expect(dialog.open).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                data: {
+                    cookbookId: 7,
+                    title: 'Zupy',
+                    subtitle: 'Domowe smaki',
+                    description: 'Domowe przepisy',
+                },
+            })
+        );
+        afterClosed.next({
+            cookbook: { cookbook: updatedCookbook, recipes: [recipe(1)] },
+        });
+        expect(fixture.componentInstance.cookbook()?.subtitle).toBe('Nowy podtytuł');
+        expect(fixture.componentInstance.recipes()).toHaveLength(1);
     });
 });

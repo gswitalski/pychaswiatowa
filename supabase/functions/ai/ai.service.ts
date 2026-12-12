@@ -1075,7 +1075,7 @@ function parseOpenAiJsonContent(content: unknown): unknown {
     }
 }
 
-async function callOpenAI(
+export async function callOpenAI(
     messages: Array<
         {
             role: string;
@@ -1086,6 +1086,7 @@ async function callOpenAI(
     >,
     timeoutMs = API_TIMEOUT_MS,
     requestSignal?: AbortSignal,
+    options: { suppressDataLogging?: boolean } = {},
 ): Promise<unknown> {
     const apiKey = Deno.env.get("OPENAI_API_KEY");
 
@@ -1125,7 +1126,9 @@ async function callOpenAI(
             const errorBody = await response.text();
             logger.error("OpenAI API error", {
                 status: response.status,
-                body: errorBody.substring(0, 500),
+                ...(options.suppressDataLogging
+                    ? {}
+                    : { body: errorBody.substring(0, 500) }),
             });
 
             if (response.status === 429) {
@@ -1145,7 +1148,10 @@ async function callOpenAI(
         const content = data.choices?.[0]?.message?.content;
 
         if (!content) {
-            logger.error("Empty response from OpenAI", { data });
+            logger.error("Empty response from OpenAI", {
+                hasChoices: Array.isArray(data.choices),
+                choiceCount: Array.isArray(data.choices) ? data.choices.length : 0,
+            });
             throw new ApplicationError(
                 "INTERNAL_ERROR",
                 "AI service returned empty response",
@@ -1157,7 +1163,9 @@ async function callOpenAI(
             return parseOpenAiJsonContent(content);
         } catch {
             logger.error("Failed to parse OpenAI response as JSON", {
-                content: String(content).substring(0, 500),
+                ...(options.suppressDataLogging
+                    ? {}
+                    : { content: String(content).substring(0, 500) }),
             });
             throw new ApplicationError(
                 "INTERNAL_ERROR",

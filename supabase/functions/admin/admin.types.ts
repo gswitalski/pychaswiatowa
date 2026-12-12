@@ -174,6 +174,24 @@ export interface SetAdminCookbookAiCoverResponseDto {
     data: AdminCookbookDetailsDto;
 }
 
+export interface GenerateAdminCookbookTextResponseDto {
+    data: {
+        subtitle: string;
+        description: string;
+    };
+}
+
+export interface UpdateAdminCookbookTextsCommand {
+    subtitle: string;
+    description: string;
+    expected_subtitle: string;
+    expected_description: string;
+}
+
+export interface UpdateAdminCookbookTextsResponseDto {
+    data: AdminCookbookDetailsDto;
+}
+
 export interface GetAdminCookbookDetailsResponseDto {
     data: AdminCookbookDetailsDto;
 }
@@ -315,6 +333,19 @@ export const AdminCookbookColorBodySchema = z.object({
     title_color: z.string()
         .regex(/^#[0-9A-Fa-f]{6}$/, "Kolor musi mieć format #RRGGBB.")
         .transform((value) => value.toUpperCase()),
+}).strict();
+
+export const AdminCookbookTextsBodySchema = z.object({
+    subtitle: z.string().trim().max(
+        150,
+        "Podtytuł może mieć najwyżej 150 znaków.",
+    ),
+    description: z.string().trim().max(
+        500,
+        "Opis może mieć najwyżej 500 znaków.",
+    ),
+    expected_subtitle: z.string(),
+    expected_description: z.string(),
 }).strict();
 
 export const AdminCookbookIdSchema = z.string()
@@ -490,6 +521,28 @@ export async function parseAdminCookbookCoverBody(
             "VALIDATION_ERROR",
             result.error.issues[0]?.message ??
                 "Nieprawidłowy identyfikator przepisu.",
+        );
+    }
+    return result.data;
+}
+
+export async function parseAdminCookbookTextsBody(
+    req: Request,
+): Promise<UpdateAdminCookbookTextsCommand> {
+    let body: unknown;
+    try {
+        body = await req.json();
+    } catch {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            "Nieprawidłowe dane żądania.",
+        );
+    }
+    const result = AdminCookbookTextsBodySchema.safeParse(body);
+    if (!result.success) {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            result.error.issues[0]?.message ?? "Nieprawidłowe teksty książki.",
         );
     }
     return result.data;

@@ -130,6 +130,16 @@
                     >
                         Generuj okładkę AI
                     </button>
+                    <button
+                        #aiTextButton
+                        mat-stroked-button
+                        color="primary"
+                        type="button"
+                        [disabled]="isGeneratingAiText() || editingField() !== null || isSavingField()"
+                        (click)="openAiTextDialog(aiTextButton)"
+                    >
+                        Generuj podtytuł i opis AI
+                    </button>
                 </div>
             }
             @if (recipes().length === 0) {
