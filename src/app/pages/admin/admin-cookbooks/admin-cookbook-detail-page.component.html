@@ -6,6 +6,13 @@
 
     @if (pageState() === 'not-found') {
         <div class="status-message" role="alert">Nie znaleziono książki.</div>
+    } @else if (pageState() === 'loading') {
+        <p class="status-message" role="status">Ładowanie książki...</p>
+    } @else if (pageState() === 'error') {
+        <div class="status-message error-message" role="alert">
+            <p>Nie udało się wczytać książki.</p>
+            <button mat-stroked-button type="button" (click)="load()">Ponów</button>
+        </div>
     } @else {
         <header class="page-header">
             @if (coverImageUrl(); as coverUrl) {
@@ -31,33 +38,59 @@
                 </div>
             }
             <div>
-                <h1
-                    id="cookbook-detail-title"
-                    [class.visually-hidden]="!!coverImageUrl() || hasCoverImage()"
-                >{{ cookbook()?.title ?? 'Książka kucharska' }}</h1>
-                @if (cookbook()) {
-                    <div class="flags" aria-label="Flagi książki">
-                        <span
-                            class="flag"
-                            [class.flag-on]="cookbook()?.is_published"
-                            [attr.aria-label]="cookbook()?.is_published ? 'Książka jest opublikowana' : 'Książka jest szkicem'"
-                        >
-                            <mat-icon aria-hidden="true">{{ cookbook()?.is_published ? 'public' : 'public_off' }}</mat-icon>
-                            Opublikowana
-                        </span>
-                        <span
-                            class="flag"
-                            [class.flag-on]="cookbook()?.is_promoted"
-                            [attr.aria-label]="cookbook()?.is_promoted ? 'Książka jest promowana' : 'Książka nie jest promowana'"
-                        >
-                            <mat-icon aria-hidden="true">{{ cookbook()?.is_promoted ? 'star' : 'star_border' }}</mat-icon>
-                            Promowana
-                        </span>
+                <h1 id="cookbook-detail-title" class="visually-hidden">{{ cookbook()?.title }}</h1>
+                @if (editingField() === 'title') {
+                    <div class="inline-editor" [attr.aria-busy]="isSavingField()">
+                        <input [value]="draftValue()" maxlength="100" aria-label="Edytuj tytuł" (input)="onDraftInput($event)" (keydown.enter)="saveField()" (keydown.escape)="cancelEditing()" />
+                        <div class="inline-actions">
+                            <button class="inline-action inline-confirm" type="button" aria-label="Zatwierdź tytuł" [disabled]="isSavingField()" (click)="saveField()">
+                                <mat-icon aria-hidden="true">check</mat-icon>
+                            </button>
+                            <button class="inline-action inline-cancel" type="button" aria-label="Anuluj edycję tytułu" [disabled]="isSavingField()" (click)="cancelEditing()">
+                                <mat-icon aria-hidden="true">close</mat-icon>
+                            </button>
+                        </div>
                     </div>
+                } @else {
+                    <button class="field-value title-value" type="button" aria-label="Edytuj tytuł" (click)="startEditing('title')">{{ cookbook()?.title }}</button>
                 }
-                @if (cookbook()?.description) {
-                    <p class="description">{{ cookbook()?.description }}</p>
+                @if (editingField() === 'subtitle') {
+                    <div class="inline-editor" [attr.aria-busy]="isSavingField()">
+                        <input [value]="draftValue()" maxlength="150" aria-label="Edytuj podtytuł" (input)="onDraftInput($event)" (keydown.enter)="saveField()" (keydown.escape)="cancelEditing()" />
+                        <div class="inline-actions">
+                            <button class="inline-action inline-confirm" type="button" aria-label="Zatwierdź podtytuł" [disabled]="isSavingField()" (click)="saveField()">
+                                <mat-icon aria-hidden="true">check</mat-icon>
+                            </button>
+                            <button class="inline-action inline-cancel" type="button" aria-label="Anuluj edycję podtytułu" [disabled]="isSavingField()" (click)="cancelEditing()">
+                                <mat-icon aria-hidden="true">close</mat-icon>
+                            </button>
+                        </div>
+                    </div>
+                } @else {
+                    <button class="field-value" type="button" [attr.aria-label]="cookbook()?.subtitle ? 'Edytuj podtytuł' : 'Dodaj podtytuł'" (click)="startEditing('subtitle')">{{ cookbook()?.subtitle || 'Dodaj podtytuł' }}</button>
                 }
+                @if (editingField() === 'description') {
+                    <div class="inline-editor" [attr.aria-busy]="isSavingField()">
+                        <textarea [value]="draftValue()" maxlength="500" rows="3" aria-label="Edytuj opis" (input)="onDraftInput($event)" (keydown.escape)="cancelEditing()"></textarea>
+                        <div class="inline-actions">
+                            <button class="inline-action inline-confirm" type="button" aria-label="Zatwierdź opis" [disabled]="isSavingField()" (click)="saveField()">
+                                <mat-icon aria-hidden="true">check</mat-icon>
+                            </button>
+                            <button class="inline-action inline-cancel" type="button" aria-label="Anuluj edycję opisu" [disabled]="isSavingField()" (click)="cancelEditing()">
+                                <mat-icon aria-hidden="true">close</mat-icon>
+                            </button>
+                        </div>
+                    </div>
+                } @else {
+                    <button class="field-value description" type="button" [attr.aria-label]="cookbook()?.description ? 'Edytuj opis' : 'Dodaj opis'" (click)="startEditing('description')">{{ cookbook()?.description || 'Dodaj opis' }}</button>
+                }
+                @if (fieldError()) {
+                    <p role="alert" aria-live="assertive">{{ fieldError() }}</p>
+                }
+                <div class="flags" aria-label="Flagi książki">
+                    <mat-slide-toggle [checked]="cookbook()?.is_published" [disabled]="isFlagSaving('is_published')" [attr.aria-label]="'Opublikowana, ' + cookbook()?.title" (change)="toggleFlag('is_published')">Opublikowana</mat-slide-toggle>
+                    <mat-slide-toggle [checked]="cookbook()?.is_promoted" [disabled]="isFlagSaving('is_promoted')" [attr.aria-label]="'Promowana, ' + cookbook()?.title" (change)="toggleFlag('is_promoted')">Promowana</mat-slide-toggle>
+                </div>
             </div>
             <button
                 #addButton
@@ -71,14 +104,7 @@
             </button>
         </header>
 
-        @if (pageState() === 'loading') {
-            <p class="status-message" role="status">Ładowanie książki...</p>
-        } @else if (pageState() === 'error') {
-            <div class="status-message error-message" role="alert">
-                <p>Nie udało się wczytać książki.</p>
-                <button mat-stroked-button type="button" (click)="load()">Ponów</button>
-            </div>
-        } @else {
+        @if (pageState() === 'ready') {
             @if (message()) {
                 <p class="status-message" role="status" aria-live="polite">{{ message() }}</p>
             }

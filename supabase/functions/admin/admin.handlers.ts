@@ -37,7 +37,7 @@ import {
     reorderAdminCookbookRecipes,
     searchAdminCookbookRecipes,
     setAdminCookbookCover,
-    updateAdminCookbook,
+    updateAdminCookbookField,
     updateAdminCookbookColor,
     updateUserRole,
 } from "./admin.service.ts";
@@ -55,11 +55,11 @@ import {
     parseAdminRecipeToCookbooksBody,
     parseAndValidateAdminCookbookBody,
     parseAndValidateAdminCookbookColorBody,
-    parseAndValidateAdminCookbookUpdateBody,
+    parseAndValidateAdminCookbookFieldBody,
     parseAndValidateAdminUserRoleBody,
     type SearchAdminCookbookRecipesResponseDto,
     type SetAdminCookbookCoverResponseDto,
-    type UpdateAdminCookbookResponseDto,
+    type UpdateAdminCookbookFieldResponseDto,
     type UpdateAdminCookbookColorResponseDto,
     type UpdateAdminUserRoleResponseDto,
     validateAdminCookbookId,
@@ -219,17 +219,17 @@ export async function handlePostAdminCookbook(req: Request): Promise<Response> {
     }
 }
 
-export async function handlePatchAdminCookbook(
+export async function handlePatchAdminCookbookField(
     req: Request,
     rawCookbookId: string,
 ): Promise<Response> {
     try {
         const { userId } = await requireAdminContext(req);
         const cookbookId = validateAdminCookbookId(rawCookbookId);
-        const command = await parseAndValidateAdminCookbookUpdateBody(req);
-        const response: UpdateAdminCookbookResponseDto =
-            await updateAdminCookbook({ cookbookId, command });
-        logger.info("[admin] PATCH /admin/cookbooks/:id completed", {
+        const command = await parseAndValidateAdminCookbookFieldBody(req);
+        const response: UpdateAdminCookbookFieldResponseDto =
+            await updateAdminCookbookField({ cookbookId, command });
+        logger.info("[admin] PATCH /admin/cookbooks/:id/field completed", {
             userId,
             cookbookId,
         });
@@ -538,6 +538,19 @@ export async function adminRouter(req: Request): Promise<Response> {
         return createMethodNotAllowedResponse(method, "PATCH, OPTIONS");
     }
 
+    const cookbookFieldMatch = subPath.match(
+        /^\/cookbooks\/([^/]+)\/field$/,
+    );
+    if (cookbookFieldMatch) {
+        if (method === "PATCH") {
+            return handlePatchAdminCookbookField(
+                req,
+                cookbookFieldMatch[1],
+            );
+        }
+        return createMethodNotAllowedResponse(method, "PATCH, OPTIONS");
+    }
+
     const cookbookCoverMatch = subPath.match(
         /^\/cookbooks\/([^/]+)\/cover$/,
     );
@@ -594,14 +607,14 @@ export async function adminRouter(req: Request): Promise<Response> {
             return handleGetAdminCookbookDetails(req, cookbookDetailsMatch[1]);
         }
         if (method === "PATCH") {
-            return handlePatchAdminCookbook(req, cookbookDetailsMatch[1]);
+            return createMethodNotAllowedResponse(method, "GET, DELETE, OPTIONS");
         }
         if (method === "DELETE") {
             return handleDeleteAdminCookbook(req, cookbookDetailsMatch[1]);
         }
         return createMethodNotAllowedResponse(
             method,
-            "GET, PATCH, DELETE, OPTIONS",
+            "GET, DELETE, OPTIONS",
         );
     }
 

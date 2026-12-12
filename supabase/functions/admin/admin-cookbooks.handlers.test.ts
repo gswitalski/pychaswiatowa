@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { adminRouter } from "./admin.handlers.ts";
 
-Deno.test("cookbook router exposes GET, POST, PATCH and DELETE methods", async () => {
+Deno.test("cookbook router exposes GET, POST, field PATCH and DELETE methods", async () => {
     const getResult = await adminRouter(
         new Request("http://localhost/admin/cookbooks", { method: "GET" }),
     );
@@ -13,13 +13,11 @@ Deno.test("cookbook router exposes GET, POST, PATCH and DELETE methods", async (
     assertEquals(postResult.status, 401);
 
     const patchResult = await adminRouter(
-        new Request("http://localhost/admin/cookbooks/4", {
+        new Request("http://localhost/admin/cookbooks/4/field", {
             method: "PATCH",
             body: JSON.stringify({
-                title: "Zupa",
-                description: "",
-                is_published: true,
-                is_promoted: false,
+                field: "title",
+                value: "Zupa",
             }),
         }),
     );
@@ -83,7 +81,12 @@ Deno.test("PS-131 cookbook routes expose method-specific status and allow header
         [
             "http://localhost/admin/cookbooks/4",
             "POST",
-            "GET, PATCH, DELETE, OPTIONS",
+            "GET, DELETE, OPTIONS",
+        ],
+        [
+            "http://localhost/admin/cookbooks/4/field",
+            "GET",
+            "PATCH, OPTIONS",
         ],
         [
             "http://localhost/admin/cookbooks/4/recipes",

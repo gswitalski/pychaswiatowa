@@ -66,6 +66,7 @@ summary bez ponownej weryfikacji);
 | PS-141 | Dodawanie publicznego przepisu do książek z widoku przepisu (tylko administrator) | zakończone | — |
 | PS-143 | Promowane książki kucharskie na stronie głównej (do 8 okładek, `GET /public/cookbooks/promoted`) | zakończone | — |
 | PS-144 | Widok publicznej książki kucharskiej (`GET /public/cookbooks/{id}`, trasa `/cookbooks/:id`) | zakończone | — |
+| PS-145 | Edycja danych książki w miejscu: małe okno z samym tytułem, pola tytułu, podtytułu i opisu na stronie książki, przełączniki flag na liście i na stronie | zakończone | — |
 
 Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tylko dla
 `service_role`; inne funkcje admin/RPC z niepełnym `revoke` nie zostały zinwentaryzowane

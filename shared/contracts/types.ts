@@ -967,10 +967,6 @@ export interface GetAdminCookbooksResponseDto {
 /** Command model for POST /admin/cookbooks. */
 export interface CreateAdminCookbookCommand {
     title: string;
-    description?: string;
-    subtitle?: string;
-    is_published?: boolean;
-    is_promoted?: boolean;
 }
 
 /** Response for POST /admin/cookbooks. */
@@ -978,17 +974,14 @@ export interface CreateAdminCookbookResponseDto {
     data: AdminCookbookDto;
 }
 
-/** Command model for PATCH /admin/cookbooks/{id}. */
-export interface UpdateAdminCookbookCommand {
-    title: string;
-    description: string;
-    subtitle: string;
-    is_published: boolean;
-    is_promoted: boolean;
+/** Command model for PATCH /admin/cookbooks/{id}/field. */
+export interface UpdateAdminCookbookFieldCommand {
+    field: 'title' | 'subtitle' | 'description';
+    value: string;
 }
 
-/** Response for PATCH /admin/cookbooks/{id}. */
-export interface UpdateAdminCookbookResponseDto {
+/** Response for PATCH /admin/cookbooks/{id}/field. */
+export interface UpdateAdminCookbookFieldResponseDto {
     data: AdminCookbookDto;
 }
 

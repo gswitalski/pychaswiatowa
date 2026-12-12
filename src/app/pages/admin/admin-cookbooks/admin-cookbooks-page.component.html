@@ -61,29 +61,27 @@
                             </td>
                             <td>{{ row.description }}</td>
                             <td class="flag-cell">
-                                <mat-checkbox
+                                <mat-slide-toggle
                                     [checked]="row.is_published"
                                     [disabled]="isFlagSaving(row.id, 'is_published')"
                                     aria-label="Opublikowana, {{ row.title }}"
                                     (change)="toggleFlag(row, 'is_published')"
-                                ></mat-checkbox>
+                                ></mat-slide-toggle>
                             </td>
                             <td class="flag-cell">
-                                <mat-checkbox
+                                <mat-slide-toggle
                                     [checked]="row.is_promoted"
                                     [disabled]="isFlagSaving(row.id, 'is_promoted')"
                                     aria-label="Promowana, {{ row.title }}"
                                     (change)="toggleFlag(row, 'is_promoted')"
-                                ></mat-checkbox>
+                                ></mat-slide-toggle>
                             </td>
                             <td class="action-cell">
                                 <button
-                                    #editButton
                                     mat-icon-button
                                     type="button"
-                                    [disabled]="isEditing(row.id)"
-                                    [attr.aria-label]="'Edytuj, ' + row.title"
-                                    (click)="openEditDialog(row, editButton)"
+                                    [attr.aria-label]="'Edytuj książkę, ' + row.title"
+                                    (click)="openCookbook(row)"
                                 >
                                     <mat-icon aria-hidden="true">edit</mat-icon>
                                 </button>

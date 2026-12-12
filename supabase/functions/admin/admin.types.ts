@@ -101,25 +101,19 @@ export interface GetAdminCookbooksResponseDto {
 
 export interface CreateAdminCookbookCommand {
     title: string;
-    description: string;
-    subtitle: string;
-    is_published: boolean;
-    is_promoted: boolean;
 }
 
 export interface CreateAdminCookbookResponseDto {
     data: AdminCookbookDto;
 }
 
-export interface UpdateAdminCookbookCommand {
-    title: string;
-    description: string;
-    subtitle: string;
-    is_published: boolean;
-    is_promoted: boolean;
-}
+export type AdminCookbookField = "title" | "subtitle" | "description";
 
-export interface UpdateAdminCookbookResponseDto {
+export type UpdateAdminCookbookFieldCommand = z.infer<
+    typeof AdminCookbookFieldBodySchema
+>;
+
+export interface UpdateAdminCookbookFieldResponseDto {
     data: AdminCookbookDto;
 }
 
@@ -268,35 +262,29 @@ export const AdminCookbookBodySchema = z.object({
         .trim()
         .min(1, "Podaj tytuł.")
         .max(100, "Tytuł może mieć najwyżej 100 znaków."),
-    description: z.string()
-        .trim()
-        .max(500, "Opis może mieć najwyżej 500 znaków.")
-        .optional()
-        .transform((value) => value ?? ""),
-    subtitle: z.string()
-        .trim()
-        .max(150, "Podtytuł może mieć najwyżej 150 znaków.")
-        .optional()
-        .default("")
-        .transform((value) => value),
-    is_published: z.boolean().optional().default(false),
-    is_promoted: z.boolean().optional().default(false),
 }).strict();
 
-export const AdminCookbookUpdateBodySchema = z.object({
-    title: z.string()
-        .trim()
-        .min(1, "Podaj tytuł.")
-        .max(100, "Tytuł może mieć najwyżej 100 znaków."),
-    description: z.string()
-        .trim()
-        .max(500, "Opis może mieć najwyżej 500 znaków."),
-    subtitle: z.string()
-        .trim()
-        .max(150, "Podtytuł może mieć najwyżej 150 znaków."),
-    is_published: z.boolean(),
-    is_promoted: z.boolean(),
-}).strict();
+export const AdminCookbookFieldBodySchema = z.discriminatedUnion("field", [
+    z.object({
+        field: z.literal("title"),
+        value: z.string()
+            .trim()
+            .min(1, "Podaj tytuł.")
+            .max(100, "Tytuł może mieć najwyżej 100 znaków."),
+    }).strict(),
+    z.object({
+        field: z.literal("subtitle"),
+        value: z.string()
+            .trim()
+            .max(150, "Podtytuł może mieć najwyżej 150 znaków."),
+    }).strict(),
+    z.object({
+        field: z.literal("description"),
+        value: z.string()
+            .trim()
+            .max(500, "Opis może mieć najwyżej 500 znaków."),
+    }).strict(),
+]);
 
 export const AdminCookbookColorBodySchema = z.object({
     title_color: z.string()
@@ -489,9 +477,9 @@ export async function parseAndValidateAdminCookbookBody(
     return validationResult.data;
 }
 
-export async function parseAndValidateAdminCookbookUpdateBody(
+export async function parseAndValidateAdminCookbookFieldBody(
     req: Request,
-): Promise<UpdateAdminCookbookCommand> {
+): Promise<UpdateAdminCookbookFieldCommand> {
     let body: unknown;
     try {
         body = await req.json();
@@ -502,7 +490,7 @@ export async function parseAndValidateAdminCookbookUpdateBody(
         );
     }
 
-    const validationResult = AdminCookbookUpdateBodySchema.safeParse(body);
+    const validationResult = AdminCookbookFieldBodySchema.safeParse(body);
     if (!validationResult.success) {
         logger.warn("[admin] Invalid cookbook update body", {
             issues: validationResult.error.issues,

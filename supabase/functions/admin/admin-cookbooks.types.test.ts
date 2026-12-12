@@ -10,27 +10,22 @@ import {
     parseAdminCookbookRecipesBody,
     parseAdminCookbookOrderBody,
     parseAndValidateAdminCookbookBody,
-    AdminCookbookUpdateBodySchema,
+    AdminCookbookFieldBodySchema,
     AdminCookbookColorBodySchema,
     parseAndValidateAdminCookbookColorBody,
-    parseAndValidateAdminCookbookUpdateBody,
+    parseAndValidateAdminCookbookFieldBody,
 } from "./admin.types.ts";
 import type { AdminCookbookRecipeDto } from "./admin.types.ts";
 
-Deno.test("cookbook schema trims text and applies flag defaults", () => {
+Deno.test("cookbook schema requires only a trimmed title", () => {
     const result = AdminCookbookBodySchema.safeParse({
         title: "  Żurek  ",
-        description: "  Opis  ",
     });
 
     assertEquals(result.success, true);
     if (result.success) {
         assertEquals(result.data, {
             title: "Żurek",
-            description: "Opis",
-            subtitle: "",
-            is_published: false,
-            is_promoted: false,
         });
     }
 });
@@ -39,9 +34,6 @@ Deno.test("cookbook schema validates exact boundaries and internal spaces", () =
     assertEquals(
         AdminCookbookBodySchema.safeParse({
             title: "a".repeat(100),
-            description: " ".repeat(500),
-            is_published: true,
-            is_promoted: true,
         }).success,
         true,
     );
@@ -81,35 +73,28 @@ Deno.test("cookbook body parser returns 400 validation errors", async () => {
     }
 });
 
-Deno.test("PS-134 update schema requires all fields and trims text", async () => {
-    const result = AdminCookbookUpdateBodySchema.safeParse({
-        title: "  Zupa  pomidorowa  ",
-        description: "  Opis  ",
-        subtitle: "  Na jesień  ",
-        is_published: true,
-        is_promoted: false,
+Deno.test("PS-145 field schema trims values and validates per-field limits", async () => {
+    const result = AdminCookbookFieldBodySchema.safeParse({
+        field: "description",
+        value: "  Opis  ",
     });
     assertEquals(result.success, true);
     if (result.success) {
         assertEquals(result.data, {
-            title: "Zupa  pomidorowa",
-            description: "Opis",
-            subtitle: "Na jesień",
-            is_published: true,
-            is_promoted: false,
+            field: "description",
+            value: "Opis",
         });
     }
 
     await assertRejects(
         () =>
-            parseAndValidateAdminCookbookUpdateBody(new Request(
+            parseAndValidateAdminCookbookFieldBody(new Request(
                 "http://localhost",
                 {
                     method: "PATCH",
                     body: JSON.stringify({
-                        title: "Zupa",
-                        description: "",
-                        is_published: true,
+                        field: "title",
+                        value: " ",
                     }),
                 },
             )),
@@ -146,21 +131,18 @@ Deno.test("PS-137 normalizes subtitle and title color", async () => {
             .success,
         false,
     );
-    const subtitle = AdminCookbookBodySchema.safeParse({
-        title: "Zupa",
-        subtitle: "   ",
+    const subtitle = AdminCookbookFieldBodySchema.safeParse({
+        field: "subtitle",
+        value: "   ",
     });
     assertEquals(subtitle.success, true);
     if (subtitle.success) {
-        assertEquals(subtitle.data.subtitle, "");
+        assertEquals(subtitle.data.value, "");
     }
     assertEquals(
-        AdminCookbookUpdateBodySchema.safeParse({
-            title: "Zupa",
-            description: "",
-            subtitle: "a".repeat(151),
-            is_published: false,
-            is_promoted: false,
+        AdminCookbookFieldBodySchema.safeParse({
+            field: "subtitle",
+            value: "a".repeat(151),
         }).success,
         false,
     );

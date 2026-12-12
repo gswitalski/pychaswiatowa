@@ -28,8 +28,8 @@ import {
     UpdateAdminUserRoleResponseDto,
     UpdateAdminCookbookFlagCommand,
     UpdateAdminCookbookFlagResponseDto,
-    UpdateAdminCookbookCommand,
-    UpdateAdminCookbookResponseDto,
+    UpdateAdminCookbookFieldCommand,
+    UpdateAdminCookbookFieldResponseDto,
     UpdateAdminCookbookColorCommand,
     UpdateAdminCookbookColorResponseDto,
 } from '../../../../shared/contracts/types';
@@ -283,12 +283,12 @@ export class AdminApiService {
         );
     }
 
-    updateCookbook(
+    updateCookbookField(
         id: number,
-        command: UpdateAdminCookbookCommand
-    ): Observable<UpdateAdminCookbookResponseDto> {
-        return this.invokeAdmin<UpdateAdminCookbookResponseDto>(
-            `admin/cookbooks/${id}`,
+        command: UpdateAdminCookbookFieldCommand
+    ): Observable<UpdateAdminCookbookFieldResponseDto> {
+        return this.invokeAdmin<UpdateAdminCookbookFieldResponseDto>(
+            `admin/cookbooks/${id}/field`,
             { method: 'PATCH', body: command },
             'Nie udało się zapisać książki.'
         );
