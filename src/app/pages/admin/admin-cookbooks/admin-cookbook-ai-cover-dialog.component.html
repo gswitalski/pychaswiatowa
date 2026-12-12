@@ -1,0 +1,31 @@
+<h2 mat-dialog-title>Okładka wygenerowana przez AI</h2>
+<mat-dialog-content class="dialog-content">
+    @if (isGenerating()) {
+        <div class="loading" role="status" aria-live="polite">
+            <mat-spinner diameter="40"></mat-spinner>
+            <span>Generowanie okładki...</span>
+        </div>
+    } @else if (previewUrl(); as url) {
+        <div class="preview-cover">
+            <img [src]="url" alt="" aria-hidden="true" />
+            <div class="cover-text" [style.color]="titleColor()" aria-hidden="true">
+                <strong>{{ data.cookbook.title }}</strong>
+                @if (data.cookbook.subtitle) {
+                    <span>{{ data.cookbook.subtitle }}</span>
+                }
+            </div>
+        </div>
+    }
+    @if (error()) {
+        <p class="error-message" role="alert" aria-live="assertive">{{ error() }}</p>
+    }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="close()" [disabled]="isSaving()">Odrzuć</button>
+    <button mat-stroked-button type="button" (click)="generate()" [disabled]="isGenerating() || isSaving()">
+        Wygeneruj ponownie
+    </button>
+    <button mat-flat-button color="primary" type="button" (click)="save()" [disabled]="isGenerating() || isSaving() || !image()">
+        Użyj tej okładki
+    </button>
+</mat-dialog-actions>

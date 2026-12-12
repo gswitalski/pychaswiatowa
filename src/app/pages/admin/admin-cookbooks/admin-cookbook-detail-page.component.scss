@@ -248,6 +248,18 @@ h1 {
     margin-bottom: 1rem;
 }
 
+.cover-controls {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.cover-controls .title-color-control {
+    margin-bottom: 0;
+}
+
 .title-color-control input {
     border: 1px solid var(--mat-sys-outline);
     border-radius: 0.25rem;

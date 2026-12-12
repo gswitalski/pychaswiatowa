@@ -585,6 +585,9 @@ isOneToOne: false
 "admin_add_cookbook_recipes":
 { Args: { "p_cookbook_id": number,"p_recipe_ids": (number)[] }; Returns: Json
                            },
+"admin_add_recipe_to_cookbooks":
+{ Args: { "p_cookbook_ids": (number)[],"p_recipe_id": number }; Returns: Json
+                           },
 "admin_enqueue_normalized_ingredients_refresh":
 { Args: { "p_recipe_id": number }; Returns: Json
                            },
@@ -621,6 +624,9 @@ isOneToOne: false
 { Args: { "p_title": string }; Returns: {
               "author_username": string,"has_more": boolean,"id": number,"title": string,"variant_name": string
             }[]
+                           },
+"admin_set_cookbook_ai_cover":
+{ Args: { "p_cookbook_id": number,"p_cover_image_path": string,"p_title_color": string }; Returns: Json
                            },
 "admin_set_cookbook_cover":
 { Args: { "p_cookbook_id": number,"p_cover_image_path": string,"p_recipe_id": number }; Returns: Json

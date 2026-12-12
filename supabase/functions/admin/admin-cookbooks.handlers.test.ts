@@ -148,3 +148,29 @@ Deno.test("PS-141 recipe cookbook route exposes method-specific allow header", a
     assertEquals(result.headers.get("Allow"), "GET, POST, OPTIONS");
     assertEquals((await result.json()).code, "METHOD_NOT_ALLOWED");
 });
+
+Deno.test("PS-146 AI cover routes require admin context and expose POST only", async () => {
+    const generate = await adminRouter(
+        new Request(
+            "http://localhost/admin/cookbooks/4/ai-cover/generate",
+            { method: "POST", body: "{}" },
+        ),
+    );
+    assertEquals(generate.status, 401);
+
+    const save = await adminRouter(
+        new Request("http://localhost/admin/cookbooks/4/ai-cover", {
+            method: "POST",
+            body: JSON.stringify({}),
+        }),
+    );
+    assertEquals(save.status, 401);
+
+    const unsupported = await adminRouter(
+        new Request("http://localhost/admin/cookbooks/4/ai-cover", {
+            method: "GET",
+        }),
+    );
+    assertEquals(unsupported.status, 405);
+    assertEquals(unsupported.headers.get("Allow"), "POST, OPTIONS");
+});
