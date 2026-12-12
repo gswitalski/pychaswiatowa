@@ -24,6 +24,9 @@ import { AuthService } from '../../core/services/auth.service';
 import { CollectionsApiService } from '../../core/services/collections-api.service';
 import { CollectionListItemDto } from '../../../../shared/contracts/types';
 import { FavoriteCollectionsSectionComponent } from './components/favorite-collections-section/favorite-collections-section.component';
+import { PromotedCookbooksSectionComponent } from './components/promoted-cookbooks-section/promoted-cookbooks-section.component';
+import { PromotedCookbooksService } from '../../core/services/promoted-cookbooks.service';
+import { PublicPromotedCookbookDto } from '../../../../shared/contracts/types';
 
 /**
  * Klucze sekcji na landing page
@@ -66,6 +69,7 @@ interface LandingSectionConfig {
         MatButtonModule,
         MatIconModule,
         FavoriteCollectionsSectionComponent,
+        PromotedCookbooksSectionComponent,
     ],
     templateUrl: './landing-page.component.html',
     styleUrl: './landing-page.component.scss',
@@ -76,9 +80,19 @@ export class LandingPageComponent implements OnInit {
     private readonly publicRecipesService = inject(PublicRecipesService);
     private readonly authService = inject(AuthService);
     private readonly collectionsApiService = inject(CollectionsApiService);
+    private readonly promotedCookbooksService = inject(PromotedCookbooksService);
 
     readonly isAuthenticated = this.authService.isAuthenticated;
     readonly favoriteCollections = signal<CollectionListItemDto[] | null>(null);
+    readonly promotedCookbooks = signal<{
+        data: PublicPromotedCookbookDto[];
+        isLoading: boolean;
+        errorMessage: string | null;
+    }>({
+        data: [],
+        isLoading: true,
+        errorMessage: null,
+    });
     readonly showPremiumPromotion = computed(
         () => !this.authService.isAuthenticated() || this.authService.appRole() === 'user',
     );
@@ -121,6 +135,7 @@ export class LandingPageComponent implements OnInit {
     ngOnInit(): void {
         this.loadAllSections();
         this.loadFavoriteCollections();
+        this.loadPromotedCookbooks();
     }
 
     private loadFavoriteCollections(): void {
@@ -179,6 +194,33 @@ export class LandingPageComponent implements OnInit {
      */
     private loadAllSections(): void {
         this.loadSection('newest');
+    }
+
+    private loadPromotedCookbooks(): void {
+        this.promotedCookbooksService
+            .getPromotedCookbooks()
+            .pipe(
+                take(1),
+                catchError((error) => {
+                    this.promotedCookbooks.set({
+                        data: [],
+                        isLoading: false,
+                        errorMessage: error?.message || 'Nie udało się pobrać książek kucharskich',
+                    });
+                    return of(null);
+                }),
+            )
+            .subscribe((response) => {
+                if (!response) {
+                    return;
+                }
+
+                this.promotedCookbooks.set({
+                    data: response.data,
+                    isLoading: false,
+                    errorMessage: null,
+                });
+            });
     }
 
     /**

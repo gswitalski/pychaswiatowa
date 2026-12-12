@@ -1,5 +1,8 @@
 import 'zone.js';
 import 'zone.js/testing';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     BrowserDynamicTestingModule,
@@ -42,7 +45,17 @@ describe('FavoriteCollectionsSectionComponent', () => {
 
     it('renderuje tytuł, wszystkie kolekcje i linki bez akcji serca', () => {
         const element = fixture.nativeElement as HTMLElement;
-        expect(element.querySelector('h2')?.textContent).toContain('Moje ulubione kolekcje');
+        const heading = element.querySelector('h2') as HTMLElement;
+        const styles = readFileSync(
+            resolve(
+                dirname(fileURLToPath(import.meta.url)),
+                'favorite-collections-section.component.scss',
+            ),
+            'utf8',
+        );
+        expect(heading.textContent).toContain('Moje ulubione kolekcje');
+        expect(styles).toMatch(/\.favorite-collections h2 \{[^}]*font-size:\s*2rem;/);
+        expect(styles).toMatch(/\.favorite-collections h2 \{[^}]*font-weight:\s*600;/);
         expect(element.querySelectorAll('[data-layout="wide"] a').length).toBe(2);
         expect(element.querySelector('button:not([aria-label^="Przewiń kolekcje"])')).toBeNull();
         expect(element.querySelector('[aria-label="Otwórz kolekcję Alfa"]')).toBeTruthy();

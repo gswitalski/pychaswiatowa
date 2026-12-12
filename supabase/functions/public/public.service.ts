@@ -28,6 +28,102 @@ import { buildRatingFields, getMyRatingsMap } from '../_shared/recipe-ratings.ts
 import { getMyRecipeNote } from '../_shared/recipe-notes.ts';
 import { selectTryRandomRecipes, type TryRandomCandidate } from './try-random.ts';
 
+export interface PromotedCookbookRow {
+    id: number;
+    title: string;
+    subtitle: string;
+    title_color: string;
+    cover_image_path: string | null;
+    created_at: string;
+    is_published: boolean;
+    is_promoted: boolean;
+}
+
+export interface PublicPromotedCookbookDto {
+    id: number;
+    title: string;
+    subtitle: string;
+    title_color: string;
+    cover_image_path: string;
+}
+
+const PROMOTED_COOKBOOK_SELECT =
+    'id, title, subtitle, title_color, cover_image_path, created_at, is_published, is_promoted';
+const PROMOTED_COOKBOOK_LIMIT = 8;
+
+export function selectPromotedCookbooks(
+    rows: PromotedCookbookRow[],
+    random = Math.random,
+): { data: PublicPromotedCookbookDto[]; isRandomized: boolean } {
+    const qualified = rows
+        .filter((row) => row.is_published && row.is_promoted)
+        .flatMap((row) => {
+            const coverImagePath = row.cover_image_path?.trim();
+            return coverImagePath ? [{
+                ...row,
+                cover_image_path: coverImagePath,
+            }] : [];
+        });
+
+    if (qualified.length <= PROMOTED_COOKBOOK_LIMIT) {
+        return {
+            data: [...qualified]
+                .sort((left, right) =>
+                    new Date(right.created_at).getTime() - new Date(left.created_at).getTime()
+                    || right.id - left.id
+                )
+                .map(toPublicPromotedCookbookDto),
+            isRandomized: false,
+        };
+    }
+
+    const shuffled = [...qualified];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+        const swapIndex = Math.floor(random() * (index + 1));
+        [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+    }
+
+    return {
+        data: shuffled.slice(0, PROMOTED_COOKBOOK_LIMIT).map(toPublicPromotedCookbookDto),
+        isRandomized: true,
+    };
+}
+
+function toPublicPromotedCookbookDto(row: PromotedCookbookRow): PublicPromotedCookbookDto {
+    return {
+        id: row.id,
+        title: row.title,
+        subtitle: row.subtitle,
+        title_color: row.title_color,
+        cover_image_path: row.cover_image_path as string,
+    };
+}
+
+export async function getPromotedCookbooks(
+    client: TypedSupabaseClient,
+): Promise<{ data: PublicPromotedCookbookDto[]; isRandomized: boolean }> {
+    const { data, error } = await client
+        .from('cookbooks')
+        .select(PROMOTED_COOKBOOK_SELECT)
+        .eq('is_published', true)
+        .eq('is_promoted', true);
+
+    if (error) {
+        logger.error('Database error while fetching promoted cookbooks', {
+            errorCode: error.code,
+            errorMessage: error.message,
+        });
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch promoted cookbooks');
+    }
+
+    const result = selectPromotedCookbooks((data ?? []) as unknown as PromotedCookbookRow[]);
+    logger.info('Promoted cookbooks fetched successfully', {
+        fetchedCount: data?.length ?? 0,
+        returnedCount: result.data.length,
+    });
+    return result;
+}
+
 /**
  * Returns recipe IDs matching the requested personal flags.
  * Personal filters are ignored for anonymous requests.

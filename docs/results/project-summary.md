@@ -64,6 +64,7 @@ summary bez ponownej weryfikacji);
 | PS-138 | Wyszukiwanie przepisu w internecie tylko dla administratora (asysta `/recipes/new/assist`, dialog instrukcji, `POST /ai/recipes/web-search-draft`) | zaimplementowane, niezweryfikowane | udane wygenerowanie draftu i zdjęcia ze strony (lokalny edge runtime bez OPENAI_API_KEY) |
 | PS-139 | Jeden ekran dodawania przepisu: tekst i zdjęcia naraz, adres z treści, wskazówka do analizy obrazu, wyszukiwanie administratora osobnym przyciskiem | zakończone | — |
 | PS-141 | Dodawanie publicznego przepisu do książek z widoku przepisu (tylko administrator) | zakończone | — |
+| PS-143 | Promowane książki kucharskie na stronie głównej (do 8 okładek, `GET /public/cookbooks/promoted`) | zakończone | — |
 
 Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tylko dla
 `service_role`; inne funkcje admin/RPC z niepełnym `revoke` nie zostały zinwentaryzowane

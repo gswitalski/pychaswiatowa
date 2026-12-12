@@ -238,6 +238,20 @@ export interface TryRandomRecipesResponseDto {
     data: PublicRecipeListItemDto[];
 }
 
+/** DTO for a promoted cookbook card on the public homepage. */
+export interface PublicPromotedCookbookDto {
+    id: number;
+    title: string;
+    subtitle: string;
+    title_color: string;
+    cover_image_path: string;
+}
+
+/** Response for GET /public/cookbooks/promoted. */
+export interface PublicPromotedCookbooksResponseDto {
+    data: PublicPromotedCookbookDto[];
+}
+
 /**
  * DTO for detailed view of a single public recipe.
  * Used for anonymous access to full recipe details (no authentication required).

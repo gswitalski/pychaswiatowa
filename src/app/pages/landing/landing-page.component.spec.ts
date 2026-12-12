@@ -11,6 +11,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../core/services/auth.service';
 import { CollectionsApiService } from '../../core/services/collections-api.service';
 import { PublicRecipesService } from '../../core/services/public-recipes.service';
+import { PromotedCookbooksService } from '../../core/services/promoted-cookbooks.service';
 import { LandingPageComponent } from './landing-page.component';
 
 describe('LandingPageComponent — ulubione kolekcje', () => {
@@ -37,6 +38,12 @@ describe('LandingPageComponent — ulubione kolekcje', () => {
                     useValue: {
                         getPublicRecipes: vi.fn().mockReturnValue(of({ data: [], pagination: {} })),
                         getTryRandomRecipes: vi.fn().mockReturnValue(of({ data: [] })),
+                    },
+                },
+                {
+                    provide: PromotedCookbooksService,
+                    useValue: {
+                        getPromotedCookbooks: vi.fn().mockReturnValue(of({ data: [] })),
                     },
                 },
             ],
@@ -120,5 +127,51 @@ describe('LandingPageComponent — ulubione kolekcje', () => {
         firstTry.next({ data: [{ id: 21, name: 'Pierwsze' }] });
 
         expect(fixture.componentInstance.sectionsState().tryRandom.data[0]?.id).toBe(22);
+    });
+
+    it('renderuje książki w kolejności API i nie renderuje ich podczas ładowania', () => {
+        const promoted = new Subject<{ data: { id: number; title: string }[] }>();
+        const service = TestBed.inject(PromotedCookbooksService) as unknown as {
+            getPromotedCookbooks: ReturnType<typeof vi.fn>;
+        };
+        service.getPromotedCookbooks.mockReturnValue(promoted);
+
+        create();
+        expect(fixture.nativeElement.querySelector('pych-promoted-cookbooks-section')).toBeNull();
+
+        promoted.next({
+            data: [
+                {
+                    id: 2,
+                    title: 'Druga',
+                    subtitle: '',
+                    title_color: '#000',
+                    cover_image_path: 'cover-2.webp',
+                },
+                {
+                    id: 1,
+                    title: 'Pierwsza',
+                    subtitle: '',
+                    title_color: '#000',
+                    cover_image_path: 'cover-1.webp',
+                },
+            ],
+        });
+        fixture.detectChanges();
+
+        const element = fixture.nativeElement as HTMLElement;
+        expect(element.querySelector('pych-promoted-cookbooks-section')).toBeTruthy();
+        expect(element.textContent.indexOf('Druga')).toBeLessThan(element.textContent.indexOf('Pierwsza'));
+    });
+
+    it('ukrywa książki po pustej odpowiedzi i po błędzie', () => {
+        const service = TestBed.inject(PromotedCookbooksService) as unknown as {
+            getPromotedCookbooks: ReturnType<typeof vi.fn>;
+        };
+        service.getPromotedCookbooks.mockReturnValue(throwError(() => new Error('offline')));
+
+        create();
+        expect(fixture.nativeElement.querySelector('pych-promoted-cookbooks-section')).toBeNull();
+        expect(fixture.nativeElement.querySelector('pych-public-recipes-section')).toBeTruthy();
     });
 });
