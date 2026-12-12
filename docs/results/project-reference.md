@@ -1,6 +1,6 @@
 # PychaŚwiatowa — referencja wygenerowana z kodu
 
-Wygenerowano: 2026-12-11 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
+Wygenerowano: 2026-12-12 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
 Źródła: `shared/types/database.types.ts`, `supabase/functions`, `src/app/**/*.routes.ts`,
 `src/app/core/guards`, `supabase/migrations`. Wzorce ścieżek Edge Functions są wyciągnięte
 z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
@@ -81,7 +81,7 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 ### public
 - pliki: index.ts, public.handlers.ts, public.service.ts, public.types.ts, try-random.ts
 - metody: GET
-- wzorce ścieżek: `/\/public(\/.*)?$/` · `/^\/recipes\/([^/]+)$/` · `'/recipes'` · `'/recipes/feed'` · `'/recipes/try'`
+- wzorce ścieżek: `/\/public(\/.*)?$/` · `/^\/recipes\/([^/]+)$/` · `'/cookbooks/promoted'` · `'/recipes'` · `'/recipes/feed'` · `'/recipes/try'`
 
 ### recipes
 - pliki: index.ts, recipes.handlers.ts, recipes.service.ts, recipes.variants.ts

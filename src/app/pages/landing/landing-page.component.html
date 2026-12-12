@@ -22,6 +22,10 @@
             }
         }
 
+        @if (promotedCookbooks().data.length > 0) {
+            <pych-promoted-cookbooks-section [cookbooks]="promotedCookbooks().data" />
+        }
+
         <!-- Wypróbuj -->
         @if (shouldRenderSection('tryRandom')) {
             <pych-public-recipes-section

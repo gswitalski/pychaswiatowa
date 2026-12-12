@@ -1,0 +1,60 @@
+<section class="promoted-cookbooks" aria-labelledby="promoted-cookbooks-title">
+    <h2 id="promoted-cookbooks-title">Książki kucharskie</h2>
+
+    <div class="promoted-cookbooks__frame">
+        <button
+            mat-icon-button
+            type="button"
+            class="promoted-cookbooks__arrow promoted-cookbooks__arrow--prev"
+            aria-label="Przewiń książki kucharskie w lewo"
+            [hidden]="!canScrollLeft()"
+            (click)="scrollWide('left')"
+        >
+            <mat-icon aria-hidden="true">chevron_left</mat-icon>
+        </button>
+
+        <div
+            #wideScroller
+            class="promoted-cookbooks__wide"
+            (scroll)="updateScrollState()"
+        >
+            @for (card of cards(); track card.cookbook.id; let index = $index) {
+                <article
+                    class="promoted-cookbook-card"
+                    [attr.aria-label]="card.cookbook.title"
+                >
+                    @if (card.imageUrl && !card.imageFailed) {
+                        <img
+                            class="promoted-cookbook-card__image"
+                            [src]="card.imageUrl"
+                            alt=""
+                            (error)="onImageError(index)"
+                        />
+                    } @else {
+                        <div class="promoted-cookbook-card__fallback" aria-hidden="true">
+                            <mat-icon>restaurant_menu</mat-icon>
+                        </div>
+                    }
+                    <div class="promoted-cookbook-card__content" [style.color]="card.titleColor">
+                        <h3>{{ card.cookbook.title }}</h3>
+                        @if (card.cookbook.subtitle) {
+                            <p>{{ card.cookbook.subtitle }}</p>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+
+        <button
+            mat-icon-button
+            type="button"
+            class="promoted-cookbooks__arrow promoted-cookbooks__arrow--next"
+            aria-label="Przewiń książki kucharskie w prawo"
+            [hidden]="!canScrollRight()"
+            (click)="scrollWide('right')"
+        >
+            <mat-icon aria-hidden="true">chevron_right</mat-icon>
+        </button>
+    </div>
+
+</section>

@@ -3,8 +3,10 @@
 }
 
 .favorite-collections h2 {
-    margin: 0 0 1rem;
-    font: var(--mat-sys-headline-small);
+    margin: 0 0 2rem;
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--mat-sys-on-surface);
 }
 
 .favorite-collections__frame {
@@ -139,5 +141,17 @@
 
     .favorite-collections__wide:has(> :nth-child(5)) {
         grid-auto-columns: calc((100% - 64px) / 4.25);
+    }
+}
+
+@media (max-width: 1024px) {
+    .favorite-collections h2 {
+        font-size: 1.75rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .favorite-collections h2 {
+        font-size: 1.5rem;
     }
 }

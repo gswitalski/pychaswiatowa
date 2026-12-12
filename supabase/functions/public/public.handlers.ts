@@ -12,6 +12,7 @@ import {
     getPublicRecipeById,
     getPublicRecipesFeed,
     getTryRandomRecipes,
+    getPromotedCookbooks,
 } from './public.service.ts';
 import {
     GetPublicRecipesQuery,
@@ -534,6 +535,19 @@ export async function handleGetTryRandomRecipes(req: Request): Promise<Response>
     }
 }
 
+/** Handles GET /public/cookbooks/promoted. */
+export async function handleGetPromotedCookbooks(_req: Request): Promise<Response> {
+    try {
+        const result = await getPromotedCookbooks(createServiceRoleClient());
+        const responseBody = { data: result.data };
+        return result.isRandomized
+            ? createNoStoreResponse(responseBody)
+            : createSuccessResponse(responseBody);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
 /**
  * Handles GET /public/recipes/{id} request.
  * Returns full details of a single public recipe.
@@ -744,6 +758,11 @@ export async function publicRouter(req: Request): Promise<Response> {
         return handleGetPublicRecipesFeed(req);
     }
 
+    // Route: GET /public/cookbooks/promoted
+    if (subPath === '/cookbooks/promoted' && method === 'GET') {
+        return handleGetPromotedCookbooks(req);
+    }
+
     // Must precede /public/recipes/{id}; otherwise "try" is parsed as an ID.
     if (subPath === '/recipes/try' && method === 'GET') {
         return handleGetTryRandomRecipes(req);
@@ -765,6 +784,22 @@ export async function publicRouter(req: Request): Promise<Response> {
     // Handle unsupported paths
     if (subPath === '/recipes' || subPath.startsWith('/recipes/')) {
         logger.warn('Method not allowed for /public/recipes', { method, subPath });
+        return new Response(
+            JSON.stringify({
+                code: 'METHOD_NOT_ALLOWED',
+                message: `Method ${method} not allowed`,
+            }),
+            {
+                status: 405,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Allow': 'GET, OPTIONS',
+                },
+            }
+        );
+    }
+
+    if (subPath === '/cookbooks/promoted') {
         return new Response(
             JSON.stringify({
                 code: 'METHOD_NOT_ALLOWED',
