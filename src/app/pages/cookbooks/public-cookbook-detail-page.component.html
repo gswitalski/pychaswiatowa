@@ -1,0 +1,68 @@
+<main class="cookbook-detail">
+    @if (loading()) {
+        <section class="cookbook-detail__state" aria-live="polite">
+            <p>Ładowanie książki kucharskiej…</p>
+        </section>
+    } @else if (notFound()) {
+        <section class="cookbook-detail__state" aria-live="polite">
+            <h1>Nie znaleziono książki</h1>
+        </section>
+    } @else if (error()) {
+        <section class="cookbook-detail__state" aria-live="polite">
+            <p>Nie udało się pobrać książki kucharskiej.</p>
+            <button mat-flat-button type="button" (click)="retry()">Spróbuj ponownie</button>
+        </section>
+    } @else if (ready() && cookbook(); as book) {
+        <div class="cookbook-detail__content">
+            <header class="cookbook-detail__header">
+                <div class="cookbook-detail__cover">
+                    @if (coverImageUrl() && !coverImageFailed()) {
+                        <img
+                            [src]="coverImageUrl()"
+                            [alt]="book.title"
+                            (error)="onCoverImageError()"
+                        />
+                    } @else {
+                        <div class="cookbook-detail__cover-fallback" aria-hidden="true">
+                            <mat-icon>restaurant_menu</mat-icon>
+                        </div>
+                    }
+                    <div class="cookbook-detail__cover-text" [style.color]="coverTitleColor()">
+                        <span aria-hidden="true">{{ book.title }}</span>
+                        @if (book.subtitle) {
+                            <small aria-hidden="true">{{ book.subtitle }}</small>
+                        }
+                    </div>
+                </div>
+
+                <div class="cookbook-detail__intro">
+                    <h1>{{ book.title }}</h1>
+                    @if (book.subtitle) {
+                        <p class="cookbook-detail__subtitle">{{ book.subtitle }}</p>
+                    }
+                    @if (book.description) {
+                        <p>{{ book.description }}</p>
+                    }
+                </div>
+            </header>
+
+            <section aria-labelledby="cookbook-recipes-title">
+                <h2 id="cookbook-recipes-title">Przepisy</h2>
+                @if (book.recipes.length > 0) {
+                    <div class="cookbook-detail__recipes">
+                        @for (recipe of book.recipes; track recipe.id) {
+                            <pych-recipe-card
+                                [recipe]="toCardData(recipe)"
+                                routeType="public"
+                                [isOwnRecipe]="recipe.is_owner"
+                                [inMyCollections]="recipe.in_my_collections"
+                            />
+                        }
+                    </div>
+                } @else {
+                    <p class="cookbook-detail__empty">Ta książka nie ma jeszcze przepisów.</p>
+                }
+            </section>
+        </div>
+    }
+</main>

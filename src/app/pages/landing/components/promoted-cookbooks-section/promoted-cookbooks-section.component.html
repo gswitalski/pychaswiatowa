@@ -19,8 +19,9 @@
             (scroll)="updateScrollState()"
         >
             @for (card of cards(); track card.cookbook.id; let index = $index) {
-                <article
+                <a
                     class="promoted-cookbook-card"
+                    [routerLink]="['/cookbooks', card.cookbook.id]"
                     [attr.aria-label]="card.cookbook.title"
                 >
                     @if (card.imageUrl && !card.imageFailed) {
@@ -41,7 +42,7 @@
                             <p>{{ card.cookbook.subtitle }}</p>
                         }
                     </div>
-                </article>
+                </a>
             }
         </div>
 

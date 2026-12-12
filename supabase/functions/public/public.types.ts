@@ -76,6 +76,11 @@ export interface GetPublicRecipeByIdParams {
     id: number;
 }
 
+/** Path parameters for GET /public/cookbooks/{id}. */
+export interface CookbookIdParam {
+    id: number;
+}
+
 /**
  * Query parameters for fetching public recipes feed (cursor-based pagination).
  */

@@ -13,10 +13,12 @@ import {
     getPublicRecipesFeed,
     getTryRandomRecipes,
     getPromotedCookbooks,
+    getPublicCookbookById,
 } from './public.service.ts';
 import {
     GetPublicRecipesQuery,
     GetPublicRecipeByIdParams,
+    CookbookIdParam,
     GetPublicRecipesFeedQuery,
     GetTryRandomRecipesQuery,
 } from './public.types.ts';
@@ -342,6 +344,10 @@ const RecipeIdParamSchema = z.object({
     }),
 });
 
+const CookbookIdParamSchema = z.object({
+    id: z.string().regex(/^[1-9]\d*$/, 'Cookbook ID must be a positive integer').transform(Number),
+});
+
 /**
  * Creates a successful JSON response with the given data.
  *
@@ -543,6 +549,37 @@ export async function handleGetPromotedCookbooks(_req: Request): Promise<Respons
         return result.isRandomized
             ? createNoStoreResponse(responseBody)
             : createSuccessResponse(responseBody);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+/** Handles GET /public/cookbooks/{id}. */
+export async function handleGetPublicCookbookById(
+    req: Request,
+    cookbookId: string,
+): Promise<Response> {
+    try {
+        const user = await getOptionalAuthenticatedUser(req);
+        let validatedParams: CookbookIdParam;
+        try {
+            validatedParams = CookbookIdParamSchema.parse({ id: cookbookId });
+        } catch (error) {
+            if (error instanceof z.ZodError) {
+                throw new ApplicationError('VALIDATION_ERROR', error.errors[0].message);
+            }
+            throw new ApplicationError(
+                'VALIDATION_ERROR',
+                error instanceof Error ? error.message : 'Invalid cookbook ID',
+            );
+        }
+
+        const result = await getPublicCookbookById(
+            createServiceRoleClient(),
+            validatedParams,
+            user?.id ?? null,
+        );
+        return createCachedResponse(result, user !== null);
     } catch (error) {
         return handleError(error);
     }
@@ -763,6 +800,11 @@ export async function publicRouter(req: Request): Promise<Response> {
         return handleGetPromotedCookbooks(req);
     }
 
+    const cookbookByIdMatch = subPath.match(/^\/cookbooks\/([^/]+)$/);
+    if (cookbookByIdMatch && method === 'GET') {
+        return handleGetPublicCookbookById(req, cookbookByIdMatch[1]);
+    }
+
     // Must precede /public/recipes/{id}; otherwise "try" is parsed as an ID.
     if (subPath === '/recipes/try' && method === 'GET') {
         return handleGetTryRandomRecipes(req);
@@ -812,6 +854,22 @@ export async function publicRouter(req: Request): Promise<Response> {
                     'Allow': 'GET, OPTIONS',
                 },
             }
+        );
+    }
+
+    if (subPath.startsWith('/cookbooks/')) {
+        return new Response(
+            JSON.stringify({
+                code: 'METHOD_NOT_ALLOWED',
+                message: `Method ${method} not allowed`,
+            }),
+            {
+                status: 405,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Allow': 'GET, OPTIONS',
+                },
+            },
         );
     }
 

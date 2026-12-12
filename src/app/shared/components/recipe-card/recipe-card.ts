@@ -6,6 +6,7 @@ import {
     computed,
     DestroyRef,
     ElementRef,
+    effect,
     inject,
     input,
     output,
@@ -86,8 +87,13 @@ export class RecipeCardComponent {
 
     /** Pierwsza linia jest ucięta i tooltip ma pokazać pełną treść. */
     readonly titleOverflow = signal(false);
+    readonly imageFailed = signal(false);
 
     constructor() {
+        effect(() => {
+            this.recipe();
+            this.imageFailed.set(false);
+        });
         afterEveryRender(() => this.measureTitleOverflow());
         afterNextRender(() => {
             const node = this.titleLine()?.nativeElement;
@@ -296,6 +302,10 @@ export class RecipeCardComponent {
     onMenuClick(event: Event): void {
         event.preventDefault();
         event.stopPropagation();
+    }
+
+    onImageError(): void {
+        this.imageFailed.set(true);
     }
 
     /**

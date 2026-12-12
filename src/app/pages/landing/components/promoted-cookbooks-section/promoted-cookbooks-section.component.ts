@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { PublicPromotedCookbookDto } from '../../../../../../shared/contracts/types';
 import { SupabaseService } from '../../../../core/services/supabase.service';
 
@@ -25,7 +26,7 @@ interface PromotedCookbookCard {
 @Component({
     selector: 'pych-promoted-cookbooks-section',
     standalone: true,
-    imports: [MatButtonModule, MatIconModule],
+    imports: [MatButtonModule, MatIconModule, RouterLink],
     templateUrl: './promoted-cookbooks-section.component.html',
     styleUrl: './promoted-cookbooks-section.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,

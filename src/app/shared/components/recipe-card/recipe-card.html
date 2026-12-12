@@ -5,10 +5,11 @@
     [attr.aria-label]="cardAriaLabel()">
     <mat-card class="recipe-card">
         <div class="card-image-container">
-            @if (fullImageUrl()) {
+            @if (fullImageUrl() && !imageFailed()) {
             <img
                 [src]="fullImageUrl()"
                 [alt]="recipe().name"
+                (error)="onImageError()"
                 class="card-image" />
             } @else {
             <div class="card-image-placeholder">
