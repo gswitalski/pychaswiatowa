@@ -53,6 +53,16 @@ Deno.test("prompt przekazuje tylko kwalifikowane nazwy i tytuł", () => {
     assertEquals(result.prompt.includes("Smaki lata"), true);
 });
 
+Deno.test("prompt zakazuje wymieniania nazw konkretnych przepisów", () => {
+    const result = buildAdminCookbookTextPrompt(details);
+    assertEquals(
+        result.prompt.includes("NIE wymieniaj, NIE cytuj i NIE parafrazuj"),
+        true,
+    );
+    assertEquals(result.prompt.includes("nazw konkretnych przepisów"), true);
+    assertEquals(result.prompt.includes("<dane>"), true);
+});
+
 Deno.test("prompt zachowuje kolejność i deduplikuje kwalifikowane nazwy", () => {
     const result = buildAdminCookbookTextPrompt({
         ...details,
