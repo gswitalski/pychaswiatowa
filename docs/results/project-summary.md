@@ -74,3 +74,4 @@ Znane ryzyko PS-204: funkcje `security definer` admina mają teraz `execute` tyl
 powtórzyć `revoke`.
 | PS-146 | Generowanie okładki książki przez AI (Nano Banana): podgląd i zatwierdzenie, kolor tytułu z canvasu (`POST /admin/cookbooks/{id}/ai-cover/generate`, `PUT /admin/cookbooks/{id}/ai-cover`) | zakończone | usunięcie starego pliku w Storage nie sprawdzone bezpośrednio |
 | PS-147 | Generowanie podtytułu i opisu książki przez AI: edytowalny podgląd, wspólny zapis i ochrona przed nadpisaniem zmian | zakończone | — |
+| PS-148 | Miniatury okładek, podtytuły i liczniki pozycji spisu na liście książek administratora | zaimplementowane, niezweryfikowane | Odmowa dla zwykłego konta potwierdzona w API, ale nie w przeglądarce. |

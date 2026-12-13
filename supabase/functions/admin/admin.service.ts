@@ -14,6 +14,7 @@ import {
     ADMIN_USERS_SORT_FIELDS,
     type AdminCookbookDetailsDto,
     type AdminCookbookDto,
+    type AdminCookbookListItemDto,
     type AdminCookbookRecipeDto,
     type AdminCookbookRecipeSearchDto,
     type AdminCookbookRecipeTargetDto,
@@ -41,6 +42,8 @@ import {
 
 const ADMIN_COOKBOOK_SELECT =
     "id, title, description, subtitle, title_color, is_published, is_promoted, created_at";
+const ADMIN_COOKBOOK_LIST_SELECT =
+    `${ADMIN_COOKBOOK_SELECT}, cover_image_path, cookbook_recipes(count)`;
 
 interface AdminCookbookRow {
     id: number | string | null;
@@ -53,6 +56,7 @@ interface AdminCookbookRow {
     created_at: string | null;
     cover_image_path?: string | null;
     cover_recipe_id?: number | string | null;
+    cookbook_recipes?: Array<{ count: number | string | null }> | null;
 }
 
 interface AdminCookbookQuery extends
@@ -215,6 +219,66 @@ function mapCookbookRow(row: AdminCookbookRow): AdminCookbookDto {
         is_promoted: row.is_promoted,
         created_at: row.created_at,
     };
+}
+
+function mapCookbookListRow(row: AdminCookbookRow): AdminCookbookListItemDto {
+    const cookbook = mapCookbookRow(row);
+    const relations = row.cookbook_recipes as unknown;
+    const parsedCount = parseCookbookRecipeCount(relations);
+
+    return {
+        ...cookbook,
+        cover_image_path: row.cover_image_path ?? null,
+        recipes_count: parsedCount,
+    };
+}
+
+function parseCookbookRecipeCount(rawRelations: unknown): number {
+    const invalidCount = () => {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Invalid cookbook recipe count received from database",
+        );
+    };
+
+    if (!Array.isArray(rawRelations)) {
+        return invalidCount();
+    }
+    if (rawRelations.length === 0) {
+        return 0;
+    }
+    if (rawRelations.length !== 1) {
+        return invalidCount();
+    }
+
+    const relation = rawRelations[0];
+    if (
+        relation === null ||
+        typeof relation !== "object" ||
+        Array.isArray(relation) ||
+        !Object.prototype.hasOwnProperty.call(relation, "count")
+    ) {
+        return invalidCount();
+    }
+
+    const count = (relation as { count: unknown }).count;
+    if (typeof count === "number") {
+        if (Number.isSafeInteger(count) && count >= 0) {
+            return count;
+        }
+        return invalidCount();
+    }
+
+    if (typeof count !== "string" || !/^\d+$/.test(count)) {
+        return invalidCount();
+    }
+
+    const parsedCount = Number(count);
+    if (!Number.isSafeInteger(parsedCount)) {
+        return invalidCount();
+    }
+
+    return parsedCount;
 }
 
 function mapCookbookDetailsRow(
@@ -434,7 +498,7 @@ export async function getAdminCookbooks(params: {
         (createServiceRoleClient() as unknown as AdminCookbookClient);
     const { data, error } = await client
         .from("cookbooks")
-        .select(ADMIN_COOKBOOK_SELECT)
+        .select(ADMIN_COOKBOOK_LIST_SELECT)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false });
 
@@ -449,8 +513,15 @@ export async function getAdminCookbooks(params: {
         );
     }
 
-    const rows = (data ?? []) as unknown as AdminCookbookRow[];
-    return { data: rows.map(mapCookbookRow) };
+    if (!Array.isArray(data)) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Invalid cookbook list received from database",
+        );
+    }
+    return {
+        data: (data as unknown as AdminCookbookRow[]).map(mapCookbookListRow),
+    };
 }
 
 export async function getAdminCookbookRecipeTargets(params: {

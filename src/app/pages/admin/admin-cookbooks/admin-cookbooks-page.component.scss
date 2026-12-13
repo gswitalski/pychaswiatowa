@@ -36,6 +36,8 @@ h1 {
 }
 
 .table-wrapper {
+    // Keep the table's minimum width from expanding the admin grid.
+    contain: inline-size;
     overflow-x: auto;
 }
 
@@ -45,7 +47,7 @@ h1 {
 
 table {
     border-collapse: collapse;
-    min-width: 800px;
+    min-width: 900px;
     width: 100%;
 }
 
@@ -59,6 +61,37 @@ td {
 
 th {
     font-weight: 600;
+}
+
+.cover-cell {
+    width: 4.5rem;
+}
+
+.cookbook-cover,
+.cover-placeholder {
+    align-items: center;
+    background: var(--mat-sys-surface-container);
+    border-radius: 0.25rem;
+    display: flex;
+    height: 4rem;
+    justify-content: center;
+    object-fit: cover;
+    width: 4rem;
+}
+
+.cover-placeholder {
+    color: var(--mat-sys-on-surface-variant);
+}
+
+.subtitle {
+    color: var(--mat-sys-on-surface-variant);
+    display: block;
+    margin-top: 0.25rem;
+}
+
+.recipes-count-cell {
+    text-align: center;
+    white-space: nowrap;
 }
 
 .flag-cell,

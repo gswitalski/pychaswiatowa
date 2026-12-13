@@ -13,11 +13,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router } from '@angular/router';
 import {
-    AdminCookbookDto,
+    AdminCookbookListItemDto,
     UpdateAdminCookbookFlagCommand,
     UpdateAdminCookbookFlagResponseDto,
 } from '../../../../../shared/contracts/types';
 import { AdminApiService } from '../../../core/services/admin-api.service';
+import { SupabaseService } from '../../../core/services/supabase.service';
 import { AdminCookbookDialogComponent } from './admin-cookbook-dialog.component';
 import { AdminCookbookDeleteDialogComponent } from './admin-cookbook-delete-dialog.component';
 
@@ -31,6 +32,7 @@ import { AdminCookbookDeleteDialogComponent } from './admin-cookbook-delete-dial
 })
 export class AdminCookbooksPageComponent implements OnInit {
     private readonly adminApi = inject(AdminApiService);
+    private readonly supabase = inject(SupabaseService);
     private readonly dialog = inject(MatDialog);
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
@@ -39,8 +41,9 @@ export class AdminCookbooksPageComponent implements OnInit {
     private readonly flagRequestVersions = new Map<string, number>();
     private readonly deletingIds = new Set<number>();
     private readonly deleteRequestVersions = new Map<number, number>();
+    private readonly imageLoadErrors = signal<Set<number>>(new Set());
 
-    readonly rows = signal<AdminCookbookDto[]>([]);
+    readonly rows = signal<AdminCookbookListItemDto[]>([]);
     readonly isInitialLoading = signal(true);
     readonly isRefreshing = signal(false);
     readonly errorMessage = signal<string | null>(null);
@@ -67,11 +70,11 @@ export class AdminCookbooksPageComponent implements OnInit {
         });
     }
 
-    openCookbook(row: AdminCookbookDto): void {
+    openCookbook(row: AdminCookbookListItemDto): void {
         void this.router.navigate(['/admin/cookbooks', row.id]);
     }
 
-    openDeleteDialog(row: AdminCookbookDto, trigger: { focus: () => void }): void {
+    openDeleteDialog(row: AdminCookbookListItemDto, trigger: { focus: () => void }): void {
         if (this.deletingIds.has(row.id)) {
             return;
         }
@@ -113,8 +116,33 @@ export class AdminCookbooksPageComponent implements OnInit {
         return this.savingFlags.has(this.flagKey(id, flag));
     }
 
+    cookbookImageUrl(row: AdminCookbookListItemDto): string | null {
+        if (this.imageLoadErrors().has(row.id)) {
+            return null;
+        }
+
+        const path = row.cover_image_path?.trim() ?? '';
+        if (!path) {
+            return null;
+        }
+        if (path.startsWith('http://') || path.startsWith('https://')) {
+            return path;
+        }
+
+        const { data } = this.supabase.storage.from('recipe-images').getPublicUrl(path);
+        return data?.publicUrl || null;
+    }
+
+    onCookbookImageError(id: number): void {
+        this.imageLoadErrors.update((errors) => {
+            const next = new Set(errors);
+            next.add(id);
+            return next;
+        });
+    }
+
     toggleFlag(
-        row: AdminCookbookDto,
+        row: AdminCookbookListItemDto,
         flag: UpdateAdminCookbookFlagCommand['flag']
     ): void {
         const key = this.flagKey(row.id, flag);
@@ -158,6 +186,7 @@ export class AdminCookbooksPageComponent implements OnInit {
                         return;
                     }
 
+                    this.imageLoadErrors.set(new Set());
                     this.rows.set(response.data);
                     this.isInitialLoading.set(false);
                     this.isRefreshing.set(false);

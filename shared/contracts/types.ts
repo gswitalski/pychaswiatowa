@@ -954,6 +954,12 @@ export interface AdminCookbookDto {
     created_at: string;
 }
 
+/** DTO for an item on the admin cookbook list. */
+export interface AdminCookbookListItemDto extends AdminCookbookDto {
+    cover_image_path: string | null;
+    recipes_count: number;
+}
+
 export interface AdminCookbookCoverDto {
     cover_image_path: string | null;
     cover_recipe_id: number | null;
@@ -961,7 +967,7 @@ export interface AdminCookbookCoverDto {
 
 /** Response for GET /admin/cookbooks. */
 export interface GetAdminCookbooksResponseDto {
-    data: AdminCookbookDto[];
+    data: AdminCookbookListItemDto[];
 }
 
 /** Command model for POST /admin/cookbooks. */
