@@ -189,10 +189,10 @@ export class RecipeUrlNormalizationPageComponent implements OnInit {
      */
     private async fetchRecipe(id: number, context: RecipeUrlNormalizationContext): Promise<{ name: string } | null> {
         if (context === 'public') {
-            const recipe = await this.exploreRecipesService.getExploreRecipeById(id).toPromise();
+            const recipe = await this.exploreRecipesService.getExploreRecipeById(id, undefined, { recordVisit: false }).toPromise();
             return recipe ? { name: recipe.name ?? 'przepis' } : null;
         } else {
-            const recipe = await this.recipesService.getRecipeById(id).toPromise();
+            const recipe = await this.recipesService.getRecipeById(id, undefined, { recordVisit: false }).toPromise();
             return recipe ? { name: recipe.name ?? 'przepis' } : null;
         }
     }

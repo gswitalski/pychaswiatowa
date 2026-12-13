@@ -10,7 +10,7 @@ import {
     createServiceRoleClient,
     getOptionalAuthenticatedUser,
 } from '../_shared/supabase-client.ts';
-import { recordRecipeDetailVisit } from '../_shared/recipe-visits.ts';
+import { recordRecipeDetailVisitIfRequested } from '../_shared/recipe-visits.ts';
 import { getExploreRecipeById } from './explore.service.ts';
 import { GetExploreRecipeByIdParams } from './explore.types.ts';
 import { decodeJwtPayload } from '../_shared/auth.ts';
@@ -126,18 +126,13 @@ export async function handleGetExploreRecipeById(
             cacheControl = 'no-store';
         }
 
-        try {
-            await recordRecipeDetailVisit(
-                createServiceRoleClient(),
-                result.id,
-                requesterUserId,
-            );
-        } catch (error) {
-            logger.error('Failed to initialize recipe detail visit recording', {
-                recipeId: result.id,
-                error: error instanceof Error ? error.message : 'Unknown error',
-            });
-        }
+        // Wpis wejścia powstaje przed odpowiedzią (await); ?record_visit=false go pomija.
+        await recordRecipeDetailVisitIfRequested(
+            req,
+            createServiceRoleClient,
+            result.id,
+            requesterUserId,
+        );
 
         logger.info('GET /explore/recipes/:id completed successfully', {
             recipeId: result.id,

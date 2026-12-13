@@ -70,6 +70,37 @@ describe('RecipesService.getRecipeById', () => {
 
         expect(invoke).toHaveBeenCalledWith('recipes/7', { method: 'GET' });
     });
+
+    it('dopisuje record_visit=false przy wyłączonym zapisie wejścia', async () => {
+        invoke.mockResolvedValue({ data: { id: 7 }, error: null });
+        const service = TestBed.inject(RecipesService);
+
+        await firstValueFrom(service.getRecipeById(7, undefined, { recordVisit: false }));
+
+        expect(invoke).toHaveBeenCalledWith('recipes/7?record_visit=false', { method: 'GET' });
+    });
+
+    it('łączy variant i record_visit=false w jednym zapytaniu', async () => {
+        invoke.mockResolvedValue({ data: { id: 9 }, error: null });
+        const service = TestBed.inject(RecipesService);
+
+        await firstValueFrom(service.getRecipeById(7, 9, { recordVisit: false }));
+
+        expect(invoke).toHaveBeenCalledWith('recipes/7?variant=9&record_visit=false', {
+            method: 'GET',
+        });
+    });
+
+    it('nie dodaje record_visit, gdy opcja recordVisit jest true lub pusta', async () => {
+        invoke.mockResolvedValue({ data: { id: 7 }, error: null });
+        const service = TestBed.inject(RecipesService);
+
+        await firstValueFrom(service.getRecipeById(7, undefined, { recordVisit: true }));
+        await firstValueFrom(service.getRecipeById(7, undefined, {}));
+
+        expect(invoke).toHaveBeenNthCalledWith(1, 'recipes/7', { method: 'GET' });
+        expect(invoke).toHaveBeenNthCalledWith(2, 'recipes/7', { method: 'GET' });
+    });
 });
 
 describe('RecipesService.createAiRecipeVariant', () => {

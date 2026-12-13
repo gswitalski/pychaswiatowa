@@ -716,6 +716,11 @@ isOneToOne: false
 "enqueue_normalized_ingredients_refresh":
 { Args: { "p_recipe_id": number,"p_user_id": string }; Returns: Json
                            },
+"get_recently_visited_recipes":
+{ Args: { "p_frequent_limit"?: number,"p_recent_limit"?: number,"p_user_id": string }; Returns: {
+              "active_variant_count": number,"bucket": string,"category_id": number,"category_name": string,"id": number,"image_path": string,"is_air_fryer": boolean,"is_grill": boolean,"is_owner": boolean,"is_termorobot": boolean,"name": string,"rank": number,"variant_name": string,"visibility": Database["public"]['Enums']["recipe_visibility"]
+            }[]
+                           },
 "get_recipes_list":
 { Args: { "p_air_fryer"?: boolean,"p_category_id"?: number,"p_cuisine"?: Database["public"]['Enums']["recipe_cuisine"],"p_diet_type"?: Database["public"]['Enums']["recipe_diet_type"],"p_difficulty"?: Database["public"]['Enums']["recipe_difficulty"],"p_grill"?: boolean,"p_group_variants"?: boolean,"p_limit"?: number,"p_page"?: number,"p_search"?: string,"p_sort_direction"?: string,"p_sort_field"?: string,"p_tag_ids"?: (number)[],"p_termorobot"?: boolean,"p_user_id": string,"p_view"?: string }; Returns: {
               "active_variant_count": number,"author_id": string,"author_username": string,"category_id": number,"category_name": string,"created_at": string,"cuisine": Database["public"]['Enums']["recipe_cuisine"],"diet_type": Database["public"]['Enums']["recipe_diet_type"],"difficulty": Database["public"]['Enums']["recipe_difficulty"],"id": number,"image_path": string,"in_my_collections": boolean,"in_my_plan": boolean,"is_air_fryer": boolean,"is_grill": boolean,"is_owner": boolean,"is_termorobot": boolean,"matching_variant_count": number,"matching_variant_names": (string)[],"matching_variant_overflow": number,"name": string,"prep_time_minutes": number,"servings": number,"total_count": number,"total_time_minutes": number,"variant_name": string,"visibility": Database["public"]['Enums']["recipe_visibility"]

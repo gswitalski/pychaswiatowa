@@ -7,7 +7,8 @@ import { z } from 'npm:zod@3.22.4';
 import { getAuthenticatedContext, createServiceRoleClient } from '../_shared/supabase-client.ts';
 import { handleError, ApplicationError } from '../_shared/errors.ts';
 import { logger } from '../_shared/logger.ts';
-import { recordRecipeDetailVisit } from '../_shared/recipe-visits.ts';
+import { recordRecipeDetailVisitIfRequested } from '../_shared/recipe-visits.ts';
+import { getRecentlyVisitedRecipes } from './recipes.recently-visited.ts';
 import {
     getRecipes,
     getRecipeById,
@@ -903,14 +904,13 @@ export async function handleGetRecipeById(
             },
         );
 
-        try {
-            await recordRecipeDetailVisit(createServiceRoleClient(), result.id, user.id);
-        } catch (error) {
-            logger.error('Failed to initialize recipe detail visit recording', {
-                recipeId: result.id,
-                error: error instanceof Error ? error.message : 'Unknown error',
-            });
-        }
+        // Wpis wejścia powstaje przed odpowiedzią (await); ?record_visit=false go pomija.
+        await recordRecipeDetailVisitIfRequested(
+            req,
+            createServiceRoleClient,
+            result.id,
+            user.id,
+        );
 
         logger.info('GET /recipes/{id} completed successfully', {
             userId: user.id,
@@ -1818,6 +1818,53 @@ export async function handleGetRecipesFeed(req: Request): Promise<Response> {
     }
 }
 
+/** Zależności handlera GET /recipes/recently-visited (podmieniane w testach). */
+export interface RecentlyVisitedHandlerDeps {
+    authenticate: typeof getAuthenticatedContext;
+    isAdmin: (req: Request) => boolean;
+    load: typeof getRecentlyVisitedRecipes;
+}
+
+const defaultRecentlyVisitedDeps: RecentlyVisitedHandlerDeps = {
+    authenticate: getAuthenticatedContext,
+    isAdmin: getIsAdmin,
+    load: getRecentlyVisitedRecipes,
+};
+
+/**
+ * Handles GET /recipes/recently-visited request.
+ * Zwraca do 4 ostatnio i do 4 najczęściej odwiedzonych przepisów zalogowanego
+ * użytkownika. Identyfikator użytkownika pochodzi wyłącznie z JWT; parametry
+ * query są ignorowane.
+ *
+ * @param req - The incoming HTTP request
+ * @param deps - Zależności (domyślnie produkcyjne)
+ * @returns Response with RecentlyVisitedRecipesResponseDto (Cache-Control: no-store)
+ */
+export async function handleGetRecentlyVisited(
+    req: Request,
+    deps: RecentlyVisitedHandlerDeps = defaultRecentlyVisitedDeps,
+): Promise<Response> {
+    try {
+        logger.info('Handling GET /recipes/recently-visited request');
+
+        const { client, user } = await deps.authenticate(req);
+        const isAdmin = deps.isAdmin(req);
+
+        const result = await deps.load(client, { userId: user.id, isAdmin });
+
+        logger.info('GET /recipes/recently-visited completed successfully', {
+            userId: user.id,
+            recentCount: result.recent.length,
+            frequentCount: result.frequent.length,
+        });
+
+        return createSuccessResponse(result, 200, { 'Cache-Control': 'no-store' });
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
 /**
  * Extracts the recipe ID from a URL path if it matches /recipes/{id} pattern.
  * Returns null if the path doesn't match the pattern or is the base /recipes path.
@@ -2143,6 +2190,7 @@ export async function handleDeleteRecipeFamily(req: Request, recipeIdParam: stri
  * Supports:
  * - GET /recipes - List all recipes (paginated)
  * - GET /recipes/feed - List recipes with cursor-based pagination
+ * - GET /recipes/recently-visited - Recently and most often visited recipes (max 4 + 4)
  * - GET /recipes/{id} - Get single recipe by ID
  * - GET /recipes/{id}/normalized-ingredients - Get normalized ingredients for a recipe
  * - POST /recipes - Create a new recipe
@@ -2166,6 +2214,10 @@ export async function recipesRouter(req: Request): Promise<Response> {
     // Check for /recipes/feed path first (before checking for recipe ID)
     // CRITICAL: Must be checked before extracting recipe ID to avoid treating "feed" as an ID
     const isFeed = url.pathname.match(/\/recipes\/feed\/?$/);
+
+    // Check for /recipes/recently-visited path (PS-152) before extracting recipe ID,
+    // otherwise "recently-visited" would be validated as a recipe ID (400).
+    const isRecentlyVisited = url.pathname.match(/\/recipes\/recently-visited\/?$/);
 
     // Check for /recipes/import path first (before checking for recipe ID)
     const isImport = isImportPath(url);
@@ -2199,7 +2251,7 @@ export async function recipesRouter(req: Request): Promise<Response> {
     const imageRecipeId = extractRecipeIdFromImagePath(url);
 
     // Extract recipe ID from path (if present and not import/feed path)
-    const recipeId = (isImport || isFeed) ? null : extractRecipeIdFromPath(url);
+    const recipeId = (isImport || isFeed || isRecentlyVisited) ? null : extractRecipeIdFromPath(url);
 
     // Handle CORS preflight request
     if (method === 'OPTIONS') {
@@ -2211,6 +2263,25 @@ export async function recipesRouter(req: Request): Promise<Response> {
                 'Access-Control-Allow-Headers': 'Authorization, X-Client-Info, Content-Type, Apikey',
             },
         });
+    }
+
+    if (isRecentlyVisited) {
+        if (method === 'GET') {
+            return handleGetRecentlyVisited(req);
+        }
+        return new Response(
+            JSON.stringify({
+                code: 'METHOD_NOT_ALLOWED',
+                message: `Method ${method} not allowed for /recipes/recently-visited. Use GET.`,
+            }),
+            {
+                status: 405,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Allow': 'GET, OPTIONS',
+                },
+            }
+        );
     }
 
     if (variantDeletePath && method === 'DELETE') {

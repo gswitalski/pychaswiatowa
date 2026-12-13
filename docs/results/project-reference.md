@@ -84,9 +84,9 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 - wzorce ścieżek: `/\/public(\/.*)?$/` · `/^\/cookbooks\/([^/]+)$/` · `/^\/recipes\/([^/]+)$/` · `'/cookbooks/promoted'` · `'/recipes'` · `'/recipes/feed'` · `'/recipes/try'`
 
 ### recipes
-- pliki: index.ts, recipes.handlers.ts, recipes.service.ts, recipes.variants.ts
+- pliki: index.ts, recipes.handlers.ts, recipes.recently-visited.ts, recipes.service.ts, recipes.variants.ts
 - metody: DELETE, GET, POST, PUT
-- wzorce ścieżek: `/(\.[a-z0-9]+)$/i` · `/\/recipes\/([^/]+)$/` · `/\/recipes\/([^/]+)\/collections\/?$/` · `/\/recipes\/([^/]+)\/default\/?$/` · `/\/recipes\/([^/]+)\/family\/?$/` · `/\/recipes\/([^/]+)\/flags\/?$/` · `/\/recipes\/([^/]+)\/image\/?$/` · `/\/recipes\/([^/]+)\/normalized-ingredients\/?$/` · `/\/recipes\/([^/]+)\/normalized-ingredients\/refresh\/?$/` · `/\/recipes\/([^/]+)\/note\/?$/` · `/\/recipes\/([^/]+)\/order\/?$/` · `/\/recipes\/([^/]+)\/rating\/?$/` · `/\/recipes\/([^/]+)\/usage\/?$/` · `/\/recipes\/([^/]+)\/variant-name\/?$/` · `/\/recipes\/([^/]+)\/variants\/([^/]+)\/?$/` · `/\/recipes\/([^/]+)\/variants\/?$/` · `/\/recipes\/([^/]+)\/variants\/ai\/?$/` · `/\/recipes\/feed\/?$/`
+- wzorce ścieżek: `/(\.[a-z0-9]+)$/i` · `/\/recipes\/([^/]+)$/` · `/\/recipes\/([^/]+)\/collections\/?$/` · `/\/recipes\/([^/]+)\/default\/?$/` · `/\/recipes\/([^/]+)\/family\/?$/` · `/\/recipes\/([^/]+)\/flags\/?$/` · `/\/recipes\/([^/]+)\/image\/?$/` · `/\/recipes\/([^/]+)\/normalized-ingredients\/?$/` · `/\/recipes\/([^/]+)\/normalized-ingredients\/refresh\/?$/` · `/\/recipes\/([^/]+)\/note\/?$/` · `/\/recipes\/([^/]+)\/order\/?$/` · `/\/recipes\/([^/]+)\/rating\/?$/` · `/\/recipes\/([^/]+)\/usage\/?$/` · `/\/recipes\/([^/]+)\/variant-name\/?$/` · `/\/recipes\/([^/]+)\/variants\/([^/]+)\/?$/` · `/\/recipes\/([^/]+)\/variants\/?$/` · `/\/recipes\/([^/]+)\/variants\/ai\/?$/` · `/\/recipes\/feed\/?$/` · `/\/recipes\/recently-visited\/?$/`
 
 ### search
 - pliki: index.ts, search.handlers.ts, search.service.ts, search.types.ts
@@ -128,11 +128,11 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ## Strony (`src/app/pages`): admin, auth, checkout, collections, cookbooks, dashboard, explore, forbidden, landing, legal, login, pricing, recipes, register, settings, shopping
 
-## Migracje: 123 plików, ostatnie 5
+## Migracje: 124 plików, ostatnie 5
 
-- `20261212210000_ps146_admin_cookbook_ai_cover.sql`
 - `20261212220000_ps147_admin_cookbook_texts.sql`
 - `20261213190000_ps150_recipe_detail_visits.sql`
 - `20261213193000_ps150_fix_recipe_detail_visits_email_type.sql`
 - `20261213200000_ps151_admin_recipe_visit_count.sql`
+- `20261213210000_ps152_recently_visited_recipes.sql`
 

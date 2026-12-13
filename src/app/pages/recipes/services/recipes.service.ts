@@ -80,8 +80,20 @@ export class RecipesService {
     /**
      * Fetches a single recipe by its ID
      */
-    getRecipeById(id: number, variant?: number): Observable<RecipeDetailDto> {
-        const query = variant === undefined ? '' : `?variant=${encodeURIComponent(variant)}`;
+    getRecipeById(
+        id: number,
+        variant?: number,
+        options?: { recordVisit?: boolean }
+    ): Observable<RecipeDetailDto> {
+        const queryParams = new URLSearchParams();
+        if (variant !== undefined) {
+            queryParams.set('variant', String(variant));
+        }
+        if (options?.recordVisit === false) {
+            queryParams.set('record_visit', 'false');
+        }
+        const queryString = queryParams.toString();
+        const query = queryString ? `?${queryString}` : '';
         return from(
             this.supabase.functions.invoke<RecipeDetailDto>(`recipes/${id}${query}`, {
                 method: 'GET',

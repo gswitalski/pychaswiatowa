@@ -27,6 +27,22 @@ import { FavoriteCollectionsSectionComponent } from './components/favorite-colle
 import { PromotedCookbooksSectionComponent } from './components/promoted-cookbooks-section/promoted-cookbooks-section.component';
 import { PromotedCookbooksService } from '../../core/services/promoted-cookbooks.service';
 import { PublicPromotedCookbookDto } from '../../../../shared/contracts/types';
+import { RecentlyVisitedRecipeDto } from '../../../../shared/contracts/types';
+import { RecentlyVisitedRecipesSectionComponent } from './components/recently-visited-recipes-section/recently-visited-recipes-section.component';
+import { RecentlyVisitedRecipesService } from '../../core/services/recently-visited-recipes.service';
+
+const RECENTLY_VISITED_ERROR_MESSAGE = 'Nie udało się pobrać ostatnio odwiedzanych przepisów';
+
+/**
+ * Stan sekcji „Ostatnio odwiedzane przepisy”
+ */
+interface RecentlyVisitedState {
+    status: 'idle' | 'loading' | 'ready' | 'error';
+    recent: RecentlyVisitedRecipeDto[];
+    frequent: RecentlyVisitedRecipeDto[];
+    errorMessage: string | null;
+    retrying: boolean;
+}
 
 /**
  * Klucze sekcji na landing page
@@ -70,6 +86,7 @@ interface LandingSectionConfig {
         MatIconModule,
         FavoriteCollectionsSectionComponent,
         PromotedCookbooksSectionComponent,
+        RecentlyVisitedRecipesSectionComponent,
     ],
     templateUrl: './landing-page.component.html',
     styleUrl: './landing-page.component.scss',
@@ -81,8 +98,21 @@ export class LandingPageComponent implements OnInit {
     private readonly authService = inject(AuthService);
     private readonly collectionsApiService = inject(CollectionsApiService);
     private readonly promotedCookbooksService = inject(PromotedCookbooksService);
+    private readonly recentlyVisitedService = inject(RecentlyVisitedRecipesService);
 
     readonly isAuthenticated = this.authService.isAuthenticated;
+    readonly recentlyVisited = signal<RecentlyVisitedState>({
+        status: 'idle',
+        recent: [],
+        frequent: [],
+        errorMessage: null,
+        retrying: false,
+    });
+    /** Sekcja jest widoczna tylko z danymi albo z błędem (bez szkieletu i pustego stanu). */
+    readonly showRecentlyVisited = computed(() => {
+        const state = this.recentlyVisited();
+        return state.status === 'error' || state.recent.length + state.frequent.length > 0;
+    });
     readonly favoriteCollections = signal<CollectionListItemDto[] | null>(null);
     readonly promotedCookbooks = signal<{
         data: PublicPromotedCookbookDto[];
@@ -131,11 +161,66 @@ export class LandingPageComponent implements OnInit {
 
     private newestRequestId = 0;
     private tryRandomRequestId = 0;
+    private recentlyVisitedRequestId = 0;
 
     ngOnInit(): void {
         this.loadAllSections();
+        this.loadRecentlyVisited();
         this.loadFavoriteCollections();
         this.loadPromotedCookbooks();
+    }
+
+    /**
+     * Ponawia odczyt sekcji „Ostatnio odwiedzane przepisy” (bez wpływu na inne sekcje)
+     */
+    onRecentlyVisitedRetry(): void {
+        this.loadRecentlyVisited(true);
+    }
+
+    private loadRecentlyVisited(isRetry = false): void {
+        if (!this.authService.isAuthenticated()) {
+            return;
+        }
+
+        const requestId = ++this.recentlyVisitedRequestId;
+
+        this.recentlyVisited.update((state) => ({
+            ...state,
+            status: isRetry ? state.status : 'loading',
+            retrying: isRetry,
+        }));
+
+        this.recentlyVisitedService
+            .getRecentlyVisited()
+            .pipe(
+                take(1),
+                catchError(() => {
+                    if (requestId !== this.recentlyVisitedRequestId) {
+                        return of(null);
+                    }
+
+                    this.recentlyVisited.update((state) => ({
+                        ...state,
+                        status: 'error',
+                        errorMessage: RECENTLY_VISITED_ERROR_MESSAGE,
+                        retrying: false,
+                    }));
+                    return of(null);
+                }),
+            )
+            .subscribe((response) => {
+                if (!response || requestId !== this.recentlyVisitedRequestId) {
+                    return;
+                }
+
+                this.recentlyVisited.set({
+                    status: 'ready',
+                    recent: response.recent ?? [],
+                    frequent: response.frequent ?? [],
+                    errorMessage: null,
+                    retrying: false,
+                });
+            });
     }
 
     private loadFavoriteCollections(): void {

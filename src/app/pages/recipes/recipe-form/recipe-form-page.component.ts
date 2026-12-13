@@ -782,7 +782,7 @@ export class RecipeFormPageComponent implements OnInit {
         this.loading.set(true);
         this.error.set(null);
 
-        this.recipesService.getRecipeById(id).subscribe({
+        this.recipesService.getRecipeById(id, undefined, { recordVisit: false }).subscribe({
             next: (recipe) => {
                 this.populateForm(recipe);
                 if (this.draftStateService.hasDraft()) {
