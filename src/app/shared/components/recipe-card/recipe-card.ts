@@ -85,7 +85,7 @@ export class RecipeCardComponent {
     private readonly destroyRef = inject(DestroyRef);
     private readonly titleLine = viewChild<ElementRef<HTMLElement>>('titleLine');
 
-    /** Pierwsza linia jest ucięta i tooltip ma pokazać pełną treść. */
+    /** Tytuł nie mieści się w dwóch liniach i tooltip ma pokazać pełną treść. */
     readonly titleOverflow = signal(false);
     readonly imageFailed = signal(false);
 
@@ -183,7 +183,7 @@ export class RecipeCardComponent {
             this.titleOverflow.set(false);
             return;
         }
-        this.titleOverflow.set(element.scrollWidth > element.clientWidth + 1);
+        this.titleOverflow.set(element.scrollHeight > element.clientHeight + 1);
     }
 
     /**
