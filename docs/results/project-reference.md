@@ -128,11 +128,11 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ## Strony (`src/app/pages`): admin, auth, checkout, collections, cookbooks, dashboard, explore, forbidden, landing, legal, login, pricing, recipes, register, settings, shopping
 
-## Migracje: 120 plików, ostatnie 5
+## Migracje: 122 plików, ostatnie 5
 
-- `20261208230000_ps136_cookbook_covers.sql`
-- `20261209120000_ps137_cookbook_cover_title_subtitle_color.sql`
 - `20261211150000_ps141_add_recipe_to_cookbooks.sql`
 - `20261212210000_ps146_admin_cookbook_ai_cover.sql`
 - `20261212220000_ps147_admin_cookbook_texts.sql`
+- `20261213190000_ps150_recipe_detail_visits.sql`
+- `20261213193000_ps150_fix_recipe_detail_visits_email_type.sql`
 

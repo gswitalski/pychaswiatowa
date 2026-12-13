@@ -62,6 +62,7 @@ export class AdminRecipesTableComponent {
     readonly retry = output<void>();
     readonly clearFilters = output<void>();
     readonly openIngredients = output<AdminRecipesIngredientsOpenEvent>();
+    readonly openVisits = output<import('./admin-recipes.models').AdminRecipesVisitsOpenEvent>();
 
     readonly pageSizeOptions = ADMIN_RECIPES_PAGE_SIZE_OPTIONS;
     readonly hasRows = computed(() => this.rows().length > 0);
@@ -103,6 +104,14 @@ export class AdminRecipesTableComponent {
             return;
         }
         this.openIngredients.emit({ row, trigger });
+    }
+
+    onVisitsClick(row: AdminRecipesTableRowVm, event: MouseEvent): void {
+        event.preventDefault();
+        event.stopPropagation();
+        const trigger = event.currentTarget;
+        if (!(trigger instanceof HTMLElement)) return;
+        this.openVisits.emit({ row, trigger });
     }
 
     trackByRowId(_: number, row: AdminRecipesTableRowVm): number {

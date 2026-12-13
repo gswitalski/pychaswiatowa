@@ -7,6 +7,7 @@ import { z } from 'npm:zod@3.22.4';
 import { getAuthenticatedContext, createServiceRoleClient } from '../_shared/supabase-client.ts';
 import { handleError, ApplicationError } from '../_shared/errors.ts';
 import { logger } from '../_shared/logger.ts';
+import { recordRecipeDetailVisit } from '../_shared/recipe-visits.ts';
 import {
     getRecipes,
     getRecipeById,
@@ -901,6 +902,15 @@ export async function handleGetRecipeById(
                 isAdmin: getIsAdmin(req),
             },
         );
+
+        try {
+            await recordRecipeDetailVisit(createServiceRoleClient(), result.id, user.id);
+        } catch (error) {
+            logger.error('Failed to initialize recipe detail visit recording', {
+                recipeId: result.id,
+                error: error instanceof Error ? error.message : 'Unknown error',
+            });
+        }
 
         logger.info('GET /recipes/{id} completed successfully', {
             userId: user.id,

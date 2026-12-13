@@ -1,0 +1,54 @@
+<h2 mat-dialog-title id="recipe-visits-title" class="visits-dialog__title">Wejścia: {{ data.recipeName }}</h2>
+<button mat-icon-button mat-dialog-close type="button" aria-label="Zamknij" class="visits-dialog__close">
+    <mat-icon aria-hidden="true">close</mat-icon>
+</button>
+
+<mat-dialog-content aria-labelledby="recipe-visits-title" aria-live="polite" [attr.aria-busy]="loading()">
+    @if (loading() && !response()) {
+    <div class="visits-dialog__status">
+        <mat-spinner diameter="32" />
+        <span>Ładowanie wejść…</span>
+    </div>
+    } @else if (error(); as message) {
+    <div class="visits-dialog__status visits-dialog__status--error" aria-live="assertive">
+        <p>{{ message }}</p>
+        <button mat-stroked-button type="button" (click)="load()">Spróbuj ponownie</button>
+    </div>
+    } @else if (response()?.data?.length === 0) {
+    <p class="visits-dialog__status">Brak wejść dla tego przepisu.</p>
+    } @else {
+    <div class="visits-dialog__table-wrap">
+        <table>
+            <thead>
+                <tr><th>Wariant</th><th>Osoba</th><th>Data i godzina</th></tr>
+            </thead>
+            <tbody>
+                @for (visit of response()!.data; track trackById($index, visit)) {
+                <tr>
+                    <td>{{ variantLabel(visit) }}</td>
+                    <td>
+                        <span>{{ visitorLabel(visit) }}</span>
+                        @if (visitorEmail(visit); as email) {
+                        <small>{{ email }}</small>
+                        }
+                    </td>
+                    <td>{{ dateLabel(visit.visited_at) }}</td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <mat-paginator
+        [length]="response()!.pagination.totalItems"
+        [pageIndex]="response()!.pagination.currentPage - 1"
+        [pageSize]="response()!.pagination.pageSize"
+        [pageSizeOptions]="[25, 50, 100]"
+        showFirstLastButtons
+        aria-label="Paginacja wejść"
+        (page)="onPageChange($event)" />
+    }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Zamknij</button>
+</mat-dialog-actions>

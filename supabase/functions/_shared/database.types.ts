@@ -275,6 +275,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"recipe_detail_visits": {
+                  Row: {
+                    "id": number,"recipe_id": number,"visited_at": string,"visitor_kind": string,"visitor_user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: never,"recipe_id": number,"visited_at"?: string,"visitor_kind": string,"visitor_user_id"?: string | null
+                  }
+                  Update: {
+                    "id"?: never,"recipe_id"?: number,"visited_at"?: string,"visitor_kind"?: string,"visitor_user_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"recipe_families": {
                   Row: {
                     "created_at": string,"deleted_at": string | null,"id": string,"name": string,"updated_at": string,"user_id": string,"visibility": Database["public"]['Enums']["recipe_visibility"]
@@ -593,6 +607,11 @@ isOneToOne: false
                            },
 "admin_get_cookbook_with_recipes":
 { Args: { "p_cookbook_id": number }; Returns: Json
+                           },
+"admin_get_recipe_detail_visits":
+{ Args: { "p_page"?: number,"p_page_size"?: number,"p_recipe_id": number }; Returns: {
+              "id": number,"total_items": number,"variant_exists": boolean,"variant_name": string,"visited_at": string,"visitor_email": string,"visitor_kind": string,"visitor_username": string
+            }[]
                            },
 "admin_get_recipes_page":
 { Args: { "p_author"?: string,"p_category_ids"?: (number)[],"p_created_from"?: string,"p_created_to"?: string,"p_include_uncategorized"?: boolean,"p_is_grill"?: boolean,"p_is_termorobot"?: boolean,"p_name"?: string,"p_page_number"?: number,"p_page_size"?: number,"p_rating_max"?: number,"p_rating_min"?: number,"p_ratings_count_max"?: number,"p_ratings_count_min"?: number,"p_recipe_id"?: number,"p_sort_by"?: string,"p_sort_dir"?: string }; Returns: {

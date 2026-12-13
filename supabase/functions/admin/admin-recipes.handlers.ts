@@ -4,17 +4,20 @@ import { requireAdminContext } from "./admin-auth.ts";
 import {
     getAdminRecipeIngredients,
     getAdminRecipes,
+    getAdminRecipeDetailVisits,
     normalizeAdminRecipeIngredients,
 } from "./admin-recipes.service.ts";
 import {
     validateAdminRecipeId,
     validateAdminRecipesQuery,
+    validateAdminRecipeVisitsQuery,
 } from "./admin-recipes.types.ts";
 
 export interface AdminRecipesHandlerDeps {
     requireAdmin: (req: Request) => Promise<{ userId: string }>;
     getRecipes: typeof getAdminRecipes;
     getRecipeIngredients?: typeof getAdminRecipeIngredients;
+    getRecipeDetailVisits?: typeof getAdminRecipeDetailVisits;
     normalizeRecipeIngredients?: typeof normalizeAdminRecipeIngredients;
 }
 
@@ -22,6 +25,7 @@ const defaultDeps: AdminRecipesHandlerDeps = {
     requireAdmin: requireAdminContext,
     getRecipes: getAdminRecipes,
     getRecipeIngredients: getAdminRecipeIngredients,
+    getRecipeDetailVisits: getAdminRecipeDetailVisits,
     normalizeRecipeIngredients: normalizeAdminRecipeIngredients,
 };
 
@@ -30,6 +34,28 @@ function createSuccessResponse<T>(data: T): Response {
         status: 200,
         headers: { "Content-Type": "application/json" },
     });
+}
+
+export async function handleGetAdminRecipeDetailVisits(
+    req: Request,
+    rawRecipeId: string,
+    deps: AdminRecipesHandlerDeps = defaultDeps,
+): Promise<Response> {
+    try {
+        const { userId } = await deps.requireAdmin(req);
+        const recipeId = validateAdminRecipeId(rawRecipeId);
+        const query = validateAdminRecipeVisitsQuery(new URL(req.url).searchParams);
+        const getVisits = deps.getRecipeDetailVisits ?? getAdminRecipeDetailVisits;
+        const response = await getVisits({ recipeId, ...query });
+        logger.info("[admin] GET /admin/recipes/:id/visits completed", {
+            userId,
+            recipeId,
+            page: response.pagination.currentPage,
+        });
+        return createSuccessResponse(response);
+    } catch (error) {
+        return handleError(error);
+    }
 }
 
 export async function handleGetAdminRecipeIngredients(

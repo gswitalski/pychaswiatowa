@@ -25,6 +25,7 @@ import {
 } from "./admin-cookbook-flags.types.ts";
 import {
     handleGetAdminRecipeIngredients,
+    handleGetAdminRecipeDetailVisits,
     handleGetAdminRecipes,
     handleNormalizeAdminRecipeIngredients,
 } from "./admin-recipes.handlers.ts";
@@ -760,6 +761,19 @@ export async function adminRouter(req: Request): Promise<Response> {
             );
         }
         return createMethodNotAllowedResponse(method, "POST, OPTIONS");
+    }
+
+    const recipeVisitsMatch = subPath.match(
+        /^\/recipes\/([^/]+)\/visits$/,
+    );
+    if (recipeVisitsMatch) {
+        if (method === "GET") {
+            return handleGetAdminRecipeDetailVisits(
+                req,
+                recipeVisitsMatch[1],
+            );
+        }
+        return createMethodNotAllowedResponse(method, "GET, OPTIONS");
     }
 
     const recipeIngredientsMatch = subPath.match(

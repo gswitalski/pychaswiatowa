@@ -12,6 +12,7 @@ import {
     GetAdminRecipeIngredientsResponseDto,
     GetAdminRecipesQueryDto,
     GetAdminRecipesResponseDto,
+    GetAdminRecipeDetailVisitsResponseDto,
     GetAdminUsersQueryDto,
     GetAdminUsersResponseDto,
     SearchAdminCookbookRecipesResponseDto,
@@ -165,6 +166,23 @@ export class AdminApiService {
 
                 return response.data;
             })
+        );
+    }
+
+    getRecipeVisits(
+        recipeId: number,
+        query: { page?: number; page_size?: number } = {}
+    ): Observable<GetAdminRecipeDetailVisitsResponseDto> {
+        const params = new URLSearchParams();
+        if (query.page !== undefined) params.append('page', query.page.toString());
+        if (query.page_size !== undefined) params.append('page_size', query.page_size.toString());
+        const queryString = params.toString();
+        const endpoint = `admin/recipes/${recipeId}/visits${queryString ? `?${queryString}` : ''}`;
+
+        return this.invokeAdmin<GetAdminRecipeDetailVisitsResponseDto>(
+            endpoint,
+            { method: 'GET' },
+            'Nie udało się pobrać wejść.'
         );
     }
 

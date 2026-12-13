@@ -12,6 +12,7 @@ import { SupabaseService } from './supabase.service';
 import {
     GetAdminRecipesResponseDto,
     GetAdminRecipeIngredientsResponseDto,
+    GetAdminRecipeDetailVisitsResponseDto,
     AdminRecipeIngredientsNormalizationResponseDto,
     GetAdminUsersResponseDto,
     UpdateAdminUserRoleResponseDto,
@@ -519,6 +520,50 @@ describe('AdminApiService', () => {
             mockSupabaseService.functions.invoke.mockResolvedValue({ data: null, error: null });
             await expect(firstValueFrom(service.getRecipeIngredients(recipeId))).rejects.toThrow(
                 'Nie udało się pobrać składników przepisu'
+            );
+        });
+    });
+
+    describe('getRecipeVisits()', () => {
+        const response: GetAdminRecipeDetailVisitsResponseDto = {
+            data: [],
+            pagination: {
+                currentPage: 1,
+                pageSize: 25,
+                totalPages: 0,
+                totalItems: 0,
+            },
+        };
+
+        it('wywołuje dokładny endpoint GET z query stringiem i zwraca dane', async () => {
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: response, error: null });
+
+            await expect(
+                firstValueFrom(service.getRecipeVisits(42, { page: 2, page_size: 50 }))
+            ).resolves.toEqual(response);
+            expect(mockSupabaseService.functions.invoke).toHaveBeenCalledWith(
+                'admin/recipes/42/visits?page=2&page_size=50',
+                { method: 'GET' }
+            );
+        });
+
+        it.each([401, 403, 404, 500])('propaguje błąd HTTP %s', async (status) => {
+            mockSupabaseService.functions.invoke.mockResolvedValue({
+                data: null,
+                error: { message: `error-${status}`, status },
+            });
+
+            await expect(firstValueFrom(service.getRecipeVisits(42))).rejects.toMatchObject({
+                message: `error-${status}`,
+                status,
+            });
+        });
+
+        it('zgłasza błąd dla pustej odpowiedzi', async () => {
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: null, error: null });
+
+            await expect(firstValueFrom(service.getRecipeVisits(42))).rejects.toThrow(
+                'Nie udało się pobrać wejść.'
             );
         });
     });

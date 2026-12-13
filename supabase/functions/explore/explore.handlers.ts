@@ -6,7 +6,11 @@
 import { z } from 'npm:zod@3.22.4';
 import { ApplicationError, handleError } from '../_shared/errors.ts';
 import { logger } from '../_shared/logger.ts';
-import { getOptionalAuthenticatedUser } from '../_shared/supabase-client.ts';
+import {
+    createServiceRoleClient,
+    getOptionalAuthenticatedUser,
+} from '../_shared/supabase-client.ts';
+import { recordRecipeDetailVisit } from '../_shared/recipe-visits.ts';
 import { getExploreRecipeById } from './explore.service.ts';
 import { GetExploreRecipeByIdParams } from './explore.types.ts';
 import { decodeJwtPayload } from '../_shared/auth.ts';
@@ -120,6 +124,19 @@ export async function handleGetExploreRecipeById(
         } else {
             // Non-public or authenticated request - no cache
             cacheControl = 'no-store';
+        }
+
+        try {
+            await recordRecipeDetailVisit(
+                createServiceRoleClient(),
+                result.id,
+                requesterUserId,
+            );
+        } catch (error) {
+            logger.error('Failed to initialize recipe detail visit recording', {
+                recipeId: result.id,
+                error: error instanceof Error ? error.message : 'Unknown error',
+            });
         }
 
         logger.info('GET /explore/recipes/:id completed successfully', {
