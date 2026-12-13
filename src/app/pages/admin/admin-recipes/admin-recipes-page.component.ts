@@ -16,6 +16,7 @@ import {
 } from '../../../../../shared/contracts/types';
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import { CategoriesService } from '../../../core/services/categories.service';
+import { SlugService } from '../../../shared/services/slug.service';
 import { AdminUsersPageHeaderComponent } from '../admin-users/admin-users-page-header.component';
 import { AdminRecipesTableComponent } from './admin-recipes-table.component';
 import { AdminRecipeIngredientsDialogComponent } from './admin-recipe-ingredients-dialog.component';
@@ -59,6 +60,7 @@ const AVERAGE_RATING_FORMATTER = new Intl.NumberFormat('pl-PL', {
 export class AdminRecipesPageComponent implements OnInit {
     private readonly adminApi = inject(AdminApiService);
     private readonly categoriesService = inject(CategoriesService);
+    private readonly slugService = inject(SlugService);
     private readonly router = inject(Router);
     private readonly dialog = inject(MatDialog);
     private readonly destroyRef = inject(DestroyRef);
@@ -78,6 +80,7 @@ export class AdminRecipesPageComponent implements OnInit {
         'createdAt',
         'averageRating',
         'ratingsCount',
+        'visitCount',
         'flags',
         'actions',
     ];
@@ -363,14 +366,25 @@ export class AdminRecipesPageComponent implements OnInit {
                     ? AVERAGE_RATING_FORMATTER.format(averageRating)
                     : '—',
             ratingsCount: Number.isFinite(recipe.ratings_count) ? recipe.ratings_count : 0,
+            visitCount: Number.isFinite(recipe.visit_count) ? recipe.visit_count : 0,
             isGrill: recipe.is_grill === true,
             isTermorobot: recipe.is_termorobot === true,
-            recipeUrl: `/explore/recipes/${recipe.id}${recipe.variant_name && (recipe.active_variant_count ?? 1) >= 2 ? `?variant=${recipe.id}` : ''}`,
+            recipeUrl: this.buildRecipeUrl(recipe),
             openAriaLabel: `Otwórz przepis ${recipe.name} w nowej karcie`,
             ingredientsAriaLabel: `Pokaż składniki przepisu ${recipe.name}${
                 recipe.variant_name?.trim() ? `, wariant ${recipe.variant_name.trim()}` : ''
             }`,
         };
+    }
+
+    private buildRecipeUrl(recipe: AdminRecipeListItemDto): string {
+        const slug = this.slugService.slugify(recipe.name ?? 'przepis');
+        const variantQuery =
+            recipe.variant_name && (recipe.active_variant_count ?? 1) >= 2
+                ? `?variant=${recipe.id}`
+                : '';
+
+        return `/explore/recipes/${recipe.id}-${slug}${variantQuery}`;
     }
 
     private formatDateLabel(value: string, fallback: string): string {

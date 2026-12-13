@@ -428,6 +428,15 @@ describe('AdminApiService', () => {
             });
         });
 
+        it('powinien wysłać sortowanie po liczbie wejść', async () => {
+            mockSupabaseService.functions.invoke.mockResolvedValue({ data: response, error: null });
+            await firstValueFrom(service.getRecipes({ sort_by: 'visit_count', sort_dir: 'asc' }));
+            expect(mockSupabaseService.functions.invoke).toHaveBeenCalledWith(
+                'admin/recipes?sort_by=visit_count&sort_dir=asc',
+                { method: 'GET' }
+            );
+        });
+
         it('powinien wysłać pusty query bez parametrów', async () => {
             mockSupabaseService.functions.invoke.mockResolvedValue({ data: response, error: null });
             await firstValueFrom(service.getRecipes({}));

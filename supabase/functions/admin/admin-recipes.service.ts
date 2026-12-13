@@ -39,6 +39,7 @@ interface AdminRecipesRpcRow {
     created_at: string | null;
     average_rating: number | string | null;
     ratings_count: number | string | null;
+    visit_count: number | string | null;
     is_grill: boolean | null;
     is_termorobot: boolean | null;
     variant_name?: string | null;
@@ -106,6 +107,23 @@ function toSafeNonNegativeNumber(value: number | string | null): number {
     }
     const parsed = typeof value === "number" ? value : Number(value);
     return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0;
+}
+
+function toSafeVisitCount(value: number | string | null): number {
+    if (value === null) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Invalid visit_count received from RPC",
+        );
+    }
+    const parsed = typeof value === "number" ? value : Number(value);
+    if (!Number.isSafeInteger(parsed) || parsed < 0) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Invalid visit_count received from RPC",
+        );
+    }
+    return parsed;
 }
 
 function normalizeText(value: string | null): string | null {
@@ -200,6 +218,7 @@ function mapRow(row: AdminRecipesRpcRow): AdminRecipeListItemDto {
         created_at: row.created_at,
         average_rating: normalizeRating(row.average_rating),
         ratings_count: toSafeNonNegativeNumber(row.ratings_count),
+        visit_count: toSafeVisitCount(row.visit_count),
         is_grill: row.is_grill === true,
         is_termorobot: row.is_termorobot === true,
         ...(row.variant_name !== undefined && {

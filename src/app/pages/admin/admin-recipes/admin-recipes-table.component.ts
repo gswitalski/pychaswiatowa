@@ -24,6 +24,7 @@ const COLUMN_TO_SORT_BY_MAP: Readonly<Record<string, AdminRecipesSortBy>> = {
     createdAt: 'created_at',
     averageRating: 'average_rating',
     ratingsCount: 'ratings_count',
+    visitCount: 'visit_count',
 };
 
 const SORT_BY_TO_COLUMN_MAP: Readonly<Record<AdminRecipesSortBy, string>> = {
@@ -33,6 +34,7 @@ const SORT_BY_TO_COLUMN_MAP: Readonly<Record<AdminRecipesSortBy, string>> = {
     created_at: 'createdAt',
     average_rating: 'averageRating',
     ratings_count: 'ratingsCount',
+    visit_count: 'visitCount',
 };
 
 @Component({

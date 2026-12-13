@@ -64,6 +64,7 @@ export interface AdminRecipesTableRowVm {
     readonly createdAtLabel: string;
     readonly averageRatingLabel: string;
     readonly ratingsCount: number;
+    readonly visitCount: number;
     readonly isGrill: boolean;
     readonly isTermorobot: boolean;
     readonly recipeUrl: string;
