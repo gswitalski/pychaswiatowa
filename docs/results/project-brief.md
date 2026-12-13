@@ -42,7 +42,9 @@ Używaj `rg -n "<fraza>"` i `Read` z `offset`/`limit`. Przy sprzeczności prawd�
   `cover_recipe_id`, RPC `admin_set_cookbook_cover` tylko dla `service_role`),
   `recipe_collections`, `recipe_tags`, `user_ai_credits`, `user_recipe_flags`,
   `user_recipe_notes`, `recipe_ratings`, plan i lista zakupów, joby
-  normalizacji składników.
+  normalizacji składników, `recipe_detail_visits` (PS-150: udane wejście
+  na szczegóły wariantu, zapis best-effort z `recipes` i `explore`; odczyt
+  tylko przez RPC `admin_get_recipe_detail_visits` dla `service_role`).
 - Od PS-116 RLS na `recipes` jest włączone: `authenticated` czyta nieusunięty
   własny albo `PUBLIC` (gość nie czyta tabeli); zapisu z konta nie ma
   (`service_role`). Widok `recipe_details` ma `security_invoker`. RLS profili,
@@ -60,7 +62,7 @@ Używaj `rg -n "<fraza>"` i `Read` z `offset`/`limit`. Przy sprzeczności prawd�
   `admin`, `auth`, `checkout`, `collections`, `dashboard`, `explore`,
   `forbidden`, `landing`, `legal`, `login`, `pricing`, `recipes`, `register`,
   `settings`, `shopping`, `cookbooks`.
-- Panel: od PS-130 trasa `/admin/cookbooks` (lista i utworzenie pustej książki); od PS-131 `/admin/cookbooks/:id` (spis wariantów, dodawanie, usuwanie, kolejność); od PS-136 na tej stronie nagłówek pokazuje okładkę, a spis ma „Ustaw jako okładkę” / „Odśwież okładkę” (`POST /admin/cookbooks/:id/cover`). Ten sam guard co `/admin`.
+- Panel: od PS-150 na `/admin/recipes` akcja „Wejścia” otwiera dziennik wariantów rodziny (bez nowej trasy). Od PS-130 trasa `/admin/cookbooks` (lista i utworzenie pustej książki); od PS-131 `/admin/cookbooks/:id` (spis wariantów, dodawanie, usuwanie, kolejność); od PS-136 na tej stronie nagłówek pokazuje okładkę, a spis ma „Ustaw jako okładkę” / „Odśwież okładkę” (`POST /admin/cookbooks/:id/cover`). Ten sam guard co `/admin`.
 - Publiczna książka: od PS-144 trasa `/cookbooks/:id` (gość i zalogowany, ten sam komponent) czyta `GET /public/cookbooks/{id}` z funkcji `public`.
 - Trasy: `app.routes.ts`; guardy m.in. `authenticatedMatchGuard`,
   `usernameCompleteMatchGuard`, `adminRoleMatchGuard`, `premiumRoleMatchGuard`,

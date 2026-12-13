@@ -87,6 +87,27 @@ export interface AdminRecipeIngredientsNormalizationResponseDto {
     status: "PENDING";
 }
 
+export interface AdminRecipeDetailVisitDto {
+    id: number;
+    variant_name: string | null;
+    visited_at: string;
+    visitor:
+        | { kind: "user"; label: string; email: string | null }
+        | { kind: "guest"; label: "Gość" }
+        | { kind: "deleted"; label: "Konto usunięte" };
+    variant_exists: boolean;
+}
+
+export interface GetAdminRecipeDetailVisitsResponseDto {
+    data: AdminRecipeDetailVisitDto[];
+    pagination: {
+        currentPage: number;
+        pageSize: number;
+        totalPages: number;
+        totalItems: number;
+    };
+}
+
 export function validateAdminRecipeId(value: string): number {
     if (!/^[1-9]\d*$/.test(value)) {
         throw new ApplicationError(
@@ -116,6 +137,35 @@ export const AdminRecipesQuerySchema = z.object({
     sort_by: z.enum(ADMIN_RECIPES_SORT_FIELDS).optional(),
     sort_dir: z.enum(["asc", "desc"]).optional(),
 });
+
+export const AdminRecipeVisitsQuerySchema = z.object({
+    page: PositiveIntegerQueryStringSchema.optional().refine(
+        (value) => value === undefined || value <= Number.MAX_SAFE_INTEGER,
+        { message: "page cannot exceed Number.MAX_SAFE_INTEGER" },
+    ),
+    page_size: PositiveIntegerQueryStringSchema.optional().refine(
+        (value) => value === undefined || value <= 100,
+        { message: "page_size cannot exceed 100" },
+    ),
+});
+
+export function validateAdminRecipeVisitsQuery(
+    params: URLSearchParams,
+): { page?: number; page_size?: number } {
+    const result = AdminRecipeVisitsQuerySchema.safeParse({
+        page: params.get("page") ?? undefined,
+        page_size: params.get("page_size") ?? undefined,
+    });
+    if (!result.success) {
+        throw new ApplicationError(
+            "VALIDATION_ERROR",
+            DEFAULT_BAD_ADMIN_USERS_QUERY_MESSAGE,
+        );
+    }
+    return Object.fromEntries(
+        Object.entries(result.data).filter(([, value]) => value !== undefined),
+    ) as { page?: number; page_size?: number };
+}
 
 export function validateAdminRecipesQuery(
     params: URLSearchParams,

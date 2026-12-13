@@ -115,6 +115,11 @@
                             (click)="onIngredientsClick(row, $event)">
                             Składniki
                         </button>
+                        <button mat-stroked-button type="button"
+                            [attr.aria-label]="'Pokaż wejścia przepisu ' + row.name"
+                            (click)="onVisitsClick(row, $event)">
+                            Wejścia
+                        </button>
                     </div>
                 </td>
             </ng-container>

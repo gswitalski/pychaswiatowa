@@ -19,6 +19,7 @@ import { CategoriesService } from '../../../core/services/categories.service';
 import { AdminUsersPageHeaderComponent } from '../admin-users/admin-users-page-header.component';
 import { AdminRecipesTableComponent } from './admin-recipes-table.component';
 import { AdminRecipeIngredientsDialogComponent } from './admin-recipe-ingredients-dialog.component';
+import { AdminRecipeVisitsDialogComponent } from './admin-recipe-visits-dialog.component';
 import { AdminRecipesFiltersComponent } from './admin-recipes-filters.component';
 import {
     AdminRecipesPageChangeEvent,
@@ -31,6 +32,8 @@ import {
     AdminRecipesSortingVm,
     AdminRecipesFiltersVm,
     AdminRecipeIngredientsDialogData,
+    AdminRecipeVisitsDialogData,
+    AdminRecipesVisitsOpenEvent,
     EMPTY_ADMIN_RECIPES_FILTERS,
     countActiveAdminRecipeFilters,
 } from './admin-recipes.models';
@@ -61,6 +64,7 @@ export class AdminRecipesPageComponent implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
     private latestRequestId = 0;
     private ingredientsDialogRef: MatDialogRef<AdminRecipeIngredientsDialogComponent> | null = null;
+    private visitsDialogRef: MatDialogRef<AdminRecipeVisitsDialogComponent> | null = null;
 
     readonly title = 'Przepisy publiczne';
     readonly description =
@@ -145,6 +149,25 @@ export class AdminRecipesPageComponent implements OnInit {
             if (this.ingredientsDialogRef === dialogRef) {
                 this.ingredientsDialogRef = null;
             }
+            event.trigger.focus();
+        });
+    }
+
+    onOpenVisits(event: AdminRecipesVisitsOpenEvent): void {
+        this.visitsDialogRef?.close();
+        const data: AdminRecipeVisitsDialogData = {
+            recipeId: event.row.id,
+            recipeName: event.row.name,
+        };
+        const dialogRef = this.dialog.open(AdminRecipeVisitsDialogComponent, {
+            data,
+            width: '840px',
+            maxWidth: '100vw',
+            ariaLabel: `Wejścia przepisu ${event.row.name}`,
+        });
+        this.visitsDialogRef = dialogRef;
+        dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+            if (this.visitsDialogRef === dialogRef) this.visitsDialogRef = null;
             event.trigger.focus();
         });
     }

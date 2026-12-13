@@ -120,6 +120,37 @@ describe('AdminRecipesTableComponent', () => {
         expect(link.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
     });
 
+    it('pokazuje akcję Wejścia wyłącznie w tabeli publicznych przepisów i zachowuje istniejące akcje', () => {
+        const visitsButton = fixture.nativeElement.querySelector(
+            'button:not(.admin-recipes-table__ingredients-button)'
+        ) as HTMLButtonElement;
+        expect(visitsButton).toBeTruthy();
+        expect(visitsButton.textContent).toContain('Wejścia');
+        expect(visitsButton.getAttribute('aria-label')).toBe('Pokaż wejścia przepisu Szarlotka');
+        expect(fixture.nativeElement.querySelector('.admin-recipes-table__ingredients-button')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('.admin-recipes-table__open-link')).toBeTruthy();
+
+        fixture.componentRef.setInput('rows', []);
+        fixture.componentRef.setInput('state', { ...state, isEmpty: true });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).not.toContain('Wejścia');
+        expect(fixture.nativeElement.querySelector('.admin-recipes-table__open-link')).toBeNull();
+    });
+
+    it('emituje otwarcie wejść dla właściwego wiersza i zatrzymuje domyślną akcję', () => {
+        const openVisitsSpy = vi.spyOn(fixture.componentInstance.openVisits, 'emit');
+        const button = fixture.nativeElement.querySelector(
+            'button:not(.admin-recipes-table__ingredients-button)'
+        ) as HTMLButtonElement;
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+        button.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(openVisitsSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ row, trigger: button })
+        );
+    });
+
     it('ustawia aria-sort z wejścia i aktualizuje je po zmianie sortowania', () => {
         expect(fixture.nativeElement.querySelector('th.mat-column-createdAt')?.getAttribute('aria-sort')).toBe(
             'descending'

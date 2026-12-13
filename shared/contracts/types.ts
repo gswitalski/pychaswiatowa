@@ -1248,6 +1248,29 @@ export interface GetAdminRecipesResponseDto {
     };
 }
 
+export type RecipeDetailVisitVisitorDto =
+    | { kind: 'user'; label: string; email: string | null }
+    | { kind: 'guest'; label: 'Gość' }
+    | { kind: 'deleted'; label: 'Konto usunięte' };
+
+export interface AdminRecipeDetailVisitDto {
+    id: number;
+    variant_name: string | null;
+    visited_at: string;
+    visitor: RecipeDetailVisitVisitorDto;
+    variant_exists: boolean;
+}
+
+export interface GetAdminRecipeDetailVisitsResponseDto {
+    data: AdminRecipeDetailVisitDto[];
+    pagination: {
+        currentPage: number;
+        pageSize: number;
+        totalPages: number;
+        totalItems: number;
+    };
+}
+
 export type AdminRecipeIngredientsStatus = 'PENDING' | 'READY' | 'FAILED';
 
 export interface AdminRecipeIngredientDto {

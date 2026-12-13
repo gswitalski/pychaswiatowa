@@ -1,5 +1,6 @@
 import {
     AdminRecipesSortBy,
+    GetAdminRecipeDetailVisitsResponseDto,
     GetAdminRecipeIngredientsResponseDto,
     GetAdminRecipesResponseDto,
     SortDirection,
@@ -80,6 +81,18 @@ export interface AdminRecipesIngredientsOpenEvent {
     readonly row: AdminRecipesTableRowVm;
     readonly trigger: HTMLElement;
 }
+
+export interface AdminRecipeVisitsDialogData {
+    readonly recipeId: number;
+    readonly recipeName: string;
+}
+
+export interface AdminRecipesVisitsOpenEvent {
+    readonly row: AdminRecipesTableRowVm;
+    readonly trigger: HTMLElement;
+}
+
+export type AdminRecipeVisitsResponse = GetAdminRecipeDetailVisitsResponseDto;
 
 export type AdminRecipeIngredientsResponse = GetAdminRecipeIngredientsResponseDto;
 

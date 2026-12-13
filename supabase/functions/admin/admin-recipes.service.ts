@@ -8,6 +8,8 @@ import {
     type GetAdminRecipeIngredientsResponseDto,
     type GetAdminRecipesQueryDto,
     type GetAdminRecipesResponseDto,
+    type AdminRecipeDetailVisitDto,
+    type GetAdminRecipeDetailVisitsResponseDto,
 } from "./admin-recipes.types.ts";
 
 const ADMIN_RECIPE_INGREDIENTS_SELECT =
@@ -73,6 +75,27 @@ export interface AdminRecipeIngredientsNormalizationClient {
         args: Record<string, unknown>,
     ) => Promise<{
         data: AdminRecipeIngredientsNormalizationRpcRow | null;
+        error: RpcErrorShape | null;
+    }>;
+}
+
+interface AdminRecipeVisitRpcRow {
+    id: number | string | null;
+    variant_name: string | null;
+    visited_at: string | null;
+    visitor_kind: string | null;
+    visitor_username: string | null;
+    visitor_email: string | null;
+    variant_exists: boolean | null;
+    total_items: number | string | null;
+}
+
+export interface AdminRecipeVisitsRpcClient {
+    rpc: (
+        functionName: string,
+        args: Record<string, unknown>,
+    ) => Promise<{
+        data: AdminRecipeVisitRpcRow[] | null;
         error: RpcErrorShape | null;
     }>;
 }
@@ -406,4 +429,95 @@ export async function normalizeAdminRecipeIngredients(params: {
         status: data.status,
     });
     return { recipe_id: recipeId, status: "PENDING" };
+}
+
+function mapRecipeVisitRow(row: AdminRecipeVisitRpcRow): AdminRecipeDetailVisitDto {
+    if (
+        row.id === null ||
+        row.visited_at === null ||
+        row.visitor_kind === null ||
+        row.variant_exists === null
+    ) {
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Invalid recipe detail visit row received from RPC",
+        );
+    }
+
+    const id = Number(row.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new ApplicationError("INTERNAL_ERROR", "Invalid recipe detail visit ID");
+    }
+
+    let visitor: AdminRecipeDetailVisitDto["visitor"];
+    if (row.visitor_kind === "guest") {
+        visitor = { kind: "guest", label: "Gość" };
+    } else if (row.visitor_kind === "user") {
+        const label = normalizeText(row.visitor_username) ??
+            normalizeText(row.visitor_email);
+        visitor = label
+            ? { kind: "user", label, email: normalizeText(row.visitor_email) }
+            : { kind: "deleted", label: "Konto usunięte" };
+    } else {
+        throw new ApplicationError("INTERNAL_ERROR", "Invalid recipe detail visitor kind");
+    }
+
+    return {
+        id,
+        variant_name: row.variant_name,
+        visited_at: row.visited_at,
+        visitor,
+        variant_exists: row.variant_exists,
+    };
+}
+
+export async function getAdminRecipeDetailVisits(params: {
+    recipeId: number;
+    page?: number;
+    page_size?: number;
+    client?: AdminRecipeVisitsRpcClient;
+}): Promise<GetAdminRecipeDetailVisitsResponseDto> {
+    const page = params.page ?? 1;
+    const pageSize = params.page_size ?? 25;
+    const client = params.client ??
+        (createServiceRoleClient() as unknown as AdminRecipeVisitsRpcClient);
+    const { data, error } = await client.rpc(
+        "admin_get_recipe_detail_visits",
+        {
+            p_recipe_id: params.recipeId,
+            p_page: page,
+            p_page_size: pageSize,
+        },
+    );
+
+    if (error) {
+        if (error.code === "P0002") {
+            throw new ApplicationError(
+                "NOT_FOUND",
+                `Recipe with ID ${params.recipeId} not found`,
+            );
+        }
+        logger.error("[admin] Failed to fetch recipe detail visits", {
+            recipeId: params.recipeId,
+            errorCode: error.code,
+            errorMessage: error.message,
+        });
+        throw new ApplicationError(
+            "INTERNAL_ERROR",
+            "Failed to fetch recipe detail visits",
+        );
+    }
+
+    const rows = data ?? [];
+    const totalItems = toSafeNonNegativeNumber(rows[0]?.total_items ?? null);
+    const visits = rows.map(mapRecipeVisitRow);
+    return {
+        data: visits,
+        pagination: {
+            currentPage: page,
+            pageSize,
+            totalPages: totalItems === 0 ? 0 : Math.ceil(totalItems / pageSize),
+            totalItems,
+        },
+    };
 }

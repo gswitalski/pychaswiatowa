@@ -1,6 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { ApplicationError } from "../_shared/errors.ts";
 import {
+    handleGetAdminRecipeDetailVisits,
     handleGetAdminRecipeIngredients,
     handleGetAdminRecipes,
     handleNormalizeAdminRecipeIngredients,
@@ -12,6 +13,73 @@ const response = {
     pagination: { currentPage: 1, pageSize: 25, totalPages: 0, totalItems: 0 },
     sorting: { sort_by: "created_at" as const, sort_dir: "desc" as const },
 };
+
+Deno.test("recipe visits require admin before validation and service", async () => {
+    let called = false;
+    const result = await handleGetAdminRecipeDetailVisits(
+        new Request("http://localhost/admin/recipes/0/visits?page_size=0"),
+        "0",
+        {
+            requireAdmin: async () => {
+                throw new ApplicationError("FORBIDDEN", "Admin role is required");
+            },
+            getRecipes: async () => response,
+            getRecipeDetailVisits: async () => {
+                called = true;
+                return {} as never;
+            },
+        },
+    );
+    assertEquals(result.status, 403);
+    assertEquals(called, false);
+});
+
+Deno.test("recipe visits validate query and route before generic recipe path", async () => {
+    const visitsResponse = {
+        data: [],
+        pagination: {
+            currentPage: 1,
+            pageSize: 25,
+            totalPages: 0,
+            totalItems: 0,
+        },
+    };
+    let received: unknown;
+    const direct = await handleGetAdminRecipeDetailVisits(
+        new Request("http://localhost/admin/recipes/7/visits?page=2&page_size=10"),
+        "7",
+        {
+            requireAdmin: async () => ({ userId: "admin-id" }),
+            getRecipes: async () => response,
+            getRecipeDetailVisits: async (params) => {
+                received = params;
+                return visitsResponse;
+            },
+        },
+    );
+    assertEquals(direct.status, 200);
+    assertEquals(received, { recipeId: 7, page: 2, page_size: 10 });
+    assertEquals(await direct.json(), visitsResponse);
+
+    const invalid = await handleGetAdminRecipeDetailVisits(
+        new Request("http://localhost/admin/recipes/7/visits?page_size=0"),
+        "7",
+        {
+            requireAdmin: async () => ({ userId: "admin-id" }),
+            getRecipes: async () => response,
+            getRecipeDetailVisits: async () => {
+                throw new Error("should not call");
+            },
+        },
+    );
+    assertEquals(invalid.status, 400);
+
+    const method = await adminRouter(
+        new Request("http://localhost/admin/recipes/7/visits", { method: "POST" }),
+    );
+    assertEquals(method.status, 405);
+    assertEquals(method.headers.get("Allow"), "GET, OPTIONS");
+});
 
 Deno.test("authorizes before validating and does not call service on denial", async () => {
     let called = false;

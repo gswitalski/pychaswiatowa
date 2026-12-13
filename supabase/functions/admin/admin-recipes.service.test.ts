@@ -9,9 +9,94 @@ import {
     type AdminRecipeIngredientsNormalizationClient,
     type AdminRecipesRpcClient,
     getAdminRecipeIngredients,
+    getAdminRecipeDetailVisits,
     getAdminRecipes,
     normalizeAdminRecipeIngredients,
 } from "./admin-recipes.service.ts";
+
+Deno.test("maps recipe detail visits, labels deleted accounts, and paginates", async () => {
+    let args: Record<string, unknown> | undefined;
+    const result = await getAdminRecipeDetailVisits({
+        recipeId: 7,
+        page: 2,
+        page_size: 2,
+        client: {
+            rpc: async (name, receivedArgs) => {
+                assertEquals(name, "admin_get_recipe_detail_visits");
+                args = receivedArgs;
+                return {
+                    data: [
+                        {
+                            id: "9",
+                            variant_name: null,
+                            visited_at: "2026-12-13T18:00:00Z",
+                            visitor_kind: "user",
+                            visitor_username: null,
+                            visitor_email: null,
+                            variant_exists: false,
+                            total_items: "5",
+                        },
+                        {
+                            id: 8,
+                            variant_name: "Klasyczny",
+                            visited_at: "2026-12-13T17:00:00Z",
+                            visitor_kind: "guest",
+                            visitor_username: null,
+                            visitor_email: null,
+                            variant_exists: true,
+                            total_items: "5",
+                        },
+                    ],
+                    error: null,
+                };
+            },
+        },
+    });
+
+    assertEquals(args, { p_recipe_id: 7, p_page: 2, p_page_size: 2 });
+    assertEquals(result.pagination, {
+        currentPage: 2,
+        pageSize: 2,
+        totalPages: 3,
+        totalItems: 5,
+    });
+    assertEquals(result.data[0].visitor, {
+        kind: "deleted",
+        label: "Konto usunięte",
+    });
+    assertEquals(result.data[1].visitor, { kind: "guest", label: "Gość" });
+});
+
+Deno.test("maps recipe visits RPC not-found and database errors", async () => {
+    await assertRejects(
+        () =>
+            getAdminRecipeDetailVisits({
+                recipeId: 7,
+                client: {
+                    rpc: async () => ({
+                        data: null,
+                        error: { code: "P0002", message: "Recipe not found" },
+                    }),
+                },
+            }),
+        ApplicationError,
+        "Recipe with ID 7 not found",
+    );
+    await assertRejects(
+        () =>
+            getAdminRecipeDetailVisits({
+                recipeId: 7,
+                client: {
+                    rpc: async () => ({
+                        data: null,
+                        error: { code: "PGRST000", message: "database unavailable" },
+                    }),
+                },
+            }),
+        ApplicationError,
+        "Failed to fetch recipe detail visits",
+    );
+});
 
 function clientFor(
     data: unknown[],
