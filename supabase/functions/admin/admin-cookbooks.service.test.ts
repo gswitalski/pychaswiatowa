@@ -13,8 +13,8 @@ import {
     searchAdminCookbookRecipes,
     setAdminCookbookCover,
     addAdminRecipeToCookbooks,
-    updateAdminCookbookField,
     updateAdminCookbookColor,
+    updateAdminCookbookField,
 } from "./admin.service.ts";
 
 function createClient(
@@ -49,6 +49,8 @@ Deno.test("returns complete cookbook list without audit author", async () => {
                     is_published: false,
                     is_promoted: true,
                     created_at: "2026-12-06T12:00:00Z",
+                    cover_image_path: "cookbooks/2/cover.jpg",
+                    cookbook_recipes: [{ count: 5 }],
                 },
             ],
             error: null,
@@ -64,8 +66,135 @@ Deno.test("returns complete cookbook list without audit author", async () => {
         is_published: false,
         is_promoted: true,
         created_at: "2026-12-06T12:00:00Z",
+        cover_image_path: "cookbooks/2/cover.jpg",
+        recipes_count: 5,
     });
     assertEquals("created_by" in result.data[0], false);
+});
+
+Deno.test("uses one relational list query and preserves deterministic ordering", async () => {
+    const calls: string[] = [];
+    const result = {
+        data: [{ ...cookbook, cookbook_recipes: [{ count: 4 }] }],
+        error: null,
+    };
+    const query = {
+        select: (columns: string) => {
+            calls.push(`select:${columns}`);
+            return query;
+        },
+        order: (column: string, options: { ascending: boolean }) => {
+            calls.push(`order:${column}:${options.ascending}`);
+            return query;
+        },
+        then: (
+            resolve: (value: typeof result) => unknown,
+            reject?: (reason: unknown) => unknown,
+        ) => Promise.resolve(result).then(resolve, reject),
+    };
+    const client = {
+        from: (table: string) => {
+            calls.push(`from:${table}`);
+            return query;
+        },
+    } as unknown as AdminCookbookClient;
+
+    await getAdminCookbooks({ client });
+
+    assertEquals(calls, [
+        "from:cookbooks",
+        "select:id, title, description, subtitle, title_color, is_published, is_promoted, created_at, cover_image_path, cookbook_recipes(count)",
+        "order:created_at:false",
+        "order:id:false",
+    ]);
+});
+
+Deno.test("maps an empty cookbook recipe aggregate to zero and preserves null cover", async () => {
+    const result = await getAdminCookbooks({
+        client: createClient({
+            data: [{
+                ...cookbook,
+                cover_image_path: null,
+                cookbook_recipes: [],
+            }],
+            error: null,
+        }),
+    });
+
+    assertEquals(result.data[0].cover_image_path, null);
+    assertEquals(result.data[0].recipes_count, 0);
+});
+
+Deno.test("normalizes numeric-string cookbook recipe aggregate", async () => {
+    const result = await getAdminCookbooks({
+        client: createClient({
+            data: [{
+                ...cookbook,
+                cover_image_path: "https://example.test/cover.png",
+                cookbook_recipes: [{ count: "4" }],
+            }],
+            error: null,
+        }),
+    });
+
+    assertEquals(result.data[0].recipes_count, 4);
+});
+
+Deno.test("accepts a real zero-count relation row", async () => {
+    const result = await getAdminCookbooks({
+        client: createClient({
+            data: [{
+                ...cookbook,
+                cookbook_recipes: [{ count: 0 }],
+            }],
+            error: null,
+        }),
+    });
+
+    assertEquals(result.data[0].recipes_count, 0);
+});
+
+Deno.test("rejects malformed cookbook recipe aggregate instead of returning zero", async () => {
+    for (
+        const cookbook_recipes of [
+            undefined,
+            null,
+            "",
+            { length: 0 },
+            [{ count: -1 }],
+            [{ count: "not-a-number" }],
+            [{ count: "1e3" }],
+            [{ count: ".0" }],
+            [{ count: "0x10" }],
+            [{ count: 1 }, { count: 2 }],
+        ]
+    ) {
+        await assertRejects(
+            () =>
+                getAdminCookbooks({
+                    client: createClient({
+                        data: [{ ...cookbook, cookbook_recipes }],
+                        error: null,
+                    }),
+                }),
+            ApplicationError,
+            "Invalid cookbook recipe count received from database",
+        );
+    }
+});
+
+Deno.test("propagates cookbook list query errors without partial data", async () => {
+    await assertRejects(
+        () =>
+            getAdminCookbooks({
+                client: createClient({
+                    data: null,
+                    error: { code: "PGRST000", message: "query failed" },
+                }),
+            }),
+        ApplicationError,
+        "Failed to fetch admin cookbooks",
+    );
 });
 
 Deno.test("PS-145 creates a cookbook with server defaults", async () => {

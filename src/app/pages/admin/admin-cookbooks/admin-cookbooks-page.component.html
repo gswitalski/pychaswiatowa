@@ -36,8 +36,10 @@
                 <caption class="visually-hidden">Lista książek kucharskich</caption>
                 <thead>
                     <tr>
+                        <th scope="col" class="cover-cell">Okładka</th>
                         <th scope="col">Tytuł</th>
                         <th scope="col">Opis</th>
+                        <th scope="col" class="recipes-count-cell">Przepisy</th>
                         <th scope="col" class="flag-cell">Opublikowana</th>
                         <th scope="col" class="flag-cell">Promowana</th>
                         <th scope="col" class="action-cell">
@@ -51,6 +53,21 @@
                 <tbody>
                     @for (row of rows(); track row.id) {
                         <tr>
+                            <td class="cover-cell">
+                                @if (cookbookImageUrl(row); as imageUrl) {
+                                    <img
+                                        class="cookbook-cover"
+                                        [src]="imageUrl"
+                                        alt=""
+                                        loading="lazy"
+                                        (error)="onCookbookImageError(row.id)"
+                                    />
+                                } @else {
+                                    <span class="cover-placeholder" role="img" aria-label="Brak dostępnej okładki">
+                                        <mat-icon aria-hidden="true">image_not_supported</mat-icon>
+                                    </span>
+                                }
+                            </td>
                             <td>
                                 <a
                                     [href]="'/admin/cookbooks/' + row.id"
@@ -58,8 +75,10 @@
                                 >
                                     {{ row.title }}
                                 </a>
+                                <span class="subtitle">{{ row.subtitle.trim() || '—' }}</span>
                             </td>
                             <td>{{ row.description }}</td>
+                            <td class="recipes-count-cell">{{ row.recipes_count }}</td>
                             <td class="flag-cell">
                                 <mat-slide-toggle
                                     [checked]="row.is_published"

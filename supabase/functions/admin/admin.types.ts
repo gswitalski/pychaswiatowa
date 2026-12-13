@@ -90,13 +90,18 @@ export interface AdminCookbookDto {
     created_at: string;
 }
 
+export interface AdminCookbookListItemDto extends AdminCookbookDto {
+    cover_image_path: string | null;
+    recipes_count: number;
+}
+
 export interface AdminCookbookCoverDto {
     cover_image_path: string | null;
     cover_recipe_id: number | null;
 }
 
 export interface GetAdminCookbooksResponseDto {
-    data: AdminCookbookDto[];
+    data: AdminCookbookListItemDto[];
 }
 
 export interface CreateAdminCookbookCommand {

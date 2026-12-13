@@ -13,12 +13,17 @@ import { MatDialog } from '@angular/material/dialog';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminApiService } from '../../../core/services/admin-api.service';
+import { SupabaseService } from '../../../core/services/supabase.service';
 import { AdminCookbooksPageComponent } from './admin-cookbooks-page.component';
 
 const row = {
     id: 1,
     title: 'Zupy',
     description: '',
+    subtitle: '',
+    title_color: '#000000',
+    cover_image_path: null,
+    recipes_count: 0,
     is_published: false,
     is_promoted: true,
     created_at: '2026-12-06T12:00:00.000Z',
@@ -33,6 +38,7 @@ describe('AdminCookbooksPageComponent', () => {
     };
     let router: { navigate: ReturnType<typeof vi.fn> };
     let dialog: { open: ReturnType<typeof vi.fn> };
+    let storage: { from: ReturnType<typeof vi.fn> };
 
     beforeAll(() => {
         TestBed.resetTestEnvironment();
@@ -54,6 +60,13 @@ describe('AdminCookbooksPageComponent', () => {
             serializeUrl: vi.fn().mockReturnValue('/admin/cookbooks'),
         };
         dialog = { open: vi.fn() };
+        storage = {
+            from: vi.fn().mockReturnValue({
+                getPublicUrl: vi.fn((path: string) => ({
+                    data: { publicUrl: `https://cdn.example/${path}` },
+                })),
+            }),
+        };
         TestBed.resetTestingModule();
         await TestBed.configureTestingModule({
             imports: [AdminCookbooksPageComponent, NoopAnimationsModule],
@@ -62,6 +75,7 @@ describe('AdminCookbooksPageComponent', () => {
                 { provide: Router, useValue: router },
                 { provide: ActivatedRoute, useValue: {} },
                 { provide: MatDialog, useValue: dialog },
+                { provide: SupabaseService, useValue: { storage } },
             ],
         }).compileComponents();
     });
@@ -94,6 +108,71 @@ describe('AdminCookbooksPageComponent', () => {
         expect(checkboxes.length).toBe(2);
         expect(fixture.nativeElement.querySelector('[aria-label="Opublikowana, Zupy"]')).toBeTruthy();
         expect(fixture.nativeElement.querySelector('[aria-label="Promowana, Zupy"]')).toBeTruthy();
+    });
+
+    it('renderuje podtytuł, kreskę, zero i dodatni licznik', () => {
+        const secondRow = {
+            ...row,
+            id: 2,
+            title: 'Desery',
+            subtitle: '   ',
+            recipes_count: 4,
+        };
+        api.getCookbooks.mockReturnValue(of({ data: [row, secondRow] }));
+        const fixture = createComponent();
+        const rows = fixture.nativeElement.querySelectorAll('tbody tr');
+        const firstCells = rows[0].querySelectorAll('td');
+        const secondCells = rows[1].querySelectorAll('td');
+
+        expect(firstCells[1].textContent).toContain('—');
+        expect(firstCells[3].textContent).toContain('0');
+        expect(secondCells[3].textContent).toContain('4');
+        expect(secondCells[1].textContent).toContain('Desery');
+    });
+
+    it('używa URL-a HTTP(S), Storage i placeholdera dla brakującego URL-a', () => {
+        const httpRow = { ...row, id: 2, cover_image_path: 'https://example.com/cover.webp' };
+        const storageRow = { ...row, id: 3, cover_image_path: 'covers/3.webp' };
+        const missingRow = { ...row, id: 4, cover_image_path: '   ' };
+        api.getCookbooks.mockReturnValue(of({ data: [httpRow, storageRow, missingRow] }));
+        const fixture = createComponent();
+        const images = fixture.nativeElement.querySelectorAll('img');
+
+        expect(images.length).toBe(2);
+        expect(images[0].getAttribute('src')).toBe('https://example.com/cover.webp');
+        expect(images[1].getAttribute('src')).toBe('https://cdn.example/covers/3.webp');
+        expect(storage.from).toHaveBeenCalledWith('recipe-images');
+        expect(fixture.nativeElement.querySelectorAll('.cover-placeholder').length).toBe(1);
+    });
+
+    it('izoluje błąd obrazka i zachowuje dane pozostałych wierszy', () => {
+        const secondRow = { ...row, id: 2, title: 'Desery', cover_image_path: 'covers/2.webp', recipes_count: 3 };
+        api.getCookbooks.mockReturnValue(of({ data: [{ ...row, cover_image_path: 'covers/1.webp' }, secondRow] }));
+        const fixture = createComponent();
+        const firstImage = fixture.nativeElement.querySelector('tbody tr img') as HTMLImageElement;
+        firstImage.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelectorAll('tbody tr')[0].querySelector('img')).toBeNull();
+        expect(fixture.nativeElement.querySelectorAll('.cover-placeholder').length).toBe(1);
+        expect(fixture.nativeElement.textContent).toContain('Zupy');
+        expect(fixture.nativeElement.textContent).toContain('Desery');
+        expect(fixture.nativeElement.textContent).toContain('3');
+        expect(fixture.componentInstance.errorMessage()).toBeNull();
+    });
+
+    it('czyści błędy obrazów przy ponownym pobraniu listy', () => {
+        const imageRow = { ...row, cover_image_path: 'covers/1.webp' };
+        api.getCookbooks.mockReturnValue(of({ data: [imageRow] }));
+        const fixture = createComponent();
+        const image = fixture.nativeElement.querySelector('img') as HTMLImageElement;
+        image.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('img')).toBeNull();
+
+        fixture.componentInstance.retry();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('img')).toBeTruthy();
     });
 
     it.skip('układa promocję przed akcjami i ukrywa nagłówki edycji oraz usuwania', () => {
