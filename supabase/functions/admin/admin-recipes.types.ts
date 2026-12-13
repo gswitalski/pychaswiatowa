@@ -15,6 +15,7 @@ export const ADMIN_RECIPES_SORT_FIELDS = [
     "created_at",
     "average_rating",
     "ratings_count",
+    "visit_count",
 ] as const;
 export type AdminRecipesSortBy = (typeof ADMIN_RECIPES_SORT_FIELDS)[number];
 
@@ -48,6 +49,7 @@ export interface AdminRecipeListItemDto {
     created_at: string;
     average_rating: number | null;
     ratings_count: number;
+    visit_count: number;
     is_grill: boolean;
     is_termorobot: boolean;
     variant_name?: string | null;

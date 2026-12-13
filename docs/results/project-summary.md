@@ -76,3 +76,4 @@ powtórzyć `revoke`.
 | PS-147 | Generowanie podtytułu i opisu książki przez AI: edytowalny podgląd, wspólny zapis i ochrona przed nadpisaniem zmian | zakończone | — |
 | PS-148 | Miniatury okładek, podtytuły i liczniki pozycji spisu na liście książek administratora | zaimplementowane, niezweryfikowane | Odmowa dla zwykłego konta potwierdzona w API, ale nie w przeglądarce. |
 | PS-150 | Zapis wejść na szczegóły przepisu i dziennik na liście przepisów publicznych | zakończone | — |
+| PS-151 | Kolumna liczby wejść na liście przepisów publicznych | zakończone | — |

@@ -17,6 +17,7 @@ type RpcRecipeRow = {
     category_name: string | null;
     average_rating: number | null;
     ratings_count: number;
+    visit_count: number;
     total_items: number;
 };
 
@@ -239,7 +240,7 @@ Deno.test({
             const categoryDesc = await fetchAll("category", "desc");
             assertEquals(categoryAsc.all.at(-1)?.category_name, null);
             assertEquals(categoryDesc.all.at(-1)?.category_name, null);
-            for (const sortBy of ["created_at", "ratings_count"]) {
+            for (const sortBy of ["created_at", "ratings_count", "visit_count"]) {
                 assertEquals(
                     (await fetchAll(sortBy, "asc")).all.length,
                     names.length,
@@ -248,6 +249,46 @@ Deno.test({
                     (await fetchAll(sortBy, "desc")).all.length,
                     names.length,
                 );
+            }
+
+            const visitCounts = new Map<number, number>();
+            for (const [index, recipeId] of recipeIds.entries()) {
+                if (index < names.length) {
+                    const count = index % 3;
+                    if (count > 0) {
+                        const insertedVisits = await serviceClient.from(
+                            "recipe_detail_visits",
+                        ).insert(
+                            Array.from({ length: count }, () => ({
+                                recipe_id: recipeId,
+                                visitor_kind: "guest",
+                            })),
+                        );
+                        assertEquals(insertedVisits.error, null);
+                    }
+                    visitCounts.set(recipeId, count);
+                }
+            }
+            const visitAsc = await fetchAll("visit_count", "asc");
+            const visitDesc = await fetchAll("visit_count", "desc");
+            assertEquals(visitAsc.all.length, names.length);
+            assertEquals(visitDesc.all.length, names.length);
+            assertEquals(visitAsc.all[0].visit_count, 0);
+            assertEquals(visitDesc.all[0].visit_count, 2);
+            assertEquals(
+                visitAsc.all.every((row, index, rows) =>
+                    index === 0 || row.visit_count >= rows[index - 1].visit_count
+                ),
+                true,
+            );
+            assertEquals(
+                visitDesc.all.every((row, index, rows) =>
+                    index === 0 || row.visit_count <= rows[index - 1].visit_count
+                ),
+                true,
+            );
+            for (const row of visitAsc.all) {
+                assertEquals(visitCounts.get(row.id ?? -1), row.visit_count);
             }
 
             assertLocal();

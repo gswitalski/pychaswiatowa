@@ -168,6 +168,7 @@ Deno.test("uses v2 RPC and maps variant metadata when the feature is enabled", a
                     created_at: "2026-01-01",
                     average_rating: null,
                     ratings_count: 0,
+                            visit_count: 3,
                     is_grill: false,
                     is_termorobot: false,
                     variant_name: "Wegetariańska",
@@ -200,6 +201,7 @@ Deno.test("maps recipe fields, normalizes values, and rounds ratings", async () 
             created_at: "2026-05-03T10:15:00Z",
             average_rating: "4.5",
             ratings_count: "2.9",
+            visit_count: "7",
             is_grill: true,
             is_termorobot: null,
             total_items: "1",
@@ -215,6 +217,7 @@ Deno.test("maps recipe fields, normalizes values, and rounds ratings", async () 
         created_at: "2026-05-03T10:15:00Z",
         average_rating: 4.5,
         ratings_count: 2,
+        visit_count: 7,
         is_grill: true,
         is_termorobot: false,
     });
@@ -231,6 +234,7 @@ Deno.test("maps recipe fields, normalizes values, and rounds ratings", async () 
             created_at: "2026-05-03T10:15:00Z",
             average_rating: null,
             ratings_count: 0,
+            visit_count: 0,
             is_grill: false,
             is_termorobot: false,
             total_items: 1,
@@ -261,6 +265,7 @@ Deno.test("handles empty rows and non-finite values", async () => {
             created_at: "2026-01-01T00:00:00Z",
             average_rating: Number.NaN,
             ratings_count: Number.POSITIVE_INFINITY,
+            visit_count: 0,
             is_grill: null,
             is_termorobot: false,
             total_items: "61",
@@ -268,6 +273,7 @@ Deno.test("handles empty rows and non-finite values", async () => {
     });
     assertEquals(result.data[0].average_rating, null);
     assertEquals(result.data[0].ratings_count, 0);
+    assertEquals(result.data[0].visit_count, 0);
     assertEquals(result.pagination.totalPages, 1);
 });
 
@@ -307,6 +313,22 @@ Deno.test("rejects malformed rows and missing total_items with coded errors", as
         assertInstanceOf(error, ApplicationError);
         assertEquals(error.code, "INTERNAL_ERROR");
     }
+});
+
+Deno.test("rejects malformed visit counts instead of defaulting to zero", async () => {
+    const error = await assertRejects(() =>
+        getAdminRecipes({
+            query: {},
+            client: clientFor([{
+                id: 1,
+                name: "x",
+                author_id: "id",
+                created_at: "2026-01-01",
+                visit_count: null,
+            }], {}),
+        })
+    );
+    assertEquals((error as ApplicationError).code, "INTERNAL_ERROR");
 });
 
 Deno.test("maps RPC errors to coded internal error", async () => {

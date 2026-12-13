@@ -25,6 +25,7 @@ const response: GetAdminRecipesResponseDto = {
             created_at: '2026-05-03T10:15:00.000Z',
             average_rating: 4.5,
             ratings_count: 12,
+            visit_count: 37,
             is_grill: true,
             is_termorobot: false,
         },
@@ -90,7 +91,8 @@ describe('AdminRecipesPageComponent', () => {
             authorSecondaryLabel: 'kasia@example.com',
             categoryLabel: '—',
             averageRatingLabel: '4,5',
-            recipeUrl: '/explore/recipes/42',
+            visitCount: 37,
+            recipeUrl: '/explore/recipes/42-szarlotka',
         });
         expect(fixture.nativeElement.textContent).toContain('Przepisy publiczne');
         expect(fixture.nativeElement.textContent).toContain(
@@ -383,6 +385,47 @@ describe('AdminRecipesPageComponent', () => {
         }));
         expect(fixture.componentInstance.rows()[0].averageRatingLabel).toBe(label);
         expect(fixture.componentInstance.rows()[0].ratingsCount).toBe(0);
+    });
+
+    it('składa kanoniczny URL ze slugiem, żeby jedno otwarcie nie szło przez legacy normalizację', () => {
+        const fixture = createComponent(of({
+            ...response,
+            data: [
+                { ...response.data[0], id: 42, name: 'Szarlotka' },
+                {
+                    ...response.data[0],
+                    id: 7,
+                    name: 'Biała kiełbasa',
+                    variant_name: 'Ostra',
+                    active_variant_count: 2,
+                },
+                {
+                    ...response.data[0],
+                    id: 8,
+                    name: '   ',
+                    variant_name: 'Łagodna',
+                    active_variant_count: 1,
+                },
+            ],
+        }));
+
+        expect(fixture.componentInstance.rows().map((item) => item.recipeUrl)).toEqual([
+            '/explore/recipes/42-szarlotka',
+            '/explore/recipes/7-biala-kielbasa?variant=7',
+            '/explore/recipes/8-przepis',
+        ]);
+    });
+
+    it('mapuje licznik wejść per wariant, w tym zero', () => {
+        const fixture = createComponent(of({
+            ...response,
+            data: [
+                { ...response.data[0], id: 42, visit_count: 7 },
+                { ...response.data[0], id: 43, visit_count: 0 },
+            ],
+        }));
+
+        expect(fixture.componentInstance.rows().map((item) => item.visitCount)).toEqual([7, 0]);
     });
 
     it('mapuje niepoprawną datę na Brak daty', () => {

@@ -28,6 +28,7 @@ const row: AdminRecipesTableRowVm = {
     createdAtLabel: '3 maja 2026, 12:00',
     averageRatingLabel: '4,5',
     ratingsCount: 12,
+    visitCount: 37,
     isGrill: true,
     isTermorobot: false,
     recipeUrl: '/explore/recipes/42',
@@ -80,13 +81,14 @@ describe('AdminRecipesTableComponent', () => {
             'createdAt',
             'averageRating',
             'ratingsCount',
+            'visitCount',
             'flags',
             'actions',
         ]);
         fixture.detectChanges();
     });
 
-    it('renderuje dziewięć kolumn i link w nowej karcie', () => {
+    it('renderuje dziesięć kolumn i link w nowej karcie', () => {
         const text = fixture.nativeElement.textContent;
         const headers = Array.from(fixture.nativeElement.querySelectorAll('th')).map(
             (header: Element) => header.textContent?.trim()
@@ -99,10 +101,11 @@ describe('AdminRecipesTableComponent', () => {
             'Data utworzenia',
             'Średnia ocena',
             'Liczba ocen',
+            'Liczba wejść',
             'Znaczniki',
             'Akcja',
         ]);
-        expect(fixture.nativeElement.querySelectorAll('th[mat-sort-header]')).toHaveLength(6);
+        expect(fixture.nativeElement.querySelectorAll('th[mat-sort-header]')).toHaveLength(7);
         expect(fixture.nativeElement.querySelector('th.mat-column-id[mat-sort-header]')).toBeNull();
         expect(fixture.nativeElement.querySelector('th.mat-column-flags[mat-sort-header]')).toBeNull();
         expect(fixture.nativeElement.querySelector('th.mat-column-actions[mat-sort-header]')).toBeNull();
@@ -111,6 +114,8 @@ describe('AdminRecipesTableComponent', () => {
         )).toBe(true);
         expect(text).toContain('Średnia ocena');
         expect(text).toContain('Liczba ocen');
+        expect(text).toContain('Liczba wejść');
+        expect(fixture.nativeElement.querySelector('td.mat-column-visitCount')?.textContent?.trim()).toBe('37');
         expect(text).not.toContain('Widoczność');
         const link = fixture.nativeElement.querySelector('a');
         expect(link.getAttribute('href')).toBe('/explore/recipes/42');
@@ -162,7 +167,7 @@ describe('AdminRecipesTableComponent', () => {
         );
     });
 
-    it('emituje sortowanie po kliknięciu wszystkich sześciu nagłówków', () => {
+    it('emituje sortowanie po kliknięciu wszystkich siedmiu nagłówków', () => {
         const component = fixture.componentInstance;
         const sortSpy = vi.spyOn(component.sortChange, 'emit');
 
@@ -178,7 +183,7 @@ describe('AdminRecipesTableComponent', () => {
             'descending'
         );
 
-        for (const column of ['author', 'category', 'createdAt', 'averageRating', 'ratingsCount']) {
+        for (const column of ['author', 'category', 'createdAt', 'averageRating', 'ratingsCount', 'visitCount']) {
             const header = fixture.nativeElement.querySelector(
                 `th.mat-column-${column} .mat-sort-header-container`
             ) as HTMLElement;
@@ -194,12 +199,13 @@ describe('AdminRecipesTableComponent', () => {
             'created_at',
             'average_rating',
             'ratings_count',
+            'visit_count',
         ]);
     });
 
-    it('emituje desc dla pięciu pozostałych kolumn po drugim kliknięciu', () => {
+    it('emituje desc dla sześciu pozostałych kolumn po drugim kliknięciu', () => {
         const sortSpy = vi.spyOn(fixture.componentInstance.sortChange, 'emit');
-        for (const column of ['author', 'category', 'createdAt', 'averageRating', 'ratingsCount']) {
+        for (const column of ['author', 'category', 'createdAt', 'averageRating', 'ratingsCount', 'visitCount']) {
             const header = fixture.nativeElement.querySelector(
                 `th.mat-column-${column} .mat-sort-header-container`
             ) as HTMLElement;
@@ -214,6 +220,7 @@ describe('AdminRecipesTableComponent', () => {
                     createdAt: 'created_at',
                     averageRating: 'average_rating',
                     ratingsCount: 'ratings_count',
+                    visitCount: 'visit_count',
                 }[column],
                 sort_dir: 'desc',
             });
@@ -244,6 +251,7 @@ describe('AdminRecipesTableComponent', () => {
             categoryLabel: '—',
             averageRatingLabel: '—',
             ratingsCount: 0,
+            visitCount: 0,
             isGrill: false,
             isTermorobot: false,
         }]);
