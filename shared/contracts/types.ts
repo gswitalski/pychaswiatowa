@@ -644,6 +644,36 @@ export type RecipeSidebarListItemDto = Pick<Recipe, 'id' | 'name' | 'image_path'
 };
 
 /**
+ * Karta przepisu w sekcji „Ostatnio odwiedzone” (GET /recipes/recently-visited).
+ * `id` to wariant otwierany przez kartę. Odpowiedź nie zawiera wejść, dat ani liczników.
+ */
+export interface RecentlyVisitedRecipeDto {
+    id: number;
+    name: string;
+    image_path: string | null;
+    category_id: number | null;
+    category_name: string | null;
+    visibility: RecipeVisibility;
+    is_owner: boolean;
+    is_termorobot: boolean;
+    is_grill: boolean;
+    is_air_fryer: boolean;
+    is_favorite: boolean;
+    /** Zwracane tylko gdy grupowanie wariantów jest dozwolone. */
+    variant_name?: string | null;
+    /** Zwracane tylko gdy grupowanie wariantów jest dozwolone. */
+    active_variant_count?: number;
+}
+
+/** Response for GET /recipes/recently-visited. */
+export interface RecentlyVisitedRecipesResponseDto {
+    /** 0–4 ostatnio odwiedzone przepisy. */
+    recent: RecentlyVisitedRecipeDto[];
+    /** 0–4 najczęściej odwiedzane przepisy, bez przepisów z `recent`. */
+    frequent: RecentlyVisitedRecipeDto[];
+}
+
+/**
  * DTO for the detailed view of a single collection, including a batch list of its recipes.
  * Uses RecipeListItemDto to allow displaying full recipe cards with images.
  * Returns all recipes in one batch (no UI pagination) with truncated flag.

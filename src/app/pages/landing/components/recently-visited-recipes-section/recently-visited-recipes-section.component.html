@@ -1,0 +1,43 @@
+<section class="recently-visited" aria-labelledby="recently-visited-title">
+    <div class="section-header">
+        <h2 id="recently-visited-title" class="section-title">Ostatnio odwiedzone</h2>
+    </div>
+
+    @if (errorMessage()) {
+        <div class="error-state" aria-live="polite">
+            <p class="error-message">{{ errorMessage() }}</p>
+            <button
+                mat-raised-button
+                color="primary"
+                type="button"
+                [disabled]="isRetrying()"
+                (click)="onRetry()"
+            >
+                Spróbuj ponownie
+            </button>
+        </div>
+    }
+
+    @if (recentItems().length > 0 || frequentItems().length > 0) {
+        <div class="recipes-grid">
+            @for (item of recentItems(); track item.card.id) {
+                <pych-recipe-card
+                    [recipe]="item.card"
+                    [routeType]="item.routeType"
+                    [showCategory]="true"
+                    [isOwnRecipe]="item.isOwner"
+                    [visibility]="item.visibility"
+                />
+            }
+            @for (item of frequentItems(); track item.card.id) {
+                <pych-recipe-card
+                    [recipe]="item.card"
+                    [routeType]="item.routeType"
+                    [showCategory]="true"
+                    [isOwnRecipe]="item.isOwner"
+                    [visibility]="item.visibility"
+                />
+            }
+        </div>
+    }
+</section>

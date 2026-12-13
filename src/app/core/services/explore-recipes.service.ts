@@ -29,8 +29,20 @@ export class ExploreRecipesService {
      * @returns Observable ze szczegółami przepisu
      * @throws Error z właściwością status (404, 400, 401, 500)
      */
-    getExploreRecipeById(id: number, variant?: number): Observable<RecipeDetailDto> {
-        const query = variant === undefined ? '' : `?variant=${encodeURIComponent(variant)}`;
+    getExploreRecipeById(
+        id: number,
+        variant?: number,
+        options?: { recordVisit?: boolean }
+    ): Observable<RecipeDetailDto> {
+        const queryParams = new URLSearchParams();
+        if (variant !== undefined) {
+            queryParams.set('variant', String(variant));
+        }
+        if (options?.recordVisit === false) {
+            queryParams.set('record_visit', 'false');
+        }
+        const queryString = queryParams.toString();
+        const query = queryString ? `?${queryString}` : '';
         return from(
             this.supabase.functions.invoke<RecipeDetailDto>(
                 `explore/recipes/${id}${query}`,

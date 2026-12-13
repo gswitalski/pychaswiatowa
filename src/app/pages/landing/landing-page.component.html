@@ -16,6 +16,16 @@
 
     <!-- Recipes Sections (kuratorowane listy) -->
     <div class="container">
+        @if (showRecentlyVisited()) {
+            <pych-recently-visited-recipes-section
+                [recent]="recentlyVisited().recent"
+                [frequent]="recentlyVisited().frequent"
+                [errorMessage]="recentlyVisited().errorMessage"
+                [isRetrying]="recentlyVisited().retrying"
+                (retry)="onRecentlyVisitedRetry()"
+            />
+        }
+
         @if (favoriteCollections(); as collections) {
             @if (collections.length > 0) {
                 <pych-favorite-collections-section [collections]="collections" />

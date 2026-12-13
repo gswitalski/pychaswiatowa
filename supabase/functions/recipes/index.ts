@@ -28,9 +28,14 @@
  * - filter[termorobot] (boolean) - Filter by termorobot flag
  * - search (string) - Full-text search query
  *
+ * GET /functions/v1/recipes/recently-visited
+ * Returns up to 4 recently visited and up to 4 most often visited recipes of the
+ * authenticated user ({ recent, frequent }). No query parameters; Cache-Control: no-store.
+ *
  * GET /functions/v1/recipes/{id}
  * Returns detailed information about a single recipe.
  * Response includes collection_ids array (user's collections that contain this recipe).
+ * Optional query: record_visit=false skips recording the detail visit (PS-152).
  *
  * POST /functions/v1/recipes
  * Creates a new recipe for the authenticated user.
