@@ -232,10 +232,16 @@ mat-card-content {
     margin: 0;
     min-width: 0;
     max-width: 100%;
+    display: -webkit-box;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    font-size: 1.125rem;
     line-height: 1.4;
+    min-height: calc(1.125rem * 1.4 * 2);
 }
 
 .recipe-name {

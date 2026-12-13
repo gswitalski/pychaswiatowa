@@ -172,13 +172,42 @@ describe('RecipeCardComponent', () => {
         expect(tooltip.disabled).toBe(true);
 
         const line = element.querySelector('.recipe-title-line') as HTMLElement;
-        Object.defineProperty(line, 'scrollWidth', { configurable: true, value: 240 });
-        Object.defineProperty(line, 'clientWidth', { configurable: true, value: 120 });
+        Object.defineProperty(line, 'scrollHeight', { configurable: true, value: 80 });
+        Object.defineProperty(line, 'clientHeight', { configurable: true, value: 40 });
         fixture.componentInstance.measureTitleOverflow();
         fixture.detectChanges();
 
         expect(fixture.componentInstance.titleOverflow()).toBe(true);
         expect(tooltip.disabled).toBe(false);
+    });
+
+    it('nie włącza tooltipa, gdy tytuł jest szerszy niż karta, ale mieści się w dwóch liniach', () => {
+        fixture.componentRef.setInput('recipe', {
+            id: 42,
+            name: 'Krótka nazwa z długą listą wariantów w tym samym wierszu',
+            imageUrl: null,
+            activeVariantCount: 2,
+            matchingVariantNames: ['Klasyczna', 'Wegetariańska'],
+        });
+        fixture.detectChanges();
+
+        const line = (fixture.nativeElement as HTMLElement)
+            .querySelector('.recipe-title-line') as HTMLElement;
+        Object.defineProperty(line, 'scrollWidth', { configurable: true, value: 400 });
+        Object.defineProperty(line, 'clientWidth', { configurable: true, value: 120 });
+        Object.defineProperty(line, 'scrollHeight', { configurable: true, value: 50 });
+        Object.defineProperty(line, 'clientHeight', { configurable: true, value: 50 });
+        fixture.componentInstance.measureTitleOverflow();
+        fixture.detectChanges();
+
+        const tooltip = fixture.debugElement
+            .query(By.css('.recipe-title-line'))
+            .injector.get(MatTooltip);
+        expect(fixture.componentInstance.titleOverflow()).toBe(false);
+        expect(tooltip.disabled).toBe(true);
+        expect(tooltip.message).toBe(
+            'Krótka nazwa z długą listą wariantów w tym samym wierszu · Klasyczna · Wegetariańska'
+        );
     });
 
     it('nie pokazuje wiersza dla pojedynczego wariantu', () => {
