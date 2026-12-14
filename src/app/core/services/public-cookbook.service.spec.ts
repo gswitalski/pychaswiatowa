@@ -28,6 +28,16 @@ describe('PublicCookbookService', () => {
         });
     });
 
+    it('pobiera katalog opublikowanych książek', async () => {
+        const data = [{ id: 3, title: 'Zupy', subtitle: '', title_color: '#111', cover_image_path: null }];
+        invoke.mockResolvedValue({ data: { data }, error: null });
+
+        const result = await firstValueFrom(TestBed.inject(PublicCookbookService).getPublishedCookbooks());
+
+        expect(result).toEqual(data);
+        expect(invoke).toHaveBeenCalledWith('public/cookbooks', { method: 'GET' });
+    });
+
     it('pobiera szczegóły przez funkcję Edge', async () => {
         const data = { id: 7, title: 'Lato', recipes: [] };
         invoke.mockResolvedValue({ data, error: null });

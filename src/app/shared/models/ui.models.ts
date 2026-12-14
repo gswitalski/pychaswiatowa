@@ -47,6 +47,13 @@ export const MAIN_NAVIGATION_ITEMS: MainNavigationItem[] = [
         ariaLabel: 'Przejdź do Odkrywaj przepisy',
     },
     {
+        label: 'Książki kucharskie',
+        route: '/cookbooks',
+        exact: false,
+        ariaLabel: 'Przejdź do książek kucharskich',
+        matchingRoutes: ['/cookbooks'],
+    },
+    {
         label: 'Moja Pycha',
         route: '/dashboard',
         exact: false,

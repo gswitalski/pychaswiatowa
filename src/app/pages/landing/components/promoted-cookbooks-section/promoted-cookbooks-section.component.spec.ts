@@ -102,16 +102,23 @@ describe('PromotedCookbooksSectionComponent', () => {
             resolve(dirname(fileURLToPath(import.meta.url)), 'promoted-cookbooks-section.component.scss'),
             'utf8',
         );
-        const titleRule = styles.slice(styles.indexOf('.promoted-cookbook-card__content h3 {'));
+        const cardStyles = readFileSync(
+            resolve(
+                dirname(fileURLToPath(import.meta.url)),
+                '../../../../shared/components/public-cookbook-card/public-cookbook-card.component.scss',
+            ),
+            'utf8',
+        );
+        const titleRule = cardStyles.slice(cardStyles.indexOf('.promoted-cookbook-card__content h3 {'));
 
         expect(content.style.color).toBe('rgb(255, 0, 0)');
         expect(title.textContent).toContain('Smaki lata');
-        expect(styles).toContain('text-align: center');
+        expect(cardStyles).toContain('text-align: center');
         expect(styles).toMatch(/\.promoted-cookbooks h2 \{[^}]*font-size:\s*2rem;/);
         expect(styles).toMatch(/\.promoted-cookbooks h2 \{[^}]*font-weight:\s*600;/);
         expect(styles).not.toContain('linear-gradient');
-        expect(styles).toContain('top: 1rem');
-        expect(styles).not.toMatch(/bottom:\s*0/);
+        expect(cardStyles).toContain('top: 1rem');
+        expect(cardStyles).not.toMatch(/bottom:\s*0/);
         expect(titleRule).toContain('font-weight: 700');
         expect(titleRule).toContain('text-transform: uppercase');
         expect(titleRule).toContain('text-align: center');

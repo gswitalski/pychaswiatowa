@@ -143,6 +143,14 @@ describe('PublicCookbookDetailPageComponent', () => {
         ]);
     });
 
+    it('pokazuje zastępczą okładkę, gdy książka nie ma zdjęcia', () => {
+        create(of(cookbook({ cover_image_path: '' })));
+
+        expect(fixture.nativeElement.querySelector('.cookbook-detail__cover img')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.cookbook-detail__cover-fallback')).toBeTruthy();
+        expect(fixture.nativeElement.textContent).toContain('Smaki lata');
+    });
+
     it('pokazuje pusty stan bez kart', () => {
         create(of(cookbook({ recipes: [] })));
 

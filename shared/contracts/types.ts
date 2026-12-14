@@ -252,6 +252,20 @@ export interface PublicPromotedCookbooksResponseDto {
     data: PublicPromotedCookbookDto[];
 }
 
+/** Card on GET /public/cookbooks. A missing cover is null. */
+export interface PublicCookbookCardDto {
+    id: number;
+    title: string;
+    subtitle: string;
+    title_color: string;
+    cover_image_path: string | null;
+}
+
+/** Response for GET /public/cookbooks. */
+export interface PublicCookbooksResponseDto {
+    data: PublicCookbookCardDto[];
+}
+
 /** DTO for a single public cookbook and its currently public recipes. */
 export interface PublicCookbookDetailDto {
     id: number;

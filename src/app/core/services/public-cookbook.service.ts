@@ -1,6 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, map } from 'rxjs';
-import { PublicCookbookDetailDto } from '../../../../shared/contracts/types';
+import {
+    PublicCookbookCardDto,
+    PublicCookbookDetailDto,
+    PublicCookbooksResponseDto,
+} from '../../../../shared/contracts/types';
 import { SupabaseService } from './supabase.service';
 
 export interface PublicCookbookApiError extends Error {
@@ -12,6 +16,25 @@ export interface PublicCookbookApiError extends Error {
 })
 export class PublicCookbookService {
     private readonly supabase = inject(SupabaseService);
+
+    public getPublishedCookbooks(): Observable<PublicCookbookCardDto[]> {
+        return from(
+            this.supabase.functions.invoke<PublicCookbooksResponseDto>('public/cookbooks', {
+                method: 'GET',
+            }),
+        ).pipe(
+            map((response) => {
+                if (response.error || !response.data) {
+                    throw this.toApiError(response.error ?? {
+                        message: 'Nie udało się pobrać książek',
+                        status: 500,
+                    });
+                }
+
+                return response.data.data;
+            }),
+        );
+    }
 
     public getCookbook(id: number): Observable<PublicCookbookDetailDto> {
         return from(

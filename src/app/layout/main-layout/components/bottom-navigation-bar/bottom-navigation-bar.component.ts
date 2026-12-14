@@ -11,7 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { AuthService } from '../../../../core/services/auth.service';
 
-type MainNavItemId = 'explore' | 'dashboard' | 'shopping';
+type MainNavItemId = 'explore' | 'cookbooks' | 'dashboard' | 'shopping';
 
 interface MainNavItemVm {
     id: MainNavItemId;
@@ -27,6 +27,13 @@ const MAIN_NAV_ITEMS: readonly MainNavItemVm[] = [
         label: 'Odkrywaj',
         icon: 'explore',
         path: '/explore',
+        isPrivate: false,
+    },
+    {
+        id: 'cookbooks',
+        label: 'Książki kucharskie',
+        icon: 'menu_book',
+        path: '/cookbooks',
         isPrivate: false,
     },
     {
@@ -86,6 +93,10 @@ export class BottomNavigationBarComponent {
 
         if (url.startsWith('/explore')) {
             return 'explore';
+        }
+
+        if (url.startsWith('/cookbooks')) {
+            return 'cookbooks';
         }
 
         if (url.startsWith('/dashboard')) {
