@@ -26,8 +26,11 @@ osobowych ani sekretów produkcyjnych.
   menedżerze haseł.
 - Skopiowano bucket `recipe-images`.
 - AI jest aktywne na osobnych kluczach staging z limitem budżetu.
-- Stripe i płatności są obecnie **nie skonfigurowane**. Nie testuj ścieżek
-  zakupu ani nie oczekuj działania `/checkout`.
+- Stripe działa w sandboxie testowym (ceny 24 zł / miesiąc i 169 zł / rok,
+  webhook i sekrety w GitHub Environment `staging`). Karta testowa
+  `4242 4242 4242 4242` oraz Płatności Powtarzalne BLIK na `/pricing` → `/checkout`
+  nadają Premium i odnawiają subskrypcję. BLIK w sandboxie wymaga włączonej
+  metody płatności w Stripe. Nie używaj kluczy ani cen live.
 - Rejestracja nowego użytkownika nie została jeszcze przetestowana.
 
 ## Codzienna praca
@@ -116,8 +119,9 @@ Do sprawdzenia ostatnich zadań normalizacji:
 psql $env:STAGING_DB_URL -c "select r.name, j.status, j.attempts, j.last_error from public.normalized_ingredients_jobs j join public.recipes r on r.id = j.recipe_id order by j.updated_at desc limit 10;"
 ```
 
-Nie testuj płatności, dopóki Stripe Sandbox, ceny i webhook staging nie zostaną
-skonfigurowane.
+Płatność testową rób kontem zwykłym (nie administrator i nie aktywne Premium):
+`/pricing` → **Wybierz Premium** → karta albo Płatności Powtarzalne BLIK → obie zgody.
+Karta testowa: `4242 4242 4242 4242`. Oczekiwany wynik to strona **Witaj w Premium!**
 
 ## Cron i worker
 

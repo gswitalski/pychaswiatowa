@@ -14,10 +14,9 @@ export const PLAN_DEFINITIONS: Record<PlanId, PlanDefinition> = {
     premium_yearly: { months: 12, expectedAmountGross: 16900 },
 };
 
-export function getPriceEnvName(planId: PlanId, method: PaymentMethod): string {
+export function getPriceEnvName(planId: PlanId, _method: PaymentMethod): string {
     const period = planId === 'premium_monthly' ? 'MONTHLY' : 'YEARLY';
-    const priceType = method === 'card' ? 'RECURRING' : 'ONETIME';
-    return `STRIPE_PRICE_PREMIUM_${period}_${priceType}`;
+    return `STRIPE_PRICE_PREMIUM_${period}_RECURRING`;
 }
 
 export function getPriceId(planId: PlanId, method: PaymentMethod): string {
@@ -31,18 +30,13 @@ export function getPriceId(planId: PlanId, method: PaymentMethod): string {
     return priceId;
 }
 
-export function resolvePlanFromPriceId(
-    priceId: string,
-): { planId: PlanId; method: PaymentMethod } | null {
+export function resolvePlanFromPriceId(priceId: string): { planId: PlanId } | null {
     const planIds = Object.keys(PLAN_DEFINITIONS) as PlanId[];
-    const methods: PaymentMethod[] = ['card', 'blik'];
 
     for (const planId of planIds) {
-        for (const method of methods) {
-            const configuredPriceId = Deno.env.get(getPriceEnvName(planId, method))?.trim();
-            if (configuredPriceId && configuredPriceId === priceId) {
-                return { planId, method };
-            }
+        const configuredPriceId = Deno.env.get(getPriceEnvName(planId, 'card'))?.trim();
+        if (configuredPriceId && configuredPriceId === priceId) {
+            return { planId };
         }
     }
 

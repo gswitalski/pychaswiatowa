@@ -97,14 +97,12 @@ export class CheckoutPageComponent implements OnInit {
     );
     protected readonly summary = computed<OrderSummaryViewModel>(() => {
         const planId = this.planId();
-        const autoRenew = this.paymentMethod() === 'card';
-
         return {
             planLabel: planId === 'premium_yearly' ? 'Premium (roczny)' : 'Premium (miesięczny)',
             amountGross: getPremiumPlanPrice(planId),
-            dateKind: autoRenew ? 'nextPayment' : 'activeUntil',
+            dateKind: 'nextPayment',
             periodEnd: calculatePeriodEnd(planId, new Date()),
-            autoRenew,
+            autoRenew: true,
         };
     });
 

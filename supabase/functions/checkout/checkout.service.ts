@@ -76,9 +76,10 @@ export function buildCheckoutSessionParams(params: {
         terms_version: params.termsVersion,
         terms_accepted_at: new Date(bucketStartMs).toISOString(),
     };
+    const paymentMethod = params.command.payment_method;
     const baseParams: Stripe.Checkout.SessionCreateParams = {
-        mode: params.command.payment_method === 'card' ? 'subscription' : 'payment',
-        payment_method_types: [params.command.payment_method],
+        mode: 'subscription',
+        payment_method_types: [paymentMethod],
         customer: params.customerId,
         client_reference_id: params.userId,
         line_items: [{ price: params.priceId, quantity: 1 }],
@@ -87,15 +88,7 @@ export function buildCheckoutSessionParams(params: {
         success_url: `${params.appBaseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${params.appBaseUrl}/checkout/cancel`,
         metadata,
-        ...(params.command.payment_method === 'card'
-            ? { subscription_data: { metadata } }
-            : {
-                invoice_creation: {
-                    enabled: true,
-                    invoice_data: { metadata },
-                },
-                payment_intent_data: { metadata },
-            }),
+        subscription_data: { metadata },
     };
 
     return {

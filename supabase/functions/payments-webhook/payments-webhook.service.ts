@@ -139,6 +139,7 @@ async function retrieveAndValidateSession(params: {
     const lineItems = session.line_items?.data ?? [];
     const price = lineItems[0]?.price;
     const plan = price?.id ? resolvePlanFromPriceId(price.id) : null;
+    const paymentMethod = session.metadata?.payment_method;
     if (lineItems.length !== 1 || !price || !plan) {
         throw new WebhookPermanentError('UNKNOWN_PRICE');
     }
@@ -149,7 +150,7 @@ async function retrieveAndValidateSession(params: {
         || session.amount_total !== expected
         || price.unit_amount !== expected
         || session.metadata?.plan_id !== plan.planId
-        || session.metadata?.payment_method !== plan.method
+        || (paymentMethod !== 'card' && paymentMethod !== 'blik')
     ) {
         logger.error('[billing][CRITICAL] Amount or purchase metadata mismatch', {
             userId,

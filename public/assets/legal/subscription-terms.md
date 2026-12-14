@@ -1,7 +1,7 @@
 # Regulamin subskrypcji Premium, polityka zwrotów i prawo odstąpienia
 
 > **Data publikacji:** 04.11.2026
-> **Ostatnia aktualizacja:** 17.11.2026
+> **Ostatnia aktualizacja:** 14.12.2026
 
 > **Ważne:** część dotycząca prawa odstąpienia jest roboczym wzorem i przed
 > rozpoczęciem sprzedaży wymaga weryfikacji przez prawnika oraz potwierdzenia jej
@@ -35,11 +35,12 @@
 
 1. Dostępne metody płatności są prezentowane w checkout i obejmują kartę
    płatniczą oraz BLIK, jeżeli dana metoda jest dostępna.
-2. Przy płatności kartą Subskrypcja odnawia się automatycznie na kolejny Okres
-   rozliczeniowy, chyba że Użytkownik wyłączy odnowienie przed końcem bieżącego
-   okresu.
-3. Płatność BLIK jest jednorazowa za wybrany Okres rozliczeniowy i nie powoduje
-   automatycznego odnowienia.
+2. Przy płatności kartą oraz Płatnościami Powtarzalnymi BLIK Subskrypcja odnawia
+   się automatycznie na kolejny Okres rozliczeniowy, chyba że Użytkownik wyłączy
+   odnowienie przed końcem bieżącego okresu.
+3. Płatności Powtarzalne BLIK wymagają jednorazowego upoważnienia w aplikacji
+   bankowej. Nie każdy bank je obsługuje. Kolejne odnowienia przebiegają bez
+   nowego kodu BLIK.
 4. Dane wymagane do wystawienia faktury Użytkownik podaje w checkout. Dokument
    rozliczeniowy jest wystawiany zgodnie z obowiązującymi przepisami i sposobem
    rozliczenia wybranym podczas zakupu.

@@ -16,10 +16,10 @@ const ALL_PAYMENT_METHOD_OPTIONS: readonly PaymentMethodOptionViewModel[] = [
     },
     {
         id: 'blik',
-        label: 'BLIK',
-        description: 'Płatność jednorazowa za wybrany okres, bez automatycznego odnowienia.',
+        label: 'Płatności Powtarzalne BLIK',
+        description: 'Odnawia się automatycznie, po upoważnieniu w aplikacji banku.',
         icon: 'smartphone',
-        autoRenew: false,
+        autoRenew: true,
     },
 ];
 

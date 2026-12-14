@@ -1,8 +1,4 @@
-import {
-    addMonthsUtc,
-    PLAN_DEFINITIONS,
-    resolvePlanFromPriceId,
-} from '../_shared/billing/billing-plans.ts';
+import { resolvePlanFromPriceId } from '../_shared/billing/billing-plans.ts';
 import type { Stripe } from '../_shared/billing/stripe-client.ts';
 import {
     type ResolvedPurchase,
@@ -89,8 +85,12 @@ export function resolvePurchase(
     const price = asRecord(firstRow?.price);
     const priceId = extractObjectId(firstRow?.price);
     const plan = priceId ? resolvePlanFromPriceId(priceId) : null;
+    const paymentMethod = session.metadata?.payment_method;
     if (!plan) {
         throw new WebhookPermanentError('UNKNOWN_PRICE');
+    }
+    if (paymentMethod !== 'card' && paymentMethod !== 'blik') {
+        throw new WebhookPermanentError('PURCHASE_DETAILS_MISMATCH');
     }
 
     const userId = session.metadata?.user_id;
@@ -101,18 +101,11 @@ export function resolvePurchase(
     const invoice = asRecord(session.invoice);
     const document = extractInvoiceDocument(invoice);
     const paidAt = new Date(event.created * 1000);
-    let periodStart = paidAt;
-    let periodEnd = addMonthsUtc(paidAt, PLAN_DEFINITIONS[plan.planId].months);
-    let providerSubscriptionId: string | null = null;
-    let providerPaymentIntentId = extractObjectId(session.payment_intent);
-
-    if (plan.method === 'card') {
-        const period = extractSubscriptionPeriod(session.subscription);
-        periodStart = period.start;
-        periodEnd = period.end;
-        providerSubscriptionId = extractObjectId(session.subscription);
-        providerPaymentIntentId = extractPaymentIntentId(invoice);
-    }
+    const period = extractSubscriptionPeriod(session.subscription);
+    const periodStart = period.start;
+    const periodEnd = period.end;
+    const providerSubscriptionId = extractObjectId(session.subscription);
+    const providerPaymentIntentId = extractPaymentIntentId(invoice);
 
     const amount = session.amount_total ?? price?.unit_amount;
     if (typeof amount !== 'number') {
@@ -122,8 +115,8 @@ export function resolvePurchase(
     return {
         userId,
         planId: plan.planId,
-        paymentMethod: plan.method,
-        autoRenew: plan.method === 'card',
+        paymentMethod,
+        autoRenew: true,
         periodStart,
         periodEnd,
         providerSubscriptionId,

@@ -27,7 +27,7 @@ Deno.test('checkout params: karta tworzy subskrypcję', () => {
     assertEquals(result.params.invoice_creation, undefined);
 });
 
-Deno.test('checkout params: BLIK tworzy płatność jednorazową z fakturą', () => {
+Deno.test('checkout params: BLIK tworzy subskrypcję odnawianą', () => {
     const result = buildCheckoutSessionParams({
         ...baseInput,
         command: {
@@ -39,10 +39,10 @@ Deno.test('checkout params: BLIK tworzy płatność jednorazową z fakturą', ()
         now: new Date('2026-09-30T20:00:00.000Z'),
     });
 
-    assertEquals(result.params.mode, 'payment');
+    assertEquals(result.params.mode, 'subscription');
     assertEquals(result.params.payment_method_types, ['blik']);
-    assertEquals(result.params.invoice_creation?.enabled, true);
-    assertEquals(result.params.payment_intent_data?.metadata?.plan_id, 'premium_yearly');
+    assertEquals(result.params.subscription_data?.metadata?.plan_id, 'premium_yearly');
+    assertEquals(result.params.invoice_creation, undefined);
 });
 
 Deno.test('checkout params: są identyczne w obrębie tej samej minuty', () => {

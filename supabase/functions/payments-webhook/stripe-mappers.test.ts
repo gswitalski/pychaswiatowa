@@ -40,7 +40,7 @@ Deno.test('stripe mappers: odczytuje PaymentIntent i dokument faktury', () => {
 });
 
 Deno.test('stripe mappers: mapuje opłaconą sesję BLIK', () => {
-    const envName = 'STRIPE_PRICE_PREMIUM_MONTHLY_ONETIME';
+    const envName = 'STRIPE_PRICE_PREMIUM_MONTHLY_RECURRING';
     const previous = Deno.env.get(envName);
     try {
         Deno.env.set(envName, 'price_blik_monthly');
@@ -48,10 +48,22 @@ Deno.test('stripe mappers: mapuje opłaconą sesję BLIK', () => {
             id: 'cs_1',
             amount_total: 2400,
             payment_intent: 'pi_1',
-            invoice: null,
-            subscription: null,
+            invoice: {
+                id: 'in_1',
+                payment_intent: 'pi_1',
+            },
+            subscription: {
+                id: 'sub_1',
+                items: {
+                    data: [{
+                        current_period_start: 1_759_348_800,
+                        current_period_end: 1_762_027_200,
+                    }],
+                },
+            },
             metadata: {
                 user_id: '5fb3646f-8980-4afb-aeb1-8a4e5fa58212',
+                payment_method: 'blik',
                 terms_version: 'v1',
                 terms_accepted_at: '2026-09-30T20:00:00.000Z',
             },
@@ -71,7 +83,8 @@ Deno.test('stripe mappers: mapuje opłaconą sesję BLIK', () => {
         const purchase = resolvePurchase(session, event);
 
         assertEquals(purchase.paymentMethod, 'blik');
-        assertEquals(purchase.autoRenew, false);
+        assertEquals(purchase.autoRenew, true);
+        assertEquals(purchase.providerSubscriptionId, 'sub_1');
         assertEquals(purchase.periodStart.toISOString(), '2025-10-01T20:00:00.000Z');
         assertEquals(purchase.periodEnd.toISOString(), '2025-11-01T20:00:00.000Z');
         assertEquals(purchase.payment.provider_payment_intent_id, 'pi_1');

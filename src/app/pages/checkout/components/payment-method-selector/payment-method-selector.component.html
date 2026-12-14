@@ -25,4 +25,18 @@
             </div>
         }
     </mat-radio-group>
+
+    @if (selectedMethod() === 'blik') {
+        <div class="blik-disclosure">
+            <p>
+                Płatności Powtarzalne BLIK odnawiają subskrypcję automatycznie, bez kolejnego kodu BLIK.
+                Pierwsza płatność to cena wybranego planu. Kolejne pobrania następują co miesiąc albo co rok,
+                zgodnie z planem. Upoważnienie potwierdzisz w aplikacji swojego banku.
+            </p>
+            <p>
+                Banki obsługujące płatności powtarzalne: Alior Bank, Credit Agricole, ING Bank Śląski,
+                Millennium Bank, mBank, Nest Bank, PKO Bank Polski, Santander Bank Polska, SGB.
+            </p>
+        </div>
+    }
 </section>

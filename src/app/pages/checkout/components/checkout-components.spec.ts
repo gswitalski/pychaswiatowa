@@ -42,14 +42,14 @@ describe('Komponenty prezentacyjne checkoutu', () => {
         expect(fixture.nativeElement.textContent).toContain('Oszczędzasz ~41%');
     });
 
-    it('powinien wyświetlić tylko kartę, dopóki BLIK jest wyłączony w checkoucie', () => {
+    it('powinien wyświetlić kartę i płatności powtarzalne BLIK', () => {
         const fixture = TestBed.createComponent(PaymentMethodSelectorComponent);
-        fixture.componentRef.setInput('selectedMethod', 'card');
+        fixture.componentRef.setInput('selectedMethod', 'blik');
         fixture.detectChanges();
 
         expect(fixture.nativeElement.textContent).toContain('Karta płatnicza');
-        expect(fixture.nativeElement.textContent).toContain('Odnawia się automatycznie');
-        expect(fixture.nativeElement.textContent).not.toContain('BLIK');
+        expect(fixture.nativeElement.textContent).toContain('Płatności Powtarzalne BLIK');
+        expect(fixture.nativeElement.textContent).toContain('PKO Bank Polski');
     });
 
     it('powinien wskazać brakujące zgody', () => {

@@ -15,7 +15,7 @@ Deno.test('billing plans: mapuje plan i metodę na nazwę sekretu', () => {
     );
     assertEquals(
         getPriceEnvName('premium_yearly', 'blik'),
-        'STRIPE_PRICE_PREMIUM_YEARLY_ONETIME',
+        'STRIPE_PRICE_PREMIUM_YEARLY_RECURRING',
     );
 });
 
@@ -27,7 +27,6 @@ Deno.test('billing plans: mapuje Price ID w obie strony', () => {
         assertEquals(getPriceId('premium_yearly', 'card'), 'price_yearly_card');
         assertEquals(resolvePlanFromPriceId('price_yearly_card'), {
             planId: 'premium_yearly',
-            method: 'card',
         });
     } finally {
         if (previous === undefined) {
@@ -39,7 +38,7 @@ Deno.test('billing plans: mapuje Price ID w obie strony', () => {
 });
 
 Deno.test('billing plans: brak Price ID zwraca INTERNAL_ERROR', async () => {
-    const envName = 'STRIPE_PRICE_PREMIUM_MONTHLY_ONETIME';
+    const envName = 'STRIPE_PRICE_PREMIUM_MONTHLY_RECURRING';
     const previous = Deno.env.get(envName);
     try {
         Deno.env.delete(envName);
