@@ -13,6 +13,7 @@ import {
     getPublicRecipesFeed,
     getTryRandomRecipes,
     getPromotedCookbooks,
+    getPublishedCookbooks,
     getPublicCookbookById,
 } from './public.service.ts';
 import {
@@ -554,6 +555,16 @@ export async function handleGetPromotedCookbooks(_req: Request): Promise<Respons
     }
 }
 
+/** Handles GET /public/cookbooks. */
+export async function handleGetPublishedCookbooks(_req: Request): Promise<Response> {
+    try {
+        const result = await getPublishedCookbooks(createServiceRoleClient());
+        return createSuccessResponse(result);
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
 /** Handles GET /public/cookbooks/{id}. */
 export async function handleGetPublicCookbookById(
     req: Request,
@@ -800,6 +811,11 @@ export async function publicRouter(req: Request): Promise<Response> {
         return handleGetPromotedCookbooks(req);
     }
 
+    // Route: GET /public/cookbooks (before /cookbooks/{id})
+    if (subPath === '/cookbooks' && method === 'GET') {
+        return handleGetPublishedCookbooks(req);
+    }
+
     const cookbookByIdMatch = subPath.match(/^\/cookbooks\/([^/]+)$/);
     if (cookbookByIdMatch && method === 'GET') {
         return handleGetPublicCookbookById(req, cookbookByIdMatch[1]);
@@ -841,7 +857,7 @@ export async function publicRouter(req: Request): Promise<Response> {
         );
     }
 
-    if (subPath === '/cookbooks/promoted') {
+    if (subPath === '/cookbooks' || subPath === '/cookbooks/promoted') {
         return new Response(
             JSON.stringify({
                 code: 'METHOD_NOT_ALLOWED',

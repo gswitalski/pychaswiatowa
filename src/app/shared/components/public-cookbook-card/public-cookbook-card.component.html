@@ -1,0 +1,24 @@
+<a
+    class="promoted-cookbook-card"
+    [routerLink]="['/cookbooks', cookbook().id]"
+    [attr.aria-label]="cookbook().title"
+>
+    @if (imageUrl() && !imageFailed()) {
+        <img
+            class="promoted-cookbook-card__image"
+            [src]="imageUrl()"
+            alt=""
+            (error)="onImageError()"
+        />
+    } @else {
+        <div class="promoted-cookbook-card__fallback" aria-hidden="true">
+            <mat-icon>restaurant_menu</mat-icon>
+        </div>
+    }
+    <div class="promoted-cookbook-card__content" [style.color]="titleColor()">
+        <h3>{{ cookbook().title }}</h3>
+        @if (cookbook().subtitle) {
+            <p>{{ cookbook().subtitle }}</p>
+        }
+    </div>
+</a>

@@ -125,6 +125,84 @@ export async function getPromotedCookbooks(
     return result;
 }
 
+export interface PublishedCookbookRow {
+    id: number;
+    title: string;
+    subtitle: string;
+    title_color: string;
+    cover_image_path: string | null;
+    created_at: string;
+    is_published: boolean;
+    is_promoted: boolean;
+}
+
+export interface PublicCookbookCardDto {
+    id: number;
+    title: string;
+    subtitle: string;
+    title_color: string;
+    cover_image_path: string | null;
+}
+
+const PUBLISHED_COOKBOOK_SELECT =
+    'id, title, subtitle, title_color, cover_image_path, created_at, is_published, is_promoted';
+
+export function selectPublishedCookbooks(
+    rows: PublishedCookbookRow[],
+): PublicCookbookCardDto[] {
+    return rows
+        .filter((row) => row.is_published)
+        .map((row) => {
+            const coverImagePath = row.cover_image_path?.trim() ?? '';
+            return {
+                id: row.id,
+                title: row.title,
+                subtitle: row.subtitle,
+                title_color: row.title_color,
+                cover_image_path: coverImagePath.length > 0 ? coverImagePath : null,
+                createdAt: new Date(row.created_at).getTime(),
+                isPromoted: row.is_promoted,
+            };
+        })
+        .sort((left, right) => {
+            if (left.isPromoted !== right.isPromoted) {
+                return left.isPromoted ? -1 : 1;
+            }
+            return right.createdAt - left.createdAt || right.id - left.id;
+        })
+        .map(({ id, title, subtitle, title_color, cover_image_path }) => ({
+            id,
+            title,
+            subtitle,
+            title_color,
+            cover_image_path,
+        }));
+}
+
+export async function getPublishedCookbooks(
+    client: TypedSupabaseClient,
+): Promise<{ data: PublicCookbookCardDto[] }> {
+    const { data, error } = await client
+        .from('cookbooks')
+        .select(PUBLISHED_COOKBOOK_SELECT)
+        .eq('is_published', true);
+
+    if (error) {
+        logger.error('Database error while fetching published cookbooks', {
+            errorCode: error.code,
+            errorMessage: error.message,
+        });
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch published cookbooks');
+    }
+
+    const result = selectPublishedCookbooks((data ?? []) as unknown as PublishedCookbookRow[]);
+    logger.info('Published cookbooks fetched successfully', {
+        fetchedCount: data?.length ?? 0,
+        returnedCount: result.length,
+    });
+    return { data: result };
+}
+
 export interface PublicCookbookRow {
     id: number;
     title: string;
@@ -185,16 +263,11 @@ export interface PublicCookbookDetailDto {
 export function qualifyPublicCookbook(
     row: PublicCookbookRow | null,
 ): PublicCookbookRow | null {
-    if (!row || !row.is_published || !row.is_promoted) {
+    if (!row || !row.is_published) {
         return null;
     }
 
-    const coverImagePath = row.cover_image_path?.trim();
-    if (!coverImagePath) {
-        return null;
-    }
-
-    return { ...row, cover_image_path: coverImagePath };
+    return { ...row, cover_image_path: row.cover_image_path?.trim() ?? "" };
 }
 
 export function mapPublicCookbookRecipes(params: {
@@ -257,7 +330,6 @@ export async function getPublicCookbookById(
         .select(PUBLIC_COOKBOOK_SELECT)
         .eq('id', params.id)
         .eq('is_published', true)
-        .eq('is_promoted', true)
         .single();
 
     const cookbookPostgrestError = cookbookError as {

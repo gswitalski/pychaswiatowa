@@ -1,0 +1,30 @@
+<main class="published-cookbooks">
+    <h1>Książki kucharskie</h1>
+
+    @if (loading() && !cookbooks()) {
+        <section class="published-cookbooks__state" aria-live="polite">
+            <p>Ładowanie książek kucharskich…</p>
+        </section>
+    } @else if (error() && !cookbooks()) {
+        <section class="published-cookbooks__state" aria-live="polite">
+            <p>Nie udało się pobrać książek kucharskich.</p>
+            <button mat-flat-button type="button" (click)="retry()">Spróbuj ponownie</button>
+        </section>
+    } @else if (cookbooks()?.length === 0) {
+        <section class="published-cookbooks__state" aria-live="polite">
+            <p>Nie ma jeszcze opublikowanych książek.</p>
+        </section>
+    } @else {
+        @if (error()) {
+            <section class="published-cookbooks__state" aria-live="polite">
+                <p>Nie udało się odświeżyć listy.</p>
+                <button mat-flat-button type="button" (click)="retry()">Spróbuj ponownie</button>
+            </section>
+        }
+        <div class="published-cookbooks__grid" [class.published-cookbooks__grid--loading]="loading()">
+            @for (cookbook of cookbooks(); track cookbook.id) {
+                <pych-public-cookbook-card [cookbook]="cookbook" />
+            }
+        </div>
+    }
+</main>

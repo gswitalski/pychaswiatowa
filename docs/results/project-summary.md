@@ -78,3 +78,4 @@ powtórzyć `revoke`.
 | PS-150 | Zapis wejść na szczegóły przepisu i dziennik na liście przepisów publicznych | zakończone | — |
 | PS-151 | Kolumna liczby wejść na liście przepisów publicznych | zakończone | — |
 | PS-152 | Ostatnio odwiedzane i najczęściej odwiedzane przepisy na stronie głównej (4 + 4 karty, bez duplikatów) | zakończone | — |
+| PS-154 | Katalog opublikowanych książek kucharskich w menu głównym | zaimplementowane, niezweryfikowane | smoke API i przeglądarka (Docker wyłączony) |

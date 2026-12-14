@@ -34,7 +34,7 @@ Deno.test('public list groups visible variants before page slicing', () => {
     assertEquals(groups[0].matching_variant_overflow, 0);
 });
 
-Deno.test('public cookbook qualification hides every non-public or unusable cover', () => {
+Deno.test('public cookbook qualification keeps published books without promotion or cover', () => {
     const base = {
         id: 1,
         title: 'Książka',
@@ -48,9 +48,9 @@ Deno.test('public cookbook qualification hides every non-public or unusable cove
 
     assertEquals(qualifyPublicCookbook(base)?.cover_image_path, 'cover.jpg');
     assertEquals(qualifyPublicCookbook({ ...base, is_published: false }), null);
-    assertEquals(qualifyPublicCookbook({ ...base, is_promoted: false }), null);
-    assertEquals(qualifyPublicCookbook({ ...base, cover_image_path: null }), null);
-    assertEquals(qualifyPublicCookbook({ ...base, cover_image_path: '   ' }), null);
+    assertEquals(qualifyPublicCookbook({ ...base, is_promoted: false })?.id, 1);
+    assertEquals(qualifyPublicCookbook({ ...base, cover_image_path: null })?.cover_image_path, '');
+    assertEquals(qualifyPublicCookbook({ ...base, cover_image_path: '   ' })?.cover_image_path, '');
 });
 
 Deno.test('public cookbook maps only visible relations and preserves position order', () => {

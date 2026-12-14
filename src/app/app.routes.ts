@@ -48,6 +48,13 @@ export const routes: Routes = [
                     ),
             },
             {
+                path: 'cookbooks',
+                loadComponent: () =>
+                    import('./pages/cookbooks/published-cookbooks-page.component').then(
+                        (m) => m.PublishedCookbooksPageComponent,
+                    ),
+            },
+            {
                 path: 'cookbooks/:id',
                 loadComponent: () =>
                     import('./pages/cookbooks/public-cookbook-detail-page.component').then(
@@ -279,6 +286,13 @@ export const routes: Routes = [
                 loadComponent: () =>
                     import('./pages/landing/landing-page.component').then(
                         (m) => m.LandingPageComponent,
+                    ),
+            },
+            {
+                path: 'cookbooks',
+                loadComponent: () =>
+                    import('./pages/cookbooks/published-cookbooks-page.component').then(
+                        (m) => m.PublishedCookbooksPageComponent,
                     ),
             },
             {

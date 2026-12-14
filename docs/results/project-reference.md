@@ -1,6 +1,6 @@
 # PychaŚwiatowa — referencja wygenerowana z kodu
 
-Wygenerowano: 2026-12-13 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
+Wygenerowano: 2026-12-14 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
 Źródła: `shared/types/database.types.ts`, `supabase/functions`, `src/app/**/*.routes.ts`,
 `src/app/core/guards`, `supabase/migrations`. Wzorce ścieżek Edge Functions są wyciągnięte
 z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
@@ -81,7 +81,7 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 ### public
 - pliki: index.ts, public.handlers.ts, public.service.ts, public.types.ts, try-random.ts
 - metody: GET
-- wzorce ścieżek: `/\/public(\/.*)?$/` · `/^\/cookbooks\/([^/]+)$/` · `/^\/recipes\/([^/]+)$/` · `'/cookbooks/promoted'` · `'/recipes'` · `'/recipes/feed'` · `'/recipes/try'`
+- wzorce ścieżek: `/\/public(\/.*)?$/` · `/^\/cookbooks\/([^/]+)$/` · `/^\/recipes\/([^/]+)$/` · `'/cookbooks'` · `'/cookbooks/promoted'` · `'/recipes'` · `'/recipes/feed'` · `'/recipes/try'`
 
 ### recipes
 - pliki: index.ts, recipes.handlers.ts, recipes.recently-visited.ts, recipes.service.ts, recipes.variants.ts
@@ -109,7 +109,7 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ## Trasy frontendu (`path` z plików `*.routes.ts`, bez zagnieżdżenia)
 
-- `src/app/app.routes.ts`: (root), cookbooks/:id, explore, pricing, checkout/success, checkout/cancel, checkout, legal/subscription, legal/terms, legal/privacy, legal/publisher, dashboard, my-recipies, my-recipes, recipes, collections, shopping, admin, settings, register, register/verify-sent, login, auth/callback, auth/complete-profile, email-confirmed, email-confirmation-invalid, forbidden, admin/dashboard, admin/users, admin/recipes, admin/cookbooks, recipes/:id
+- `src/app/app.routes.ts`: (root), cookbooks, cookbooks/:id, explore, pricing, checkout/success, checkout/cancel, checkout, legal/subscription, legal/terms, legal/privacy, legal/publisher, dashboard, my-recipies, my-recipes, recipes, collections, shopping, admin, settings, register, register/verify-sent, login, auth/callback, auth/complete-profile, email-confirmed, email-confirmation-invalid, forbidden, admin/dashboard, admin/users, admin/recipes, admin/cookbooks, recipes/:id
 - `src/app/pages/admin/admin.routes.ts`: (root), dashboard, users, recipes, cookbooks/:id, cookbooks
 - `src/app/pages/collections/collections.routes.ts`: (root), :id
 - `src/app/pages/recipes/recipes.routes.ts`: (root), new, start, assist, import, :id/edit/assist, :id/edit

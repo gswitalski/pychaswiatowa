@@ -18,31 +18,8 @@
             class="promoted-cookbooks__wide"
             (scroll)="updateScrollState()"
         >
-            @for (card of cards(); track card.cookbook.id; let index = $index) {
-                <a
-                    class="promoted-cookbook-card"
-                    [routerLink]="['/cookbooks', card.cookbook.id]"
-                    [attr.aria-label]="card.cookbook.title"
-                >
-                    @if (card.imageUrl && !card.imageFailed) {
-                        <img
-                            class="promoted-cookbook-card__image"
-                            [src]="card.imageUrl"
-                            alt=""
-                            (error)="onImageError(index)"
-                        />
-                    } @else {
-                        <div class="promoted-cookbook-card__fallback" aria-hidden="true">
-                            <mat-icon>restaurant_menu</mat-icon>
-                        </div>
-                    }
-                    <div class="promoted-cookbook-card__content" [style.color]="card.titleColor">
-                        <h3>{{ card.cookbook.title }}</h3>
-                        @if (card.cookbook.subtitle) {
-                            <p>{{ card.cookbook.subtitle }}</p>
-                        }
-                    </div>
-                </a>
+            @for (cookbook of cookbooks(); track cookbook.id) {
+                <pych-public-cookbook-card [cookbook]="cookbook" />
             }
         </div>
 
