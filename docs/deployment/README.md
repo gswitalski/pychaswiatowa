@@ -29,6 +29,7 @@
 |----------|------|
 | [Gemini API Setup](./gemini-api-setup.md) | Jednorazowa konfiguracja integracji Gemini + troubleshooting + koszty |
 | [Worker Normalized Ingredients](./worker-production-deployment.md) | Wdrożenie workera normalizacji składników (migracje, cron, monitoring) |
+| [Stripe na produkcji](./stripe-production-setup.md) | Wskazówki dla agenta: płatności live po konfiguracji stagingu |
 
 ### Bezpieczeństwo (RLS)
 
