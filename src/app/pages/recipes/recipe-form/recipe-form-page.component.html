@@ -139,6 +139,8 @@
                     <pych-recipe-image-upload
                         [recipeId]="recipeId()"
                         [currentImageUrl]="currentImageUrl()"
+                        [imageOrigin]="isEditMode() ? currentImageOrigin() : pendingImageOrigin()"
+                        [imageOriginLocked]="isEditMode() ? currentImageOriginLocked() : false"
                         [pendingFile]="pendingImageFile()"
                         [disabled]="saving() || aiGenerating()"
                         (imageEvent)="onImageEvent($event)"

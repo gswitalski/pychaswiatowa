@@ -90,6 +90,7 @@ import {
     AiRecipeDraftImageMimeType,
     AiRecipeDraftSource,
     RecipeVariantSummaryDto,
+    RecipeImageOrigin,
 } from '../../../../../shared/contracts/types';
 import { formatUnreadableImagesMessage } from './draft-image-warnings.messages';
 
@@ -239,9 +240,13 @@ export class RecipeFormPageComponent implements OnInit {
 
     /** Current image storage path (for AI reference image) */
     readonly currentImagePath = signal<string | null>(null);
+    readonly currentImageOrigin = signal<RecipeImageOrigin | null>(null);
+    readonly currentImageOriginLocked = signal(false);
 
     /** Pending image file (for create mode) */
     readonly pendingImageFile = signal<File | null>(null);
+    readonly pendingImageOrigin = signal<RecipeImageOrigin | null>(null);
+    readonly pendingImageSource = signal<'manual' | 'generator'>('manual');
 
     /** Page title computed based on mode */
     readonly pageTitle = computed(() =>
@@ -587,6 +592,10 @@ export class RecipeFormPageComponent implements OnInit {
         if (this.imageUploading()) {
             return;
         }
+        if (this.pendingImageFile() && !this.pendingImageOrigin()) {
+            this.error.set('Wybierz pochodzenie zdjęcia przed zapisaniem.');
+            return;
+        }
         const currentId = this.recipeId();
         if (currentId == null) {
             return;
@@ -880,6 +889,8 @@ export class RecipeFormPageComponent implements OnInit {
             this.currentImageUrl.set(recipe.image_path);
             this.currentImagePath.set(recipe.image_path);
         }
+        this.currentImageOrigin.set((recipe.image_origin as RecipeImageOrigin | null | undefined) ?? null);
+        this.currentImageOriginLocked.set(recipe.image_origin_locked === true);
 
         // Clear and populate tags
         this.tagsArray.clear();
@@ -928,18 +939,31 @@ export class RecipeFormPageComponent implements OnInit {
             case 'pendingFileChanged':
                 // Create mode - store pending file
                 this.pendingImageFile.set(event.file);
+                this.pendingImageOrigin.set(event.origin ?? null);
+                this.pendingImageSource.set(event.source ?? 'manual');
                 break;
 
             case 'uploaded':
                 // Edit mode - update current image URL and path
                 this.currentImageUrl.set(event.imageUrl || event.imagePath);
                 this.currentImagePath.set(event.imagePath);
+                this.currentImageOrigin.set(event.imageOrigin ?? null);
+                this.currentImageOriginLocked.set(event.imageOriginLocked === true);
+                this.pendingImageFile.set(null);
+                this.pendingImageOrigin.set(null);
+                break;
+
+            case 'originChanged':
+                this.currentImageOrigin.set(event.origin);
+                this.currentImageOriginLocked.set(false);
                 break;
 
             case 'deleted':
                 // Edit mode - clear current image URL and path
                 this.currentImageUrl.set(null);
                 this.currentImagePath.set(null);
+                this.currentImageOrigin.set(null);
+                this.currentImageOriginLocked.set(false);
                 break;
 
             case 'uploadingChanged':
@@ -965,6 +989,9 @@ export class RecipeFormPageComponent implements OnInit {
 
         const formValue = this.form.getRawValue();
         const command = this.mapFormToCommand(formValue);
+        if (this.isEditMode() && this.currentImageOrigin() && !this.currentImageOriginLocked()) {
+            (command as UpdateRecipeCommand).image_origin = this.currentImageOrigin();
+        }
 
         if (this.isVariantReview() && this.recipeId()) {
             this.createAiVariant(this.recipeId()!, formValue);
@@ -1104,8 +1131,19 @@ export class RecipeFormPageComponent implements OnInit {
             return;
         }
 
-        this.recipesService.uploadRecipeImage(recipeId, pendingFile).subscribe({
-            next: () => {
+        const origin = this.pendingImageOrigin();
+        if (!origin) {
+            this.saving.set(false);
+            this.error.set('Wybierz pochodzenie zdjęcia przed zapisaniem.');
+            return;
+        }
+        this.recipesService.uploadRecipeImage(recipeId, pendingFile, {
+            origin,
+            source: this.pendingImageSource(),
+        }).subscribe({
+            next: (response) => {
+                this.currentImageOrigin.set(response.image_origin);
+                this.currentImageOriginLocked.set(response.image_origin_locked);
                 this.saving.set(false);
                 this.navigateToRecipe(recipeId, recipeName);
             },

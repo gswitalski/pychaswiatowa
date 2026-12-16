@@ -58,10 +58,14 @@ interface VariantRow {
     is_air_fryer: boolean;
     difficulty: string | null;
     servings: number | null;
+    image_origin?: 'photography' | 'significant_modification' | 'full_visualization' | null;
+    image_origin_locked?: boolean;
 }
 interface CreateVariantResult {
     recipe_id: number;
     source_image_path?: string | null;
+    source_image_origin?: VariantRow['image_origin'];
+    source_image_origin_locked?: boolean;
     image_warning?: string | null;
 }
 export interface CreateAiRecipeVariantInput {
@@ -143,11 +147,18 @@ export async function createRecipeVariant(
         return { recipe_id: recipeIdCreated, image_warning: result.image_warning ?? null };
     }
 
+    const sourceImage = await readSourceRecipeImagePath(
+        _client ?? createServiceRoleClient(),
+        sourceRecipeId ?? recipeId,
+        userId,
+    );
     const imageWarning = await copyVariantCoverImage(
         _client ?? createServiceRoleClient(),
         userId,
         recipeIdCreated,
         result.source_image_path,
+        sourceImage?.image_origin ?? null,
+        sourceImage?.image_origin_locked ?? false,
     );
     return { recipe_id: recipeIdCreated, image_warning: imageWarning };
 }
@@ -202,6 +213,8 @@ async function copyVariantCoverImage(
     userId: string,
     recipeId: number,
     sourceImagePath: string,
+    sourceImageOrigin: VariantRow['image_origin'],
+    sourceImageOriginLocked: boolean,
 ): Promise<string | null> {
     const destination = `${userId}/${recipeId}/cover_${Date.now()}${getImageExtension(sourceImagePath)}`;
     const storage = client.storage.from('recipe-images');
@@ -212,7 +225,11 @@ async function copyVariantCoverImage(
 
     const { error: updateError } = await client
         .from('recipes')
-        .update({ image_path: destination })
+        .update({
+            image_path: destination,
+            image_origin: sourceImageOrigin,
+            image_origin_locked: sourceImageOriginLocked,
+        })
         .eq('id', recipeId)
         .eq('user_id', userId);
     if (updateError) {
@@ -227,10 +244,14 @@ async function readSourceRecipeImagePath(
     client: TypedSupabaseClient,
     recipeId: number,
     userId: string,
-): Promise<string | null> {
+): Promise<{
+    image_path: string;
+    image_origin: VariantRow['image_origin'];
+    image_origin_locked: boolean;
+} | null> {
     const { data, error } = await client
         .from('recipes')
-        .select('image_path')
+        .select('image_path, image_origin, image_origin_locked')
         .eq('id', recipeId)
         .eq('user_id', userId)
         .is('deleted_at', null)
@@ -245,7 +266,16 @@ async function readSourceRecipeImagePath(
         return null;
     }
 
-    return data?.image_path ?? null;
+    if (!data?.image_path) return null;
+    return {
+        image_path: data.image_path,
+            image_origin: data.image_origin === 'photography' ||
+                data.image_origin === 'significant_modification' ||
+                data.image_origin === 'full_visualization'
+                ? data.image_origin
+                : null,
+        image_origin_locked: Boolean(data.image_origin_locked),
+    };
 }
 
 async function attachSourceImageToAiVariant(
@@ -256,10 +286,17 @@ async function attachSourceImageToAiVariant(
 ): Promise<void> {
     try {
         const serviceClient = client ?? createServiceRoleClient();
-        const sourceImagePath = await readSourceRecipeImagePath(serviceClient, sourceRecipeId, userId);
-        if (!sourceImagePath) return;
+        const sourceImage = await readSourceRecipeImagePath(serviceClient, sourceRecipeId, userId);
+        if (!sourceImage) return;
 
-        const imageWarning = await copyVariantCoverImage(serviceClient, userId, newRecipeId, sourceImagePath);
+        const imageWarning = await copyVariantCoverImage(
+            serviceClient,
+            userId,
+            newRecipeId,
+            sourceImage.image_path,
+            sourceImage.image_origin,
+            sourceImage.image_origin_locked,
+        );
         if (!imageWarning) return;
 
         logger.warn('Failed to copy source image for AI recipe variant', {

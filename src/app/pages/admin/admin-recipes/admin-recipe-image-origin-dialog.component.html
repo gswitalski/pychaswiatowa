@@ -1,0 +1,24 @@
+<h2 mat-dialog-title>Klasyfikacja zdjęcia</h2>
+<mat-dialog-content>
+    <p>Przepis: <strong>{{ data.recipeName }}</strong></p>
+    <p>Administrator zmienia wyłącznie klasyfikację — bez treści i bez pliku.</p>
+    <div class="origin-options" role="radiogroup" aria-label="Pochodzenie zdjęcia">
+        @for (option of options; track option.value) {
+            <button mat-stroked-button type="button"
+                [attr.aria-checked]="selected() === option.value"
+                [class.selected]="selected() === option.value"
+                [disabled]="saving()" (click)="select(option.value)">
+                {{ option.label }}
+            </button>
+        }
+    </div>
+    @if (error()) {
+        <p role="alert">{{ error() }}</p>
+    }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()">Anuluj</button>
+    <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="save()">
+        @if (saving()) { <mat-spinner diameter="18" /> } @else { Zapisz }
+    </button>
+</mat-dialog-actions>

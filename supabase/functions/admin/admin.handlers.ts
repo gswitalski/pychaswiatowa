@@ -28,6 +28,7 @@ import {
     handleGetAdminRecipeDetailVisits,
     handleGetAdminRecipes,
     handleNormalizeAdminRecipeIngredients,
+    handlePatchAdminRecipeImageOrigin,
 } from "./admin-recipes.handlers.ts";
 import {
     addAdminCookbookRecipes,
@@ -761,6 +762,16 @@ export async function adminRouter(req: Request): Promise<Response> {
             );
         }
         return createMethodNotAllowedResponse(method, "POST, OPTIONS");
+    }
+
+    const recipeImageOriginMatch = subPath.match(
+        /^\/recipes\/([^/]+)\/image-origin$/,
+    );
+    if (recipeImageOriginMatch) {
+        if (method === "PATCH") {
+            return handlePatchAdminRecipeImageOrigin(req, recipeImageOriginMatch[1]);
+        }
+        return createMethodNotAllowedResponse(method, "PATCH, OPTIONS");
     }
 
     const recipeVisitsMatch = subPath.match(

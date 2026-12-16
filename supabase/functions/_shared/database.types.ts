@@ -303,6 +303,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"recipe_image_snapshots": {
+                  Row: {
+                    "created_at": string,"expires_at": string,"image_origin": string | null,"image_origin_locked": boolean,"image_path": string | null,"recipe_id": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"expires_at"?: string,"image_origin"?: string | null,"image_origin_locked"?: boolean,"image_path"?: string | null,"recipe_id": number
+                  }
+                  Update: {
+                    "created_at"?: string,"expires_at"?: string,"image_origin"?: string | null,"image_origin_locked"?: boolean,"image_path"?: string | null,"recipe_id"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recipe_image_snapshots_recipe_id_fkey"
+      columns: ["recipe_id"]
+isOneToOne: true
+      referencedRelation: "recipe_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recipe_image_snapshots_recipe_id_fkey"
+      columns: ["recipe_id"]
+isOneToOne: true
+      referencedRelation: "recipes"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"recipe_normalized_ingredients": {
                   Row: {
                     "items": NonNullable<Json>,"recipe_id": number,"updated_at": string
@@ -572,7 +598,7 @@ isOneToOne: false
           Views: {
             "recipe_details": {
                   Row: {
-                    "active_variant_count": number | null,"average_rating": number | null,"category_id": number | null,"category_name": string | null,"collection_ids": (number)[] | null,"collections": Json | null,"created_at": string | null,"cuisine": Database["public"]['Enums']["recipe_cuisine"] | null,"deleted_at": string | null,"description": string | null,"diet_type": Database["public"]['Enums']["recipe_diet_type"] | null,"difficulty": Database["public"]['Enums']["recipe_difficulty"] | null,"id": number | null,"image_path": string | null,"ingredients": Json | null,"is_air_fryer": boolean | null,"is_default": boolean | null,"is_grill": boolean | null,"is_termorobot": boolean | null,"name": string | null,"normalized_ingredients_status": string | null,"normalized_ingredients_updated_at": string | null,"prep_time_minutes": number | null,"ratings_count": number | null,"recipe_family_id": string | null,"search_vector": unknown,"servings": number | null,"sort_order": number | null,"steps": Json | null,"tag_ids": (number)[] | null,"tags": Json | null,"tips": Json | null,"total_time_minutes": number | null,"updated_at": string | null,"user_id": string | null,"variant_name": string | null,"visibility": Database["public"]['Enums']["recipe_visibility"] | null
+                    "active_variant_count": number | null,"average_rating": number | null,"category_id": number | null,"category_name": string | null,"collection_ids": (number)[] | null,"collections": Json | null,"created_at": string | null,"cuisine": Database["public"]['Enums']["recipe_cuisine"] | null,"deleted_at": string | null,"description": string | null,"diet_type": Database["public"]['Enums']["recipe_diet_type"] | null,"difficulty": Database["public"]['Enums']["recipe_difficulty"] | null,"id": number | null,"image_origin": string | null,"image_origin_locked": boolean | null,"image_path": string | null,"ingredients": Json | null,"is_air_fryer": boolean | null,"is_default": boolean | null,"is_grill": boolean | null,"is_termorobot": boolean | null,"name": string | null,"normalized_ingredients_status": string | null,"normalized_ingredients_updated_at": string | null,"prep_time_minutes": number | null,"ratings_count": number | null,"recipe_family_id": string | null,"search_vector": unknown,"servings": number | null,"sort_order": number | null,"steps": Json | null,"tag_ids": (number)[] | null,"tags": Json | null,"tips": Json | null,"total_time_minutes": number | null,"updated_at": string | null,"user_id": string | null,"variant_name": string | null,"visibility": Database["public"]['Enums']["recipe_visibility"] | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -601,6 +627,9 @@ isOneToOne: false
                            },
 "admin_add_recipe_to_cookbooks":
 { Args: { "p_cookbook_ids": (number)[],"p_recipe_id": number }; Returns: Json
+                           },
+"admin_classify_recipe_image":
+{ Args: { "p_image_origin": string,"p_recipe_id": number }; Returns: Json
                            },
 "admin_enqueue_normalized_ingredients_refresh":
 { Args: { "p_recipe_id": number }; Returns: Json
@@ -768,8 +797,14 @@ isOneToOne: false
               "marketing_consent": boolean,"marketing_consent_text_version": string,"marketing_consent_updated_at": string
             }[]
                            },
+"restore_recipe_image":
+{ Args: { "p_recipe_id": number,"p_user_id": string }; Returns: Json
+                           },
 "run_ai_credits_monthly_reset":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"save_recipe_image_snapshot":
+{ Args: { "p_recipe_id": number,"p_user_id": string }; Returns: boolean
                            },
 "set_default_recipe_variant":
 { Args: { "p_is_admin"?: boolean,"p_recipe_id": number,"p_user_id": string }; Returns: boolean
@@ -804,13 +839,16 @@ isOneToOne: false
 { Args: { "p_is_admin"?: boolean,"p_name"?: string,"p_recipe_id": number,"p_user_id": string,"p_visibility"?: Database["public"]['Enums']["recipe_visibility"] }; Returns: boolean
                            },
 "update_recipe_with_tags":
-{ Args: { "p_category_id"?: number,"p_cuisine"?: Database["public"]['Enums']["recipe_cuisine"],"p_description"?: string,"p_diet_type"?: Database["public"]['Enums']["recipe_diet_type"],"p_difficulty"?: Database["public"]['Enums']["recipe_difficulty"],"p_image_path"?: string,"p_ingredients_raw"?: string,"p_is_air_fryer"?: boolean,"p_is_grill"?: boolean,"p_is_termorobot"?: boolean,"p_name"?: string,"p_prep_time_minutes"?: number,"p_recipe_id": number,"p_servings"?: number,"p_steps_raw"?: string,"p_tag_names"?: (string)[],"p_tips_raw"?: string,"p_total_time_minutes"?: number,"p_update_category"?: boolean,"p_update_cuisine"?: boolean,"p_update_diet_type"?: boolean,"p_update_difficulty"?: boolean,"p_update_is_air_fryer"?: boolean,"p_update_is_grill"?: boolean,"p_update_is_termorobot"?: boolean,"p_update_prep_time"?: boolean,"p_update_servings"?: boolean,"p_update_tags"?: boolean,"p_update_tips"?: boolean,"p_update_total_time"?: boolean,"p_user_id": string,"p_visibility"?: Database["public"]['Enums']["recipe_visibility"] }; Returns: number
+{ Args: { "p_category_id"?: number,"p_cuisine"?: Database["public"]['Enums']["recipe_cuisine"],"p_description"?: string,"p_diet_type"?: Database["public"]['Enums']["recipe_diet_type"],"p_difficulty"?: Database["public"]['Enums']["recipe_difficulty"],"p_image_origin"?: string,"p_image_path"?: string,"p_ingredients_raw"?: string,"p_is_air_fryer"?: boolean,"p_is_grill"?: boolean,"p_is_termorobot"?: boolean,"p_name"?: string,"p_prep_time_minutes"?: number,"p_recipe_id": number,"p_servings"?: number,"p_steps_raw"?: string,"p_tag_names"?: (string)[],"p_tips_raw"?: string,"p_total_time_minutes"?: number,"p_update_category"?: boolean,"p_update_cuisine"?: boolean,"p_update_diet_type"?: boolean,"p_update_difficulty"?: boolean,"p_update_image_origin"?: boolean,"p_update_is_air_fryer"?: boolean,"p_update_is_grill"?: boolean,"p_update_is_termorobot"?: boolean,"p_update_prep_time"?: boolean,"p_update_servings"?: boolean,"p_update_tags"?: boolean,"p_update_tips"?: boolean,"p_update_total_time"?: boolean,"p_user_id": string,"p_visibility"?: Database["public"]['Enums']["recipe_visibility"] }; Returns: number
                            },
 "update_recipe_with_tags_legacy":
 { Args: { "p_category_id"?: number,"p_cuisine"?: Database["public"]['Enums']["recipe_cuisine"],"p_description"?: string,"p_diet_type"?: Database["public"]['Enums']["recipe_diet_type"],"p_difficulty"?: Database["public"]['Enums']["recipe_difficulty"],"p_image_path"?: string,"p_ingredients_raw"?: string,"p_is_grill"?: boolean,"p_is_termorobot"?: boolean,"p_name"?: string,"p_prep_time_minutes"?: number,"p_recipe_id": number,"p_servings"?: number,"p_steps_raw"?: string,"p_tag_names"?: (string)[],"p_tips_raw"?: string,"p_total_time_minutes"?: number,"p_update_category"?: boolean,"p_update_cuisine"?: boolean,"p_update_diet_type"?: boolean,"p_update_difficulty"?: boolean,"p_update_is_grill"?: boolean,"p_update_is_termorobot"?: boolean,"p_update_prep_time"?: boolean,"p_update_servings"?: boolean,"p_update_tags"?: boolean,"p_update_tips"?: boolean,"p_update_total_time"?: boolean,"p_user_id": string,"p_visibility"?: Database["public"]['Enums']["recipe_visibility"] }; Returns: number
                            },
 "update_recipe_with_tags_legacy_ps120":
 { Args: { "p_category_id"?: number,"p_cuisine"?: Database["public"]['Enums']["recipe_cuisine"],"p_description"?: string,"p_diet_type"?: Database["public"]['Enums']["recipe_diet_type"],"p_difficulty"?: Database["public"]['Enums']["recipe_difficulty"],"p_image_path"?: string,"p_ingredients_raw"?: string,"p_is_grill"?: boolean,"p_is_termorobot"?: boolean,"p_name"?: string,"p_prep_time_minutes"?: number,"p_recipe_id": number,"p_servings"?: number,"p_steps_raw"?: string,"p_tag_names"?: (string)[],"p_tips_raw"?: string,"p_total_time_minutes"?: number,"p_update_category"?: boolean,"p_update_cuisine"?: boolean,"p_update_diet_type"?: boolean,"p_update_difficulty"?: boolean,"p_update_is_grill"?: boolean,"p_update_is_termorobot"?: boolean,"p_update_prep_time"?: boolean,"p_update_servings"?: boolean,"p_update_tags"?: boolean,"p_update_tips"?: boolean,"p_update_total_time"?: boolean,"p_user_id": string,"p_visibility"?: Database["public"]['Enums']["recipe_visibility"] }; Returns: number
+                           },
+"update_recipe_with_tags_legacy_ps157":
+{ Args: { "p_category_id"?: number,"p_cuisine"?: Database["public"]['Enums']["recipe_cuisine"],"p_description"?: string,"p_diet_type"?: Database["public"]['Enums']["recipe_diet_type"],"p_difficulty"?: Database["public"]['Enums']["recipe_difficulty"],"p_image_path"?: string,"p_ingredients_raw"?: string,"p_is_air_fryer"?: boolean,"p_is_grill"?: boolean,"p_is_termorobot"?: boolean,"p_name"?: string,"p_prep_time_minutes"?: number,"p_recipe_id": number,"p_servings"?: number,"p_steps_raw"?: string,"p_tag_names"?: (string)[],"p_tips_raw"?: string,"p_total_time_minutes"?: number,"p_update_category"?: boolean,"p_update_cuisine"?: boolean,"p_update_diet_type"?: boolean,"p_update_difficulty"?: boolean,"p_update_is_air_fryer"?: boolean,"p_update_is_grill"?: boolean,"p_update_is_termorobot"?: boolean,"p_update_prep_time"?: boolean,"p_update_servings"?: boolean,"p_update_tags"?: boolean,"p_update_tips"?: boolean,"p_update_total_time"?: boolean,"p_user_id": string,"p_visibility"?: Database["public"]['Enums']["recipe_visibility"] }; Returns: number
                            }
           }
           Enums: {

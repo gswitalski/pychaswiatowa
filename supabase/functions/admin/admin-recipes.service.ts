@@ -10,6 +10,8 @@ import {
     type GetAdminRecipesResponseDto,
     type AdminRecipeDetailVisitDto,
     type GetAdminRecipeDetailVisitsResponseDto,
+    type AdminRecipeImageOrigin,
+    type AdminRecipeImageOriginResponseDto,
 } from "./admin-recipes.types.ts";
 
 const ADMIN_RECIPE_INGREDIENTS_SELECT =
@@ -99,6 +101,13 @@ export interface AdminRecipeVisitsRpcClient {
         data: AdminRecipeVisitRpcRow[] | null;
         error: RpcErrorShape | null;
     }>;
+}
+
+export interface AdminRecipeImageOriginRpcClient {
+    rpc(
+        functionName: string,
+        args: Record<string, unknown>,
+    ): Promise<{ data: Record<string, unknown> | null; error: RpcErrorShape | null }>;
 }
 
 function toSafeNonNegativeNumber(value: number | string | null): number {
@@ -448,6 +457,38 @@ export async function normalizeAdminRecipeIngredients(params: {
         status: data.status,
     });
     return { recipe_id: recipeId, status: "PENDING" };
+}
+
+export async function classifyAdminRecipeImageOrigin(params: {
+    recipeId: number;
+    imageOrigin: AdminRecipeImageOrigin;
+    client?: AdminRecipeImageOriginRpcClient;
+}): Promise<AdminRecipeImageOriginResponseDto> {
+    const client = params.client ??
+        (createServiceRoleClient() as unknown as AdminRecipeImageOriginRpcClient);
+    const { data, error } = await client.rpc("admin_classify_recipe_image", {
+        p_recipe_id: params.recipeId,
+        p_image_origin: params.imageOrigin,
+    });
+    if (error) {
+        if (error.code === "P0002") {
+            throw new ApplicationError("NOT_FOUND", "Public recipe not found");
+        }
+        if (error.code === "P0001") {
+            throw new ApplicationError("VALIDATION_ERROR", "Invalid image origin");
+        }
+        throw new ApplicationError("INTERNAL_ERROR", "Failed to classify recipe image");
+    }
+    if (!data || typeof data.recipe_id !== "number" ||
+        data.image_origin !== params.imageOrigin ||
+        typeof data.image_origin_locked !== "boolean") {
+        throw new ApplicationError("INTERNAL_ERROR", "Invalid image classification response");
+    }
+    return {
+        recipe_id: data.recipe_id,
+        image_origin: data.image_origin as AdminRecipeImageOrigin,
+        image_origin_locked: data.image_origin_locked,
+    };
 }
 
 function mapRecipeVisitRow(row: AdminRecipeVisitRpcRow): AdminRecipeDetailVisitDto {

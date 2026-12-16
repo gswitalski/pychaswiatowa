@@ -21,6 +21,7 @@ import { AdminUsersPageHeaderComponent } from '../admin-users/admin-users-page-h
 import { AdminRecipesTableComponent } from './admin-recipes-table.component';
 import { AdminRecipeIngredientsDialogComponent } from './admin-recipe-ingredients-dialog.component';
 import { AdminRecipeVisitsDialogComponent } from './admin-recipe-visits-dialog.component';
+import { AdminRecipeImageOriginDialogComponent } from './admin-recipe-image-origin-dialog.component';
 import { AdminRecipesFiltersComponent } from './admin-recipes-filters.component';
 import {
     AdminRecipesPageChangeEvent,
@@ -35,6 +36,7 @@ import {
     AdminRecipeIngredientsDialogData,
     AdminRecipeVisitsDialogData,
     AdminRecipesVisitsOpenEvent,
+    AdminRecipesImageOriginOpenEvent,
     EMPTY_ADMIN_RECIPES_FILTERS,
     countActiveAdminRecipeFilters,
 } from './admin-recipes.models';
@@ -172,6 +174,19 @@ export class AdminRecipesPageComponent implements OnInit {
         dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
             if (this.visitsDialogRef === dialogRef) this.visitsDialogRef = null;
             event.trigger.focus();
+        });
+    }
+
+    onOpenImageOrigin(event: AdminRecipesImageOriginOpenEvent): void {
+        const dialogRef = this.dialog.open(AdminRecipeImageOriginDialogComponent, {
+            data: { recipeId: event.row.id, recipeName: event.row.name },
+            width: '560px',
+            maxWidth: 'calc(100vw - 32px)',
+            ariaLabel: `Klasyfikacja zdjęcia przepisu ${event.row.name}`,
+        });
+        dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((saved) => {
+            event.trigger.focus();
+            if (saved) this.loadRecipes(this.query());
         });
     }
 

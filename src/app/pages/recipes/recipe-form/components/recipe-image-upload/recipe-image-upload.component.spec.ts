@@ -9,6 +9,7 @@ import {
 } from '@angular/platform-browser-dynamic/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { of } from 'rxjs';
 import { RecipeImageUploadComponent } from './recipe-image-upload.component';
 import { RecipesService } from '../../../services/recipes.service';
 import { SupabaseService } from '../../../../../core/services/supabase.service';
@@ -279,5 +280,83 @@ describe('RecipeImageUploadComponent (PS-93 aparat)', () => {
         await fixture.whenStable();
 
         expect(emitSpy).toHaveBeenCalledWith({ type: 'pendingFileChanged', file });
+    });
+});
+
+describe('RecipeImageUploadComponent (PS-157 pochodzenie zdjęcia)', () => {
+    let uploadRecipeImage: ReturnType<typeof vi.fn>;
+    let restoreRecipeImage: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+        uploadRecipeImage = vi.fn().mockReturnValue(of({
+            id: 7,
+            image_path: 'images/new.webp',
+            image_url: 'https://cdn.test/images/new.webp',
+            image_origin: 'photography',
+            image_origin_locked: false,
+        }));
+        restoreRecipeImage = vi.fn().mockReturnValue(of({
+            id: 7,
+            image_path: 'images/old.webp',
+            image_url: 'https://cdn.test/images/old.webp',
+            image_origin: 'full_visualization',
+            image_origin_locked: true,
+        }));
+        TestBed.configureTestingModule({
+            imports: [RecipeImageUploadComponent],
+            providers: [
+                { provide: ClipboardImageService, useValue: { isClipboardReadSupported: () => true, readImageFile: vi.fn(), messageForError: vi.fn() } },
+                { provide: RecipesService, useValue: { uploadRecipeImage, deleteRecipeImage: vi.fn(), restoreRecipeImage } },
+                { provide: SupabaseService, useValue: { storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn.test/${path}` } }) }) } } },
+                { provide: MatSnackBar, useValue: { open: vi.fn(() => ({ onAction: () => ({ subscribe: vi.fn() }) })) } },
+                imageCompressionProvider(),
+            ],
+        });
+    });
+
+    it('scen. 1/2: pokazuje trzy wybory i emituje wybrane pochodzenie', () => {
+        const fixture = TestBed.createComponent(RecipeImageUploadComponent);
+        fixture.componentRef.setInput('currentImageUrl', 'images/current.webp');
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelectorAll('.image-origin-choice button')).toHaveLength(3);
+        const emitSpy = vi.spyOn(fixture.componentInstance.imageEvent, 'emit');
+        fixture.componentInstance.onOriginSelected('significant_modification');
+        expect(emitSpy).toHaveBeenCalledWith({ type: 'originChanged', origin: 'significant_modification' });
+    });
+
+    it('scen. 4/5: ukrywa wybór dla blokady, a wyjście bez blokady nie zmienia modelu', () => {
+        const fixture = TestBed.createComponent(RecipeImageUploadComponent);
+        fixture.componentRef.setInput('currentImageUrl', 'images/current.webp');
+        fixture.componentRef.setInput('imageOriginLocked', true);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.image-origin-choice')).toBeNull();
+        expect(fixture.componentInstance.selectedOrigin()).toBeNull();
+    });
+
+    it('scen. 6: podmiana pliku wymaga wyboru przed uploadem', async () => {
+        const fixture = TestBed.createComponent(RecipeImageUploadComponent);
+        fixture.componentRef.setInput('recipeId', 7);
+        fixture.componentRef.setInput('currentImageUrl', 'images/locked.webp');
+        fixture.detectChanges();
+        await fixture.componentInstance.onCameraFileSelected(new File(['x'], 'new.webp', { type: 'image/webp' }));
+        expect(uploadRecipeImage).not.toHaveBeenCalled();
+        fixture.componentInstance.onOriginSelected('photography');
+        expect(uploadRecipeImage).toHaveBeenCalledWith(7, expect.any(File), { origin: 'photography', source: 'manual' });
+    });
+
+    it('scen. 11: cofnięcie korzysta z endpointu restore i przywraca metadane', () => {
+        const fixture = TestBed.createComponent(RecipeImageUploadComponent);
+        fixture.componentRef.setInput('recipeId', 7);
+        fixture.componentRef.setInput('currentImageUrl', 'images/current.webp');
+        fixture.detectChanges();
+        const emitSpy = vi.spyOn(fixture.componentInstance.imageEvent, 'emit');
+        (fixture.componentInstance as unknown as { undoSnapshot: unknown }).undoSnapshot = {
+            kind: 'existing', previousUrl: 'images/old.webp', previousFile: null,
+        };
+        (fixture.componentInstance as unknown as { performUndo: () => void }).performUndo();
+        expect(restoreRecipeImage).toHaveBeenCalledWith(7);
+        expect(emitSpy).toHaveBeenCalledWith(expect.objectContaining({
+            type: 'uploaded', imageOrigin: 'full_visualization', imageOriginLocked: true,
+        }));
     });
 });

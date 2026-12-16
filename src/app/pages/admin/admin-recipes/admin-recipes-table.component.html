@@ -124,6 +124,11 @@
                             (click)="onVisitsClick(row, $event)">
                             Wejścia
                         </button>
+                        <button mat-stroked-button type="button"
+                            [attr.aria-label]="'Klasyfikacja zdjęcia przepisu ' + row.name"
+                            (click)="onImageOriginClick(row, $event)">
+                            Klasyfikacja zdjęcia
+                        </button>
                     </div>
                 </td>
             </ng-container>

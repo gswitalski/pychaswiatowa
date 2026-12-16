@@ -39,6 +39,8 @@ import {
     UpdateAdminCookbookFieldResponseDto,
     UpdateAdminCookbookColorCommand,
     UpdateAdminCookbookColorResponseDto,
+    AdminRecipeImageOriginCommand,
+    AdminRecipeImageOriginResponseDto,
 } from '../../../../shared/contracts/types';
 
 @Injectable({
@@ -141,6 +143,17 @@ export class AdminApiService {
 
                 return response.data;
             })
+        );
+    }
+
+    setRecipeImageOrigin(
+        recipeId: number,
+        origin: AdminRecipeImageOriginCommand['image_origin'],
+    ): Observable<AdminRecipeImageOriginResponseDto> {
+        return this.invokeAdmin<AdminRecipeImageOriginResponseDto>(
+            `admin/recipes/${recipeId}/image-origin`,
+            { method: 'PATCH', body: { image_origin: origin } },
+            'Nie udało się zmienić klasyfikacji zdjęcia.',
         );
     }
 

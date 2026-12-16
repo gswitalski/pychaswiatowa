@@ -74,4 +74,26 @@ describe('AiRecipeImagePreviewDialogComponent', () => {
         expect(component.isCooldownActive()).toBe(false);
         expect(component.cooldownRemainingSeconds()).toBe(0);
     });
+
+    it.each(['recipe_only', 'with_reference'] as const)(
+        'scen. 3: akceptuje wygenerowany obraz w trybie %s bez dodatkowego wyboru',
+        (mode) => {
+            const fixture = TestBed.createComponent(AiRecipeImagePreviewDialogComponent);
+            const component = fixture.componentInstance;
+            component.setSuccess('data:image/webp;base64,AAAA', mode);
+            component.onApply();
+            expect(component.resolvedMode()).toBe(mode);
+            expect(mockDialogRef.close).toHaveBeenCalledWith({ action: 'applied' });
+        },
+    );
+
+    it('scen. 10: odrzucenie czyści podgląd bez wywołań kredytów', () => {
+        const fixture = TestBed.createComponent(AiRecipeImagePreviewDialogComponent);
+        const component = fixture.componentInstance;
+        component.setSuccess('data:image/webp;base64,AAAA', 'recipe_only');
+        component.onClearPreview();
+        expect(component.state()).toBe('initial');
+        expect(component.imageDataUrl()).toBeNull();
+        expect(mockDialogRef.close).not.toHaveBeenCalled();
+    });
 });

@@ -151,3 +151,46 @@ describe('RecipesService.createAiRecipeVariant', () => {
         ).rejects.toMatchObject({ message: `error-${status}`, status });
     });
 });
+
+describe('RecipesService PS-157 image origin', () => {
+    let invoke: ReturnType<typeof vi.fn>;
+    let getSession: ReturnType<typeof vi.fn>;
+    beforeEach(() => {
+        invoke = vi.fn();
+        getSession = vi.fn().mockResolvedValue({ data: { session: { access_token: 'token' } } });
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [{ provide: SupabaseService, useValue: { functions: { invoke }, auth: { getSession } } }],
+        });
+    });
+
+    it('scen. 1/2/6: wysyła origin i source w multipart uploadu', async () => {
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({ id: 7, image_path: 'new.webp', image_origin: 'photography', image_origin_locked: false }),
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        const service = TestBed.inject(RecipesService);
+        await expect(firstValueFrom(service.uploadRecipeImage(7, new File(['x'], 'x.webp'), {
+            origin: 'photography', source: 'manual',
+        }))).resolves.toMatchObject({ image_origin: 'photography' });
+        const body = fetchMock.mock.calls[0][0] as string;
+        expect(body).toContain('/recipes/7/image');
+        const formData = fetchMock.mock.calls[0][1].body as FormData;
+        expect(formData.get('origin')).toBe('photography');
+        expect(formData.get('source')).toBe('manual');
+        vi.unstubAllGlobals();
+    });
+
+    it('scen. 11: wywołuje restore i mapuje błąd 409', async () => {
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ image_path: null, image_origin: null, image_origin_locked: false }) })
+            .mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ message: 'Nie można już cofnąć tej operacji' }) });
+        vi.stubGlobal('fetch', fetchMock);
+        const service = TestBed.inject(RecipesService);
+        await expect(firstValueFrom(service.restoreRecipeImage(7))).resolves.toMatchObject({ image_path: null });
+        await expect(firstValueFrom(service.restoreRecipeImage(7))).rejects.toMatchObject({ status: 409 });
+        expect(fetchMock.mock.calls[0][0]).toContain('/recipes/7/image/restore');
+        vi.unstubAllGlobals();
+    });
+});

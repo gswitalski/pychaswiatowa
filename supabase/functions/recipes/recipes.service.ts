@@ -183,9 +183,23 @@ export interface TagDto {
  */
 export interface UploadRecipeImageResponseDto {
     id: number;
-    image_path: string;
+    image_path: string | null;
+    image_origin: RecipeImageOrigin | null;
+    image_origin_locked: boolean;
     image_url?: string;
 }
+
+export interface RestoreRecipeImageResponseDto {
+    id: number;
+    image_path: string | null;
+    image_origin: RecipeImageOrigin | null;
+    image_origin_locked: boolean;
+}
+
+export type RecipeImageOrigin =
+    | 'photography'
+    | 'significant_modification'
+    | 'full_visualization';
 
 /**
  * Status of the normalized ingredients generation process.
@@ -203,6 +217,8 @@ export interface RecipeDetailDto {
     name: string;
     description: string | null;
     image_path: string | null;
+    image_origin: RecipeImageOrigin | null;
+    image_origin_locked: boolean;
     created_at: string;
     updated_at: string;
     category_name: string | null;
@@ -297,7 +313,7 @@ const RECIPE_LIST_SELECT_COLUMNS = 'id, name, image_path, created_at, visibility
 
 /** Columns to select for recipe detail queries. */
 const RECIPE_DETAIL_SELECT_COLUMNS =
-    'id, user_id, category_id, name, description, image_path, created_at, updated_at, category_name, visibility, ingredients, steps, tips, tags, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer, normalized_ingredients_status, normalized_ingredients_updated_at, ratings_count, average_rating';
+    'id, user_id, category_id, name, description, image_path, image_origin, image_origin_locked, created_at, updated_at, category_name, visibility, ingredients, steps, tips, tags, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer, normalized_ingredients_status, normalized_ingredients_updated_at, ratings_count, average_rating';
 
 /** Allowed sort fields to prevent SQL injection. */
 const ALLOWED_SORT_FIELDS = ['name', 'created_at', 'updated_at'];
@@ -1054,11 +1070,12 @@ export async function getRecipeById(
     }
 
     // The detail view is read with service role so rating aggregates include all votes.
-    const { data, error } = await serviceClient
+    const { data: rawData, error } = await serviceClient
         .from('recipe_details')
-        .select(RECIPE_DETAIL_SELECT_COLUMNS)
+        .select(RECIPE_DETAIL_SELECT_COLUMNS as any)
         .eq('id', targetId)
         .single();
+    const data = rawData as unknown as ({ name: string; user_id: string } & Record<string, unknown>) | null;
 
     // Happy path: RLS allowed access
     if (data && !error) {
@@ -1146,11 +1163,12 @@ export async function getRecipeById(
             recipeId: id,
         });
 
-        const { data: publicRecipe, error: publicError } = await serviceClient
+        const { data: rawPublicRecipe, error: publicError } = await serviceClient
             .from('recipe_details')
-            .select(RECIPE_DETAIL_SELECT_COLUMNS)
+            .select(RECIPE_DETAIL_SELECT_COLUMNS as any)
             .eq('id', targetId)
             .single();
+        const publicRecipe = rawPublicRecipe as unknown as ({ name: string; user_id: string } & Record<string, unknown>) | null;
 
         if (publicError || !publicRecipe) {
             logger.error('Failed to fetch PUBLIC recipe details', {
@@ -1221,6 +1239,8 @@ export function mapToRecipeDetailDto(
         name: data.name!,
         description: data.description,
         image_path: data.image_path,
+        image_origin: data.image_origin ?? null,
+        image_origin_locked: Boolean(data.image_origin_locked),
         created_at: data.created_at!,
         updated_at: data.updated_at!,
         category_name: data.category_name,
@@ -1293,6 +1313,7 @@ export interface UpdateRecipeInput {
     tags?: string[];
     visibility?: RecipeVisibility;
     image_path?: string | null;
+    image_origin?: RecipeImageOrigin | null;
     servings?: number | null;
     is_termorobot?: boolean;
     prep_time_minutes?: number | null;
@@ -1311,6 +1332,8 @@ export interface UploadRecipeImageInput {
     recipeId: number;
     userId: string;
     file: File;
+    origin: RecipeImageOrigin;
+    source: 'manual' | 'generator';
 }
 
 /**
@@ -1703,6 +1726,8 @@ export async function updateRecipe(
             p_update_tips: updateTips,
             p_is_air_fryer: input.is_air_fryer ?? null,
             p_update_is_air_fryer: updateIsAirFryer,
+            p_image_origin: input.image_origin ?? null,
+            p_update_image_origin: input.image_origin !== undefined,
         } as UpdateRecipeWithTagsRpcArgs,
     );
 
@@ -1736,6 +1761,10 @@ export async function updateRecipe(
                 'VALIDATION_ERROR',
                 rpcError.message || 'Validation error occurred'
             );
+        }
+
+        if (rpcError.code === 'P0009') {
+            throw new ApplicationError('CONFLICT', rpcError.message || 'Recipe image origin is locked');
         }
 
         throw new ApplicationError('INTERNAL_ERROR', 'Failed to update recipe');
@@ -2054,7 +2083,7 @@ export async function uploadRecipeImage(
     client: TypedSupabaseClient,
     input: UploadRecipeImageInput
 ): Promise<UploadRecipeImageResponseDto> {
-    const { recipeId, userId, file } = input;
+    const { recipeId, userId, file, origin, source } = input;
 
     logger.info('Starting recipe image upload', {
         recipeId,
@@ -2068,7 +2097,7 @@ export async function uploadRecipeImage(
     // Fetch current image_path to enable cleanup of old file
     const { data: recipe, error: fetchError } = await client
         .from('recipes')
-        .select('id, image_path')
+        .select('id, image_path, image_origin, image_origin_locked')
         .eq('id', recipeId)
         .eq('user_id', userId)
         .is('deleted_at', null)
@@ -2096,6 +2125,21 @@ export async function uploadRecipeImage(
     }
 
     const oldImagePath = recipe.image_path;
+
+    if (source === 'manual' && !origin) {
+        throw new ApplicationError('VALIDATION_ERROR', 'Image origin is required');
+    }
+
+    const effectiveOrigin: RecipeImageOrigin =
+        source === 'generator' ? 'full_visualization' : origin;
+    const snapshotClient = createServiceRoleClient();
+    const { error: snapshotError } = await snapshotClient.rpc('save_recipe_image_snapshot', {
+        p_recipe_id: recipeId,
+        p_user_id: userId,
+    });
+    if (snapshotError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to save image snapshot');
+    }
 
     logger.info('Recipe verified, proceeding with upload', {
         recipeId,
@@ -2139,9 +2183,13 @@ export async function uploadRecipeImage(
     });
 
     // Step 4: Update recipes.image_path in database
-    const { data: updatedRecipe, error: updateError } = await createServiceRoleClient()
+    const { data: updatedRecipe, error: updateError } = await snapshotClient
         .from('recipes')
-        .update({ image_path: storagePath })
+        .update({
+            image_path: storagePath,
+            image_origin: effectiveOrigin,
+            image_origin_locked: source === 'generator',
+        })
         .eq('id', recipeId)
         .eq('user_id', userId)
         .is('deleted_at', null)
@@ -2183,29 +2231,8 @@ export async function uploadRecipeImage(
         newImagePath: storagePath,
     });
 
-    // Step 5: Best-effort deletion of old image (if it existed)
-    if (oldImagePath) {
-        logger.info('Attempting to delete old image', {
-            oldImagePath,
-        });
-
-        const { error: deleteOldError } = await client.storage
-            .from('recipe-images')
-            .remove([oldImagePath]);
-
-        if (deleteOldError) {
-            logger.warn('Failed to delete old image (non-critical)', {
-                oldImagePath,
-                errorMessage: deleteOldError.message,
-            });
-        } else {
-            logger.info('Old image deleted successfully', {
-                oldImagePath,
-            });
-        }
-    }
-
-    // Step 6: Generate public URL for the image (optional)
+    // The old file is retained until the snapshot expires or is restored.
+    // Step 5: Generate public URL for the image (optional)
     // Note: This assumes bucket is configured as public.
     // For private buckets, use createSignedUrl() instead.
     const { data: publicUrlData } = client.storage
@@ -2223,6 +2250,8 @@ export async function uploadRecipeImage(
     return {
         id: recipeId,
         image_path: storagePath,
+        image_origin: effectiveOrigin,
+        image_origin_locked: source === 'generator',
         image_url: imageUrl,
     };
 }
@@ -2256,7 +2285,7 @@ export async function deleteRecipeImage(
     // Step 1: Fetch current image_path to verify recipe exists and get path for cleanup
     const { data: recipe, error: fetchError } = await client
         .from('recipes')
-        .select('id, image_path')
+        .select('id, image_path, image_origin, image_origin_locked')
         .eq('id', recipeId)
         .eq('user_id', userId)
         .is('deleted_at', null)
@@ -2285,6 +2314,15 @@ export async function deleteRecipeImage(
 
     const oldImagePath = recipe.image_path;
 
+    const snapshotClient = createServiceRoleClient();
+    const { error: snapshotError } = await snapshotClient.rpc('save_recipe_image_snapshot', {
+        p_recipe_id: recipeId,
+        p_user_id: userId,
+    });
+    if (snapshotError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to save image snapshot');
+    }
+
     // Step 2: If image_path is already NULL, operation is idempotent - return success
     if (!oldImagePath) {
         logger.info('Recipe image_path already NULL, operation is idempotent', {
@@ -2299,9 +2337,13 @@ export async function deleteRecipeImage(
     });
 
     // Step 3: Update recipes.image_path to NULL in database
-    const { data: updatedRecipe, error: updateError } = await createServiceRoleClient()
+    const { data: updatedRecipe, error: updateError } = await snapshotClient
         .from('recipes')
-        .update({ image_path: null })
+        .update({
+            image_path: null,
+            image_origin: null,
+            image_origin_locked: false,
+        })
         .eq('id', recipeId)
         .eq('user_id', userId)
         .is('deleted_at', null)
@@ -2348,6 +2390,33 @@ export async function deleteRecipeImage(
     logger.info('Recipe image deletion completed successfully', {
         recipeId,
     });
+}
+
+export async function restoreRecipeImage(
+    client: TypedSupabaseClient,
+    params: DeleteRecipeImageParams,
+): Promise<RestoreRecipeImageResponseDto> {
+    const serviceClient = createServiceRoleClient();
+    const { data, error } = await serviceClient.rpc('restore_recipe_image', {
+        p_recipe_id: params.recipeId,
+        p_user_id: params.userId,
+    });
+    if (error) {
+        if (error.code === 'P0002') {
+            throw new ApplicationError('NOT_FOUND', 'Recipe not found');
+        }
+        if (error.code === 'P0009') {
+            throw new ApplicationError('CONFLICT', 'No restorable image snapshot');
+        }
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to restore recipe image');
+    }
+    const restored = data as unknown as {
+        id: number;
+        image_path: string | null;
+        image_origin: RecipeImageOrigin | null;
+        image_origin_locked: boolean;
+    };
+    return restored;
 }
 
 /**

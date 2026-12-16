@@ -27,6 +27,7 @@ import {
     SetAdminCookbookAiCoverResponseDto,
     GenerateAdminCookbookTextResponseDto,
     UpdateAdminCookbookTextsResponseDto,
+    AdminRecipeImageOriginResponseDto,
 } from '../../../../shared/contracts/types';
 
 interface MockSupabaseService {
@@ -723,5 +724,27 @@ describe('AdminApiService', () => {
                 )
             ).rejects.toThrow('Nie udało się zaktualizować roli użytkownika');
         });
+    });
+});
+
+describe('AdminApiService PS-157 image origin', () => {
+    it('scen. 7/8: wysyła PATCH klasyfikacji zdjęcia i propaguje konflikt', async () => {
+        const invoke = vi.fn().mockResolvedValue({
+            data: { recipe_id: 7, image_origin: 'full_visualization', image_origin_locked: true } satisfies AdminRecipeImageOriginResponseDto,
+            error: null,
+        });
+        TestBed.resetTestingModule();
+        await TestBed.configureTestingModule({
+            providers: [AdminApiService, { provide: SupabaseService, useValue: { functions: { invoke } } }],
+        }).compileComponents();
+        const service = TestBed.inject(AdminApiService);
+        await expect(firstValueFrom(service.setRecipeImageOrigin(7, 'full_visualization'))).resolves.toMatchObject({
+            recipe_id: 7,
+        });
+        expect(invoke).toHaveBeenCalledWith('admin/recipes/7/image-origin', {
+            method: 'PATCH', body: { image_origin: 'full_visualization' },
+        });
+        invoke.mockResolvedValue({ data: null, error: { message: 'Conflict', status: 409 } });
+        await expect(firstValueFrom(service.setRecipeImageOrigin(7, 'photography'))).rejects.toMatchObject({ status: 409 });
     });
 });

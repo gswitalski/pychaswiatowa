@@ -1,11 +1,13 @@
-import { handleError } from "../_shared/errors.ts";
+import { ApplicationError, handleError } from "../_shared/errors.ts";
 import { logger } from "../_shared/logger.ts";
+import { z } from "npm:zod@3.22.4";
 import { requireAdminContext } from "./admin-auth.ts";
 import {
     getAdminRecipeIngredients,
     getAdminRecipes,
     getAdminRecipeDetailVisits,
     normalizeAdminRecipeIngredients,
+    classifyAdminRecipeImageOrigin,
 } from "./admin-recipes.service.ts";
 import {
     validateAdminRecipeId,
@@ -19,6 +21,7 @@ export interface AdminRecipesHandlerDeps {
     getRecipeIngredients?: typeof getAdminRecipeIngredients;
     getRecipeDetailVisits?: typeof getAdminRecipeDetailVisits;
     normalizeRecipeIngredients?: typeof normalizeAdminRecipeIngredients;
+    classifyRecipeImageOrigin?: typeof classifyAdminRecipeImageOrigin;
 }
 
 const defaultDeps: AdminRecipesHandlerDeps = {
@@ -27,6 +30,7 @@ const defaultDeps: AdminRecipesHandlerDeps = {
     getRecipeIngredients: getAdminRecipeIngredients,
     getRecipeDetailVisits: getAdminRecipeDetailVisits,
     normalizeRecipeIngredients: normalizeAdminRecipeIngredients,
+    classifyRecipeImageOrigin: classifyAdminRecipeImageOrigin,
 };
 
 function createSuccessResponse<T>(data: T): Response {
@@ -34,6 +38,42 @@ function createSuccessResponse<T>(data: T): Response {
         status: 200,
         headers: { "Content-Type": "application/json" },
     });
+}
+
+const imageOriginBodySchema = z.object({
+    image_origin: z.enum([
+        "photography",
+        "significant_modification",
+        "full_visualization",
+    ]),
+}).strict();
+
+export async function handlePatchAdminRecipeImageOrigin(
+    req: Request,
+    rawRecipeId: string,
+    deps: AdminRecipesHandlerDeps = defaultDeps,
+): Promise<Response> {
+    try {
+        await deps.requireAdmin(req);
+        const recipeId = validateAdminRecipeId(rawRecipeId);
+        const body = await req.json().catch(() => {
+            throw new ApplicationError("VALIDATION_ERROR", "Invalid JSON");
+        });
+        const parsed = imageOriginBodySchema.safeParse(body);
+        if (!parsed.success) {
+            return new Response(JSON.stringify({
+                code: "VALIDATION_ERROR",
+                message: "Invalid image origin",
+            }), { status: 400, headers: { "Content-Type": "application/json" } });
+        }
+        const classify = deps.classifyRecipeImageOrigin ?? classifyAdminRecipeImageOrigin;
+        return createSuccessResponse(await classify({
+            recipeId,
+            imageOrigin: parsed.data.image_origin,
+        }));
+    } catch (error) {
+        return handleError(error);
+    }
 }
 
 export async function handleGetAdminRecipeDetailVisits(

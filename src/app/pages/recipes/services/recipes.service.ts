@@ -455,9 +455,10 @@ export class RecipesService {
      */
     uploadRecipeImage(
         recipeId: number,
-        file: File
+        file: File,
+        options: { origin?: import('../../../../../shared/contracts/types').RecipeImageOrigin; source?: 'manual' | 'generator' } = {},
     ): Observable<UploadRecipeImageResponseDto> {
-        return from(this.performUploadRecipeImage(recipeId, file));
+        return from(this.performUploadRecipeImage(recipeId, file, options));
     }
 
     /**
@@ -467,9 +468,14 @@ export class RecipesService {
         return from(this.performDeleteRecipeImage(recipeId));
     }
 
+    restoreRecipeImage(recipeId: number): Observable<import('../../../../../shared/contracts/types').RestoreRecipeImageResponseDto> {
+        return from(this.performRestoreRecipeImage(recipeId));
+    }
+
     private async performUploadRecipeImage(
         recipeId: number,
-        file: File
+        file: File,
+        options: { origin?: import('../../../../../shared/contracts/types').RecipeImageOrigin; source?: 'manual' | 'generator' } = {},
     ): Promise<UploadRecipeImageResponseDto> {
         const {
             data: { session },
@@ -481,6 +487,8 @@ export class RecipesService {
 
         const formData = new FormData();
         formData.append('file', file);
+        if (options.origin) formData.append('origin', options.origin);
+        if (options.source) formData.append('source', options.source);
 
         const functionUrl = `${environment.supabase.url}/functions/v1/recipes/${recipeId}/image`;
 
@@ -512,6 +520,25 @@ export class RecipesService {
                     : 'Nie udało się przesłać zdjęcia'
             );
         }
+    }
+
+    private async performRestoreRecipeImage(
+        recipeId: number,
+    ): Promise<import('../../../../../shared/contracts/types').RestoreRecipeImageResponseDto> {
+        const { data: { session } } = await this.supabase.auth.getSession();
+        if (!session) throw new Error('Brak sesji użytkownika');
+        const functionUrl = `${environment.supabase.url}/functions/v1/recipes/${recipeId}/image/restore`;
+        const response = await fetch(functionUrl, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({ message: 'Nie można już cofnąć tej operacji' }));
+            const error = new Error(errorData.message || 'Nie można już cofnąć tej operacji') as Error & { status?: number };
+            error.status = response.status;
+            throw error;
+        }
+        return response.json();
     }
 
     private async performDeleteRecipeImage(recipeId: number): Promise<void> {

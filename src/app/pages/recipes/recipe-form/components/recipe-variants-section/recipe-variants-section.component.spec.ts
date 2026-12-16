@@ -191,6 +191,32 @@ describe('RecipeVariantsSectionComponent', () => {
         expect(rows[1].querySelector('.thumbnail-placeholder')).toBeTruthy();
     });
 
+    it('scen. 9: zachowuje metadane obrazu wariantu po odświeżeniu listy', () => {
+        const source = { ...variant(1, 'Wizualizacja'), image_path: 'images/locked.webp' };
+        meApi.getMe.mockReturnValue(of({
+            features: { recipe_variants: { enabled: true, mode: 'admin' } },
+        }));
+        recipes.getRecipeVariants.mockReturnValue(of([source, variant(2, 'Drugi')]));
+        fixture = TestBed.createComponent(RecipeVariantsSectionComponent);
+        fixture.componentRef.setInput('recipeId', 7);
+        fixture.componentRef.setInput('editingRecipeId', 1);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.variants()[0].image_path).toBe('images/locked.webp');
+        expect(getPublicUrl).toHaveBeenCalledWith('images/locked.webp');
+    });
+
+    it('scen. 10: przyjęcie wariantu nie wywołuje operacji kredytowych', () => {
+        meApi.getMe.mockReturnValue(of({
+            features: { recipe_variants: { enabled: true, mode: 'admin' } },
+        }));
+        recipes.getRecipeVariants.mockReturnValue(of([variant(1, 'Klasyczny')]));
+        fixture = TestBed.createComponent(RecipeVariantsSectionComponent);
+        fixture.componentRef.setInput('recipeId', 7);
+        fixture.componentRef.setInput('editingRecipeId', 1);
+        fixture.detectChanges();
+        expect(recipes.getRecipeUsage).not.toHaveBeenCalled();
+    });
+
     it('nie usuwa wariantu, gdy dialog zostanie anulowany', () => {
         const variants = [variant(1, 'Klasyczny'), variant(2, 'Ostry')];
         meApi.getMe.mockReturnValue(of({
