@@ -309,7 +309,7 @@ describe('RecipeCardComponent', () => {
             .injector.get(MatTooltip);
 
         expect(label).toBeTruthy();
-        expect(label?.querySelector('img')?.getAttribute('src')).toBe('/icons/eu-ai-label.svg');
+        expect(label?.querySelector('img')?.getAttribute('src')).toBe('/icons/ai-label.svg');
         expect(label?.textContent).not.toContain(sentence);
         expect(tooltip.message).toBe(sentence);
         expect(element.querySelector('.recipe-card-link')?.getAttribute('aria-label')).toContain(sentence);

@@ -7,7 +7,7 @@ import { RecipeImageOrigin } from '../../../../../shared/contracts/types';
     template: `
         @if (label(); as text) {
             <span class="recipe-image-ai-label" [attr.aria-label]="iconOnly() ? null : text">
-                <img src="/icons/eu-ai-label.svg" alt="" aria-hidden="true" />
+                <img src="/icons/ai-label.svg" alt="" aria-hidden="true" />
                 @if (!iconOnly()) {
                     <span>{{ text }}</span>
                 }
