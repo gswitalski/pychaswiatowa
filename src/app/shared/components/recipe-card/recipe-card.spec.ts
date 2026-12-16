@@ -289,4 +289,29 @@ describe('RecipeCardComponent', () => {
         ).find((item) => item.textContent?.includes('Okładka kolekcji'));
         expect(coverItem?.hasAttribute('disabled')).toBe(true);
     });
+
+    it('kładzie samą ikonę AI na zdjęciu, a napis zostawia w tooltipie i nazwie karty', () => {
+        fixture.componentRef.setInput('recipe', {
+            id: 42,
+            name: 'Risotto z cukinią',
+            imageUrl: 'https://example.com/risotto.jpg',
+            imageOrigin: 'full_visualization',
+        });
+        fixture.detectChanges();
+
+        const element = fixture.nativeElement as HTMLElement;
+        const imageContainer = element.querySelector('.card-image-container');
+        const label = imageContainer?.querySelector('pych-recipe-image-ai-label');
+        const sentence = 'Wizualizacja potrawy wygenerowana przez AI';
+
+        const tooltip = fixture.debugElement
+            .query(By.css('pych-recipe-image-ai-label'))
+            .injector.get(MatTooltip);
+
+        expect(label).toBeTruthy();
+        expect(label?.querySelector('img')?.getAttribute('src')).toBe('/icons/eu-ai-label.svg');
+        expect(label?.textContent).not.toContain(sentence);
+        expect(tooltip.message).toBe(sentence);
+        expect(element.querySelector('.recipe-card-link')?.getAttribute('aria-label')).toContain(sentence);
+    });
 });

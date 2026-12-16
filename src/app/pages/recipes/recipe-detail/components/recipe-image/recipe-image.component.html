@@ -6,7 +6,6 @@
             class="recipe-image"
             (error)="onImageError()"
         />
-        <pych-recipe-image-ai-label [origin]="imageOrigin()" />
     } @else {
         <div class="placeholder-image">
             <mat-icon>restaurant</mat-icon>
@@ -14,4 +13,10 @@
         </div>
     }
 </div>
+@if (
+    fullImageUrl()
+    && (imageOrigin() === 'full_visualization' || imageOrigin() === 'significant_modification')
+) {
+    <pych-recipe-image-ai-label [origin]="imageOrigin()" />
+}
 

@@ -11,7 +11,14 @@
                     [alt]="recipe().name"
                     (error)="onImageError()"
                     class="card-image" />
-                <pych-recipe-image-ai-label [origin]="recipe().imageOrigin ?? null" />
+                @if (imageOriginLabel(); as originLabel) {
+                    <pych-recipe-image-ai-label
+                        class="card-ai-icon"
+                        [origin]="recipe().imageOrigin ?? null"
+                        [iconOnly]="true"
+                        [matTooltip]="originLabel"
+                        matTooltipPosition="above" />
+                }
             } @else {
             <div class="card-image-placeholder">
                 <mat-icon>restaurant_menu</mat-icon>

@@ -6,9 +6,11 @@ import { RecipeImageOrigin } from '../../../../../shared/contracts/types';
     standalone: true,
     template: `
         @if (label(); as text) {
-            <span class="recipe-image-ai-label" [attr.aria-label]="text">
+            <span class="recipe-image-ai-label" [attr.aria-label]="iconOnly() ? null : text">
                 <img src="/icons/eu-ai-label.svg" alt="" aria-hidden="true" />
-                <span>{{ text }}</span>
+                @if (!iconOnly()) {
+                    <span>{{ text }}</span>
+                }
             </span>
         }
     `,
@@ -19,7 +21,7 @@ import { RecipeImageOrigin } from '../../../../../shared/contracts/types';
 
         .recipe-image-ai-label {
             display: inline-flex;
-            align-items: flex-start;
+            align-items: center;
             gap: 0.35rem;
             max-width: 100%;
             color: var(--mat-sys-on-surface-variant);
@@ -29,9 +31,9 @@ import { RecipeImageOrigin } from '../../../../../shared/contracts/types';
         }
 
         .recipe-image-ai-label img {
-            width: 1rem;
-            height: 1rem;
-            flex: 0 0 1rem;
+            height: 1.5rem;
+            width: auto;
+            flex: 0 0 auto;
             object-fit: contain;
         }
     `,
@@ -39,6 +41,7 @@ import { RecipeImageOrigin } from '../../../../../shared/contracts/types';
 })
 export class RecipeImageAiLabelComponent {
     readonly origin = input<RecipeImageOrigin | null>(null);
+    readonly iconOnly = input(false);
 
     readonly label = computed(() => {
         switch (this.origin()) {

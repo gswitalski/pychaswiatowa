@@ -8,13 +8,8 @@
 }
 
 pych-recipe-image-ai-label {
-    position: absolute;
-    right: 12px;
-    bottom: 12px;
-    left: 12px;
-    padding: 4px 6px;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--mat-sys-surface) 92%, transparent);
+    display: block;
+    margin-top: 0.75rem;
 }
 
 .recipe-image {
