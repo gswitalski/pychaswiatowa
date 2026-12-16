@@ -18,6 +18,7 @@ import {
     deleteRecipe,
     uploadRecipeImage,
     deleteRecipeImage,
+    restoreRecipeImage,
     getRecipesFeed,
     setRecipeCollections,
     getRecipeNormalizedIngredients,
@@ -36,6 +37,7 @@ import {
     SetRecipeRatingInput,
     setRecipeNote,
     SetRecipeNoteInput,
+    type RecipeImageOrigin,
 } from './recipes.service.ts';
 import {
     listRecipeVariants,
@@ -74,6 +76,11 @@ const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
 
 /** Allowed MIME types for recipe images. */
 const ALLOWED_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+export const imageOriginSchema = z.enum([
+    'photography',
+    'significant_modification',
+    'full_visualization',
+]);
 
 /**
  * Schema for validating POST /recipes request body.
@@ -318,6 +325,7 @@ const updateRecipeSchema = z
             })
             .nullable()
             .optional(),
+        image_origin: imageOriginSchema.nullable().optional(),
         is_termorobot: z
             .boolean({
                 invalid_type_error: 'is_termorobot must be a boolean',
@@ -1084,6 +1092,7 @@ export async function handleUpdateRecipe(
             tags: validatedData.tags,
             visibility: validatedData.visibility,
             image_path: validatedData.image_path,
+            image_origin: validatedData.image_origin,
             servings: validatedData.servings,
             is_termorobot: validatedData.is_termorobot,
             prep_time_minutes: validatedData.prep_time_minutes,
@@ -1528,6 +1537,19 @@ export async function handleUploadRecipeImage(
             );
         }
 
+        const sourceValue = formData.get('source');
+        if (sourceValue !== null && sourceValue !== 'manual' && sourceValue !== 'generator') {
+            throw new ApplicationError('VALIDATION_ERROR', 'Invalid image source');
+        }
+        const source = sourceValue === 'generator' ? 'generator' : 'manual';
+        const originValue = formData.get('origin');
+        const origin = imageOriginSchema.safeParse(originValue).success
+            ? originValue as RecipeImageOrigin
+            : null;
+        if (source === 'manual' && !origin) {
+            throw new ApplicationError('VALIDATION_ERROR', 'Image origin is required');
+        }
+
         // Validate file MIME type
         if (!ALLOWED_IMAGE_MIME_TYPES.includes(file.type)) {
             logger.warn('Invalid file MIME type', {
@@ -1565,6 +1587,8 @@ export async function handleUploadRecipeImage(
                 recipeId,
                 userId: user.id,
                 file,
+                origin: origin ?? 'full_visualization',
+                source,
             }
         );
 
@@ -1734,6 +1758,22 @@ export async function handleDeleteRecipeImage(
         return new Response(null, {
             status: 204,
         });
+    } catch (error) {
+        return handleError(error);
+    }
+}
+
+export async function handleRestoreRecipeImage(
+    req: Request,
+    recipeIdParam: string,
+): Promise<Response> {
+    try {
+        const recipeId = parseAndValidateRecipeId(recipeIdParam);
+        const { client, user } = await getAuthenticatedContext(req);
+        return createSuccessResponse(await restoreRecipeImage(client, {
+            recipeId,
+            userId: user.id,
+        }));
     } catch (error) {
         return handleError(error);
     }
@@ -2249,6 +2289,7 @@ export async function recipesRouter(req: Request): Promise<Response> {
 
     // Check for /recipes/{id}/image path (must be checked before extracting simple recipe ID)
     const imageRecipeId = extractRecipeIdFromImagePath(url);
+    const restoreImageRecipeId = url.pathname.match(/\/recipes\/([^/]+)\/image\/restore\/?$/)?.[1] ?? null;
 
     // Extract recipe ID from path (if present and not import/feed path)
     const recipeId = (isImport || isFeed || isRecentlyVisited) ? null : extractRecipeIdFromPath(url);
@@ -2418,6 +2459,9 @@ export async function recipesRouter(req: Request): Promise<Response> {
         }
 
         // Handle POST /recipes/{id}/image (most specific path, check after refresh)
+        if (restoreImageRecipeId) {
+            return handleRestoreRecipeImage(req, restoreImageRecipeId);
+        }
         if (imageRecipeId) {
             return handleUploadRecipeImage(req, imageRecipeId);
         }

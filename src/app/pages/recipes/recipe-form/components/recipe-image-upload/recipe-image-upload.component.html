@@ -91,10 +91,30 @@
 
     <!-- Error message -->
     @if (error() && !isUploading) {
-        <div class="upload-error">
+        <div class="upload-error" role="alert">
             <mat-icon>error</mat-icon>
             <span>{{ error() }}</span>
         </div>
+    }
+
+    @if (hasImage && !imageOriginLocked() && !isUploading) {
+        <fieldset class="image-origin-choice" aria-describedby="image-origin-help">
+            <legend>Pochodzenie zdjęcia</legend>
+            <p id="image-origin-help">Wybierz pochodzenie przed zapisaniem zdjęcia.</p>
+            @for (option of originOptions; track option.value) {
+                <button
+                    mat-stroked-button
+                    type="button"
+                    [class.image-origin-choice__selected]="selectedOrigin() === option.value || (!selectedOrigin() && imageOrigin() === option.value)"
+                    [attr.aria-pressed]="selectedOrigin() === option.value || (!selectedOrigin() && imageOrigin() === option.value)"
+                    [disabled]="disabled"
+                    (click)="onOriginSelected(option.value)"
+                >
+                    <span>{{ option.label }}</span>
+                    <small>{{ option.description }}</small>
+                </button>
+            }
+        </fieldset>
     }
 
     <!-- Change image button (when in success state) -->

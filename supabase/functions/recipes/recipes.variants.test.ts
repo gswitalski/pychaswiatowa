@@ -176,5 +176,9 @@ Deno.test('warianty: wariant AI kopiuje zdjęcie przepisu źródłowego', async 
     assertEquals(copies[0].from, sourcePath);
     assertEquals(copies[0].to.startsWith(`${USER_ID}/12/cover_`), true);
     assertEquals(copies[0].to.endsWith('.webp'), true);
-    assertEquals(updates, [{ image_path: copies[0].to }]);
+    assertEquals(updates, [{
+        image_path: copies[0].to,
+        image_origin: null,
+        image_origin_locked: false,
+    }]);
 });

@@ -137,6 +137,11 @@ export type RecipeCuisine =
  */
 export type RecipeDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
 
+export type RecipeImageOrigin =
+    | 'photography'
+    | 'significant_modification'
+    | 'full_visualization';
+
 /**
  * DTO for an item on the recipe list.
  * Contains a minimal set of fields for display.
@@ -145,6 +150,8 @@ export type RecipeListItemDto = Pick<
     Recipe,
     'id' | 'name' | 'image_path' | 'created_at'
 > & {
+    image_origin?: RecipeImageOrigin | null;
+    image_origin_locked?: boolean;
     /** Variant metadata is returned only when recipe grouping is enabled. */
     variant_name?: string | null;
     active_variant_count?: number;
@@ -201,7 +208,9 @@ export interface PublicRecipeListItemDto {
     id: number;
     name: string;
     description: string | null;
-    image_path: string | null;
+    image_path: string;
+    image_origin?: RecipeImageOrigin | null;
+    image_origin_locked?: boolean;
     visibility: RecipeVisibility;
     is_owner: boolean;
     category: CategoryDto | null;
@@ -508,6 +517,7 @@ export type CreateRecipeCommand = Pick<
 export type UpdateRecipeCommand = Partial<CreateRecipeCommand> & {
     /** URL or storage path to recipe image (nullable). */
     image_path?: string | null;
+    image_origin?: RecipeImageOrigin | null;
 };
 
 export interface RecipeVariantSummaryDto {
@@ -596,8 +606,30 @@ export interface UploadRecipeImageResponseDto {
     id: number;
     /** Storage path of the uploaded image (e.g., "recipe-images/userId/recipeId/cover_timestamp.webp"). */
     image_path: string;
+    image_origin: RecipeImageOrigin | null;
+    image_origin_locked: boolean;
     /** Optional public URL for immediate display (may be null for private buckets). */
     image_url?: string;
+}
+
+export interface UploadRecipeImageRequestDto {
+    origin?: RecipeImageOrigin;
+    source?: 'manual' | 'generator';
+}
+
+export interface RestoreRecipeImageResponseDto
+    extends Omit<UploadRecipeImageResponseDto, 'image_path'> {
+    image_path: string | null;
+}
+
+export interface AdminRecipeImageOriginCommand {
+    image_origin: RecipeImageOrigin;
+}
+
+export interface AdminRecipeImageOriginResponseDto {
+    recipe_id: number;
+    image_origin: RecipeImageOrigin;
+    image_origin_locked: boolean;
 }
 
 // #endregion

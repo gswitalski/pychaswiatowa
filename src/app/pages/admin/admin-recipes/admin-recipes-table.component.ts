@@ -65,6 +65,7 @@ export class AdminRecipesTableComponent {
     readonly clearFilters = output<void>();
     readonly openIngredients = output<AdminRecipesIngredientsOpenEvent>();
     readonly openVisits = output<import('./admin-recipes.models').AdminRecipesVisitsOpenEvent>();
+    readonly openImageOrigin = output<import('./admin-recipes.models').AdminRecipesImageOriginOpenEvent>();
 
     readonly pageSizeOptions = ADMIN_RECIPES_PAGE_SIZE_OPTIONS;
     readonly hasRows = computed(() => this.rows().length > 0);
@@ -114,6 +115,14 @@ export class AdminRecipesTableComponent {
         const trigger = event.currentTarget;
         if (!(trigger instanceof HTMLElement)) return;
         this.openVisits.emit({ row, trigger });
+    }
+
+    onImageOriginClick(row: AdminRecipesTableRowVm, event: MouseEvent): void {
+        event.preventDefault();
+        event.stopPropagation();
+        const trigger = event.currentTarget;
+        if (!(trigger instanceof HTMLElement)) return;
+        this.openImageOrigin.emit({ row, trigger });
     }
 
     trackByRowId(_: number, row: AdminRecipesTableRowVm): number {

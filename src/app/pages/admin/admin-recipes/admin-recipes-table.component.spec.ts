@@ -156,6 +156,17 @@ describe('AdminRecipesTableComponent', () => {
         );
     });
 
+    it('scen. 7/8: udostępnia klasyfikację zdjęcia dla publicznego wiersza', () => {
+        const spy = vi.spyOn(fixture.componentInstance.openImageOrigin, 'emit');
+        const button = fixture.nativeElement.querySelector(
+            'button[aria-label="Klasyfikacja zdjęcia przepisu Szarlotka"]'
+        ) as HTMLButtonElement;
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+        button.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+        expect(spy).toHaveBeenCalledWith(expect.objectContaining({ row, trigger: button }));
+    });
+
     it('ustawia aria-sort z wejścia i aktualizuje je po zmianie sortowania', () => {
         expect(fixture.nativeElement.querySelector('th.mat-column-createdAt')?.getAttribute('aria-sort')).toBe(
             'descending'

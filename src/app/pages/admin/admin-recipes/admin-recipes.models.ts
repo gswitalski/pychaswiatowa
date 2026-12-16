@@ -93,6 +93,11 @@ export interface AdminRecipesVisitsOpenEvent {
     readonly trigger: HTMLElement;
 }
 
+export interface AdminRecipesImageOriginOpenEvent {
+    readonly row: AdminRecipesTableRowVm;
+    readonly trigger: HTMLElement;
+}
+
 export type AdminRecipeVisitsResponse = GetAdminRecipeDetailVisitsResponseDto;
 
 export type AdminRecipeIngredientsResponse = GetAdminRecipeIngredientsResponseDto;

@@ -87,3 +87,49 @@ describe('RecipeFormPageComponent — pobranie przepisu do edycji (PS-152)', () 
         expect(getRecipeById).toHaveBeenCalledWith(7, undefined, { recordVisit: false });
     });
 });
+
+describe('RecipeFormPageComponent — PS-157 pochodzenie obrazu', () => {
+    function createComponent() {
+        const injector = Injector.create({
+            providers: [
+                { provide: FormBuilder, useValue: new FormBuilder() },
+                { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})) } },
+                { provide: Router, useValue: { navigate: vi.fn() } },
+                { provide: MatDialog, useValue: {} },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
+                { provide: CategoriesService, useValue: { categories: signal([]), loadCategories: () => of([]) } },
+                { provide: AuthService, useValue: { isAuthenticated: () => true, appRole: () => 'premium' } },
+                { provide: RecipesService, useValue: { getRecipeById: vi.fn(), uploadRecipeImage: vi.fn(), updateRecipe: vi.fn() } },
+                { provide: MeApiService, useValue: { getMe: () => of({ features: { recipe_variants: { enabled: false } } }) } },
+                { provide: RecipeDraftStateService, useValue: { hasDraft: () => false, consumeDraft: () => null, clearDraft: vi.fn() } },
+                { provide: AiRecipeImageService, useValue: {} },
+                { provide: AiCreditsService, useValue: { isExhausted: () => false, refreshCredits: vi.fn() } },
+                { provide: SlugService, useValue: { slugify: (value: string) => value } },
+                { provide: ImageCompressionService, useValue: {} },
+            ],
+        });
+        return runInInjectionContext(injector, () => new RecipeFormPageComponent());
+    }
+
+    it('scen. 1/5: przechowuje pending file i wybrany origin w stanie formularza', () => {
+        const component = createComponent();
+        const file = new File(['x'], 'manual.webp', { type: 'image/webp' });
+        component.onImageEvent({ type: 'pendingFileChanged', file, origin: 'photography', source: 'manual' });
+        expect(component.pendingImageFile()).toBe(file);
+        expect(component.pendingImageOrigin()).toBe('photography');
+        expect(component.pendingImageSource()).toBe('manual');
+    });
+
+    it('scen. 3/4/10: generator ustawia blokadę, a zapis pochodzenia nie zmienia kredytów', () => {
+        const component = createComponent();
+        component.onImageEvent({
+            type: 'uploaded',
+            imagePath: 'images/generated.webp',
+            imageOrigin: 'full_visualization',
+            imageOriginLocked: true,
+        });
+        expect(component.currentImageOrigin()).toBe('full_visualization');
+        expect(component.currentImageOriginLocked()).toBe(true);
+        expect(component.pendingImageFile()).toBeNull();
+    });
+});

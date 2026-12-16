@@ -21,7 +21,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RecipesService } from '../../../services/recipes.service';
-import { UploadRecipeImageResponseDto } from '../../../../../../../shared/contracts/types';
+import { RecipeImageOrigin, UploadRecipeImageResponseDto } from '../../../../../../../shared/contracts/types';
 import { SupabaseService } from '../../../../../core/services/supabase.service';
 import { ClipboardImageService } from '../../../../../shared/services/clipboard-image.service';
 import { CLIPBOARD_IMAGE_UI_MESSAGES } from '../../../../../shared/services/clipboard-image.messages';
@@ -41,9 +41,10 @@ export type RecipeImageUploadUiState = 'idle' | 'dragover' | 'uploading' | 'succ
  * Events emitted by the image upload component
  */
 export type RecipeImageEvent =
-    | { type: 'pendingFileChanged'; file: File | null }
-    | { type: 'uploaded'; imagePath: string; imageUrl?: string }
+    | { type: 'pendingFileChanged'; file: File | null; origin?: RecipeImageOrigin; source?: 'manual' | 'generator' }
+    | { type: 'uploaded'; imagePath: string; imageUrl?: string; imageOrigin?: RecipeImageOrigin | null; imageOriginLocked?: boolean }
     | { type: 'deleted' }
+    | { type: 'originChanged'; origin: RecipeImageOrigin }
     | { type: 'uploadingChanged'; uploading: boolean };
 
 /**
@@ -53,6 +54,8 @@ export interface RecipeImageUndoSnapshot {
     kind: 'none' | 'existing';
     previousUrl: string | null;
     previousFile: File | null;
+    previousOrigin?: RecipeImageOrigin | null;
+    previousLocked?: boolean;
 }
 
 @Component({
@@ -82,6 +85,8 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
 
     /** Current image URL to display (can be storage path or full URL) - signal input for reactivity */
     readonly currentImageUrl = input<string | null>(null);
+    readonly imageOrigin = input<RecipeImageOrigin | null>(null);
+    readonly imageOriginLocked = input(false);
 
     /** Disable all interactions */
     @Input() disabled = false;
@@ -106,6 +111,14 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
 
     /** Undo snapshot for the undo feature */
     private undoSnapshot: RecipeImageUndoSnapshot | null = null;
+    readonly selectedOrigin = signal<RecipeImageOrigin | null>(null);
+    private pendingUploadFile: File | null = null;
+    private pendingUploadSource: 'manual' | 'generator' = 'manual';
+    readonly originOptions: readonly { value: RecipeImageOrigin; label: string; description: string }[] = [
+        { value: 'photography', label: 'Moja fotografia', description: 'Zdjęcie wykonane lub standardowo obrobione przeze mnie.' },
+        { value: 'significant_modification', label: 'Zdjęcie istotnie zmienione przez AI', description: 'Fotografia istotnie zmieniona przy użyciu AI.' },
+        { value: 'full_visualization', label: 'Obraz wygenerowany przez AI', description: 'Obraz w całości wygenerowany przy użyciu AI.' },
+    ];
 
     private readonly acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'];
     private readonly maxSizeBytes = CLIPBOARD_IMAGE_MAX_BYTES;
@@ -148,6 +161,22 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
         }
     }
 
+    onOriginSelected(origin: RecipeImageOrigin): void {
+        if (this.imageOriginLocked() || this.isUploading) return;
+        this.selectedOrigin.set(origin);
+        if (this.pendingUploadFile) {
+            const file = this.pendingUploadFile;
+            this.pendingUploadFile = null;
+            if (this.recipeId) {
+                this.uploadImage(file, origin, this.pendingUploadSource);
+            } else {
+                this.imageEvent.emit({ type: 'pendingFileChanged', file, origin, source: this.pendingUploadSource });
+            }
+        } else {
+            this.imageEvent.emit({ type: 'originChanged', origin });
+        }
+    }
+
     /**
      * Wkleja obraz ze schowka przez Clipboard API (PS-92).
      */
@@ -162,6 +191,7 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
 
         try {
             const file = await this.clipboardImageService.readImageFile();
+            this.pendingUploadSource = 'manual';
             await this.processFile(file);
         } catch (err) {
             this.error.set(this.clipboardImageService.messageForError(err));
@@ -179,6 +209,7 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
             return;
         }
 
+        this.pendingUploadSource = 'manual';
         await this.processFile(file);
         input.value = ''; // Reset input
     }
@@ -192,6 +223,7 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
         }
 
         this.error.set(null);
+        this.pendingUploadSource = 'manual';
         await this.processFile(file);
     }
 
@@ -264,6 +296,7 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
             return;
         }
 
+        this.pendingUploadSource = 'manual';
         void this.processFile(imageFile);
     }
 
@@ -320,6 +353,7 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
         }
 
         const file = files[0];
+        this.pendingUploadSource = 'manual';
         void this.processFile(file);
     }
 
@@ -362,10 +396,18 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
 
         // Handle based on mode
         if (this.recipeId) {
-            // Edit mode - auto-upload
-            this.uploadImage(file);
+            if (this.pendingUploadSource === 'generator') {
+                this.uploadImage(file, 'full_visualization', 'generator');
+            } else {
+                this.pendingUploadFile = file;
+                this.selectedOrigin.set(null);
+                this.imageEvent.emit({ type: 'pendingFileChanged', file });
+            }
         } else {
             // Create mode - emit pending file
+            this.pendingUploadFile = file;
+            this.pendingUploadSource = 'manual';
+            this.selectedOrigin.set(null);
             this.imageEvent.emit({ type: 'pendingFileChanged', file });
         }
     }
@@ -373,7 +415,7 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
     /**
      * Uploads image to the server (edit mode only)
      */
-    private uploadImage(file: File): void {
+    private uploadImage(file: File, origin: RecipeImageOrigin, source: 'manual' | 'generator' = 'manual'): void {
         if (!this.recipeId) {
             return;
         }
@@ -384,7 +426,7 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
         this.uiState.set('uploading');
         this.imageEvent.emit({ type: 'uploadingChanged', uploading: true });
 
-        this.recipesService.uploadRecipeImage(this.recipeId, file).subscribe({
+        this.recipesService.uploadRecipeImage(this.recipeId, file, { origin, source }).subscribe({
             next: (response: UploadRecipeImageResponseDto) => {
                 this.uiState.set('success');
                 this.imageEvent.emit({ type: 'uploadingChanged', uploading: false });
@@ -392,6 +434,8 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
                     type: 'uploaded',
                     imagePath: response.image_path,
                     imageUrl: response.image_url,
+                    imageOrigin: response.image_origin,
+                    imageOriginLocked: response.image_origin_locked,
                 });
 
                 // Show undo snackbar
@@ -425,6 +469,7 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
             this.previewUrl.set(null);
             this.fileName.set(null);
             this.error.set(null);
+            this.selectedOrigin.set(null);
             this.imageEvent.emit({ type: 'pendingFileChanged', file: null });
         }
     }
@@ -522,14 +567,20 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
         }
 
         if (this.undoSnapshot.kind === 'none') {
-            // Previous state was no image - delete current
-            this.deleteImage();
-        } else if (this.undoSnapshot.previousFile) {
-            // Previous state had image - re-upload it
-            this.uploadImage(this.undoSnapshot.previousFile);
+            this.recipesService.restoreRecipeImage(this.recipeId).subscribe({
+                next: (response) => {
+                    this.imageEvent.emit({ type: 'uploaded', imagePath: response.image_path ?? '', imageUrl: response.image_url, imageOrigin: response.image_origin, imageOriginLocked: response.image_origin_locked });
+                    this.snackBar.open('Przywrócono poprzednie zdjęcie', undefined, { duration: 3000 });
+                },
+                error: () => this.snackBar.open('Nie można już cofnąć tej operacji', undefined, { duration: 3000 }),
+            });
         } else {
-            this.snackBar.open('Nie można przywrócić poprzedniego zdjęcia', undefined, {
-                duration: 3000,
+            this.recipesService.restoreRecipeImage(this.recipeId).subscribe({
+                next: (response) => {
+                    this.imageEvent.emit({ type: 'uploaded', imagePath: response.image_path ?? '', imageUrl: response.image_url, imageOrigin: response.image_origin, imageOriginLocked: response.image_origin_locked });
+                    this.snackBar.open('Przywrócono poprzednie zdjęcie', undefined, { duration: 3000 });
+                },
+                error: () => this.snackBar.open('Nie można już cofnąć tej operacji', undefined, { duration: 3000 }),
             });
         }
 
@@ -596,6 +647,8 @@ export class RecipeImageUploadComponent implements OnInit, OnChanges {
             return;
         }
 
+        this.pendingUploadSource = 'generator';
+        this.selectedOrigin.set('full_visualization');
         void this.processFile(file);
     }
 }

@@ -5,6 +5,7 @@ import {
     reorderSchema,
     setRecipeNoteSchema,
     getRequestedVariant,
+    imageOriginSchema,
     recipesRouter,
 } from './recipes.handlers.ts';
 
@@ -83,4 +84,11 @@ Deno.test('PS-118: schemat zapisu AI normalizuje tekst i odrzuca pustą treść'
 Deno.test('PS-110 GWT 2–4: recipes przekazuje surowy variant z query stringa', () => {
     const request = new Request('http://localhost/recipes/10?variant=abc');
     assertEquals(getRequestedVariant(request), 'abc');
+});
+
+Deno.test('PS-157 GWT 1–3: waliduje pochodzenie obrazu i wartości generatora', () => {
+    assertEquals(imageOriginSchema.safeParse('photography').success, true);
+    assertEquals(imageOriginSchema.safeParse('significant_modification').success, true);
+    assertEquals(imageOriginSchema.safeParse('full_visualization').success, true);
+    assertEquals(imageOriginSchema.safeParse('unknown').success, false);
 });

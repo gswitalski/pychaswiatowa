@@ -80,3 +80,4 @@ powtórzyć `revoke`.
 | PS-152 | Ostatnio odwiedzane i najczęściej odwiedzane przepisy na stronie głównej (4 + 4 karty, bez duplikatów) | zakończone | — |
 | PS-154 | Katalog opublikowanych książek kucharskich w menu głównym | zaimplementowane, niezweryfikowane | smoke API i przeglądarka (Docker wyłączony) |
 | PS-156 | Zapis pochodzenia zdjęcia i tekstu oraz migracja istniejących obrazów | zakończone | — |
+| PS-157 | Wybór pochodzenia zdjęcia przy wgraniu i blokada generatora | zakończone | — |

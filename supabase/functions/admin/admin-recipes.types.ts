@@ -8,6 +8,17 @@ import {
 } from "./admin.types.ts";
 import { parseAdminRecipesFilters } from "./admin-recipes.filters.ts";
 
+export type AdminRecipeImageOrigin =
+    | "photography"
+    | "significant_modification"
+    | "full_visualization";
+
+export interface AdminRecipeImageOriginResponseDto {
+    recipe_id: number;
+    image_origin: AdminRecipeImageOrigin;
+    image_origin_locked: boolean;
+}
+
 export const ADMIN_RECIPES_SORT_FIELDS = [
     "name",
     "author",
