@@ -63,6 +63,8 @@ workflow CI `validate-backend` albo zapisz `WYMAGA_WERYFIKACJI`.
 
 ## Epic (funkcjonalność złożona)
 
-`/ps-new-epic {obszar}`: analiza (max 2 rundy pytań), bramka, historyjki
-`PS-{N}` (max 2 rundy pytań), bramka. Każdą historyjkę realizuje się później przez
-`/ps-new-feature PS-{N}`.
+`/ps-new-epic {obszar}`: analiza wymagań, do 3 rund pytań, zapis analizy, lista
+historyjek i jedna bramka akceptacji. Po akceptacji skill tworzy w Jirze Epik i
+historyjki (w kolejności implementacji, z linkami „blokuje”, status „Do
+zrobienia”) oraz zapisuje `{obszar}-user-stories.md` z kluczami `PS-{N}`. Każdą
+historyjkę realizuje się później przez `/next-task` albo `/ps-new-feature PS-{N}`.

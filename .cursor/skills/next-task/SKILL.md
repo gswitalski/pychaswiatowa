@@ -45,14 +45,16 @@ kończy.
      (zob. opis `GetDynamicTools`); gdy nadal niedostępny, zatrzymaj się i podaj
      użytkownikowi instrukcję:
      1. Cursor Settings → Tools & MCP → włącz serwer `atlassian` (wpis jest w
-        `.cursor/mcp.json`, URL `https://mcp.atlassian.com/v1/mcp`).
+        `.cursor/mcp.json`, URL `https://mcp.atlassian.com/v2/mcp`).
      2. Kliknij „Connect”/„Authenticate” i zaloguj się kontem Atlassian z
         dostępem do `gswitalski.atlassian.net`; zatwierdź zgodę OAuth.
      3. Uruchom `/next-task` ponownie (serwer musi pokazywać narzędzia Jira).
    - Wyznacz `cloudId` dla `gswitalski.atlassian.net` (narzędzie listujące
      dostępne zasoby Atlassian), potem wyszukaj JQL:
-     `project = PS AND status = "Do zrobienia" ORDER BY Rank ASC`
-     (kolejność rankingu tablicy 35; najwyższe zadanie jest pierwsze). Pobierz
+     `project = PS AND status = 10039 ORDER BY Rank ASC`
+     (status „Do zrobienia” po **id**: zapytanie po nazwie zwraca w tym projekcie
+     błąd walidacji, zob. „Jira” w `ps-feature-conventions`; kolejność rankingu
+     tablicy 35; najwyższe zadanie jest pierwsze). Pobierz
      pola: klucz, typ, tytuł, opis, komentarze.
    - Pusta kolumna: napisz to jednym zdaniem i zakończ.
    - Weź pierwsze zadanie, którego typ to **historyjka** (`Story`,
@@ -68,8 +70,8 @@ kończy.
      nie nadpisuj, nie stashuj).
    - `git switch develop`, `git pull --ff-only origin develop`,
      `git switch -c PS-N`. Pull niemożliwy fast-forwardem: zatrzymaj się.
-   - Przejdź w Jirze na „W toku” (narzędzie pobierające dostępne przejścia, a
-     potem wykonujące przejście o nazwie „W toku”/„In Progress”). Brak takiego
+   - Przejdź w Jirze na „W toku” (`listJiraIssueTransitions`, potem przejście,
+     którego status docelowy ma id `10040`; nie szukaj po nazwie). Brak takiego
      przejścia: zaznacz w raporcie i kontynuuj.
 3. **Proces według typu.**
    - **Historyjka** (jak `ps-new-feature`, ID `PS-N`, etapy z

@@ -73,8 +73,9 @@ Orkiestrator (`ps-new-feature`, `ps-bugfix`, `next-task`) wykonuje wtedy to
 samo przejście sam i nadpisuje status.
 
 ## Pytania do użytkownika
-Pytania zadajesz tylko w analizie wymagań (max 2 rundy) i opcjonalnie raz przed
-planami implementacji (tylko blokery). Subagent w trybie `pytania` niczego nie
+Pytania zadajesz tylko w analizie wymagań (max 2 rundy; w epiku `ps-new-epic`
+max 3 rundy) i opcjonalnie raz przed planami implementacji (tylko blokery).
+Subagent w trybie `pytania` niczego nie
 zapisuje i zwraca `STATUS: PYTANIA` (2–5 pytań) albo `STATUS: BRAK_PYTAŃ`,
 a do tego listy `Założenia` i `Otwarte kwestie`. Przed pytaniem sprawdź w kodzie,
 migracjach i RLS fakty, na których opierają się opcje; równoważne opcje połącz.
@@ -88,17 +89,38 @@ zrozumiałe bez otwierania plików:
    użytkownika/zespołu i jej ceną; bez skrótów z artefaktów (`API-1`, `G4`).
 4. **Rekomendacja** — jedna opcja i powód w jednym zdaniu.
 
-Runda 2 wynika wyłącznie z odpowiedzi z rundy 1 (sprzeczności, odpowiedzi
-„Inna”, skutki decyzji) i nie powtarza pytań rozstrzygniętych. Orkiestrator zadaje
+Runda 2 (i 3 w epiku) wynika wyłącznie z odpowiedzi z poprzedniej rundy
+(sprzeczności, odpowiedzi „Inna”, skutki decyzji) i nie powtarza pytań
+rozstrzygniętych. Orkiestrator zadaje
 pytania rundy jedną sesją `AskQuestion`, przekazując treść subagenta bez
 skracania sensu. Po limicie rund pozostałe kwestie stają się założeniami.
 
 ## Bramki akceptacji
-Są trzy: po historyjce, po planach implementacji i na końcu (po API, widokach i
+Dla historyjki są trzy (epik ma osobną bramkę, zob. „Bramka epiku”): po historyjce, po planach implementacji i na końcu (po API, widokach i
 summary). Orkiestrator pokazuje krótkie podsumowanie (artefakty, statusy,
 założenia) i pyta przez `AskQuestion`: `Kontynuuj`, `Zatrzymaj się` (proces
 wznawia to samo polecenie) albo `Inna` (własna instrukcja; wykonaj i ponów bramkę).
 Awarie narzędzi nie są bramką: zastosuj procedurę awaryjną i zapisz status.
+
+## Bramka epiku
+`ps-new-epic` ma jedną bramkę: akceptację listy historyjek (po rundach pytań i
+analizie, przed zapisem w Jirze). Opcje: `Zatwierdź i zapisz w Jirze`, `Popraw
+listę` (własna instrukcja; wykonaj i ponów bramkę; poprawki nie zużywają limitu
+rund pytań) albo `Zatrzymaj się` (nic nie zapisuj w Jirze).
+
+## Jira (projekt PS)
+- Site `gswitalski.atlassian.net`; `cloudId` wyznacz przez
+  `getAccessibleAtlassianResources`. Typy: `Story` (id 10145), `Epik` (id 10045),
+  `Błąd` (id 10079).
+- Statusy po **id**, nigdy po nazwie: „Do zrobienia” = `10039`, „W toku” =
+  `10040`, „Gotowe” = `10041`. JQL po nazwie (`status = "Do zrobienia"`) zwraca
+  w tym projekcie błąd walidacji, więc używaj `status = 10039`. Przejście
+  wykonuj przez `listJiraIssueTransitions` i wybór przejścia, którego status
+  docelowy ma dany id.
+- Klucz `PS-{N}` nadaje Jira przy tworzeniu zadania. Historyjka z epiku dostaje
+  go dopiero po zapisie w Jirze.
+- Zapis w Jirze wolno wykonać tylko po akceptacji użytkownika (bramka epiku,
+  zmiana statusu na „W toku” w `next-task`).
 
 ## Poprawki UI
 Skill `ui-improvement` (tylko frontend) zapisuje plan w
