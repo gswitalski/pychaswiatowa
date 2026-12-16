@@ -81,3 +81,4 @@ powtórzyć `revoke`.
 | PS-154 | Katalog opublikowanych książek kucharskich w menu głównym | zaimplementowane, niezweryfikowane | smoke API i przeglądarka (Docker wyłączony) |
 | PS-156 | Zapis pochodzenia zdjęcia i tekstu oraz migracja istniejących obrazów | zakończone | — |
 | PS-157 | Wybór pochodzenia zdjęcia przy wgraniu i blokada generatora | zakończone | — |
+| PS-158 | Uzupełnienie regulaminu serwisu o zasady treści AI | zakończone | — |
