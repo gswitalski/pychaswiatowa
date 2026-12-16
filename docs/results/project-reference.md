@@ -1,6 +1,6 @@
 # PychaŚwiatowa — referencja wygenerowana z kodu
 
-Wygenerowano: 2026-12-14 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
+Wygenerowano: 2026-12-16 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
 Źródła: `shared/types/database.types.ts`, `supabase/functions`, `src/app/**/*.routes.ts`,
 `src/app/core/guards`, `supabase/migrations`. Wzorce ścieżek Edge Functions są wyciągnięte
 z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
@@ -128,11 +128,11 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ## Strony (`src/app/pages`): admin, auth, checkout, collections, cookbooks, dashboard, explore, forbidden, landing, legal, login, pricing, recipes, register, settings, shopping
 
-## Migracje: 124 plików, ostatnie 5
+## Migracje: 125 plików, ostatnie 5
 
-- `20261212220000_ps147_admin_cookbook_texts.sql`
 - `20261213190000_ps150_recipe_detail_visits.sql`
 - `20261213193000_ps150_fix_recipe_detail_visits_email_type.sql`
 - `20261213200000_ps151_admin_recipe_visit_count.sql`
 - `20261213210000_ps152_recently_visited_recipes.sql`
+- `20261216173000_ps156_image_origin_storage_and_migration.sql`
 
