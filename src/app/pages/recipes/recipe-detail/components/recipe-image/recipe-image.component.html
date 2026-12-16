@@ -1,10 +1,12 @@
 <div class="recipe-image-container">
-    @if (fullImageUrl()) {
+    @if (fullImageUrl() && !imageFailed()) {
         <img
             [src]="fullImageUrl()"
             [alt]="'Zdjęcie przepisu: ' + recipeName()"
             class="recipe-image"
+            (error)="onImageError()"
         />
+        <pych-recipe-image-ai-label [origin]="imageOrigin()" />
     } @else {
         <div class="placeholder-image">
             <mat-icon>restaurant</mat-icon>

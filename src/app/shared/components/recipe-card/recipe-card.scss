@@ -220,6 +220,17 @@
     }
 }
 
+pych-recipe-image-ai-label {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    z-index: 4;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--mat-sys-surface) 92%, transparent);
+}
+
 mat-card-content {
     flex: 1;
     display: flex;

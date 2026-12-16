@@ -17,6 +17,7 @@ import { EMPTY, filter } from 'rxjs';
 import { CollectionsApiService } from '../../../../core/services/collections-api.service';
 import { SupabaseService } from '../../../../core/services/supabase.service';
 import { SlugService } from '../../../../shared/services/slug.service';
+import { RecipeImageAiLabelComponent } from '../../../../shared/components/recipe-image-ai-label/recipe-image-ai-label.component';
 import {
     SidebarCollectionRecipesState,
     SidebarCollectionsTreeState,
@@ -25,7 +26,7 @@ import {
 @Component({
     selector: 'pych-sidebar-collections-tree',
     standalone: true,
-    imports: [MatIconModule, MatButtonModule, MatListModule],
+    imports: [MatIconModule, MatButtonModule, MatListModule, RecipeImageAiLabelComponent],
     templateUrl: './sidebar-collections-tree.component.html',
     styleUrl: './sidebar-collections-tree.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -237,6 +238,10 @@ export class SidebarCollectionsTreeComponent {
             return null;
         }
         return this.getRecipeImageUrl(collection.cover.image_path);
+    }
+
+    getCollectionCoverOrigin(collectionId: number) {
+        return this.state().collections.find((item) => item.id === collectionId)?.cover?.image_origin ?? null;
     }
 
     onCollectionCoverError(collectionId: number): void {

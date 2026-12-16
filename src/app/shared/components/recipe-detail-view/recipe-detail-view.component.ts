@@ -14,6 +14,7 @@ import {
     RecipeFlagsDto,
     RecipeNoteResponseDto,
     RecipeRatingDto,
+    RecipeImageOrigin,
 } from '../../../../../shared/contracts/types';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -122,6 +123,12 @@ export class RecipeDetailViewComponent {
     protected readonly activeVariant = computed(() => {
         const recipe = this.recipe();
         return this.variants().find((variant) => variant.recipe_id === recipe?.id) ?? null;
+    });
+    protected readonly activeImageOrigin = computed<RecipeImageOrigin | null>(() => {
+        const origin = this.activeVariant()?.image_origin ?? this.recipe()?.image_origin;
+        return origin === 'significant_modification' || origin === 'full_visualization' || origin === 'photography'
+            ? origin
+            : null;
     });
     protected readonly variantLabel = computed(() => this.activeVariant()?.variant_name ?? '');
     protected readonly showPersonalVariantState = computed(

@@ -19,6 +19,7 @@ export interface CollectionListItemDto {
 export interface CollectionCoverDto {
     recipe_id: number;
     image_path: string;
+    image_origin?: 'photography' | 'significant_modification' | 'full_visualization' | null;
 }
 
 /**
@@ -29,6 +30,7 @@ export interface RecipeListItemDto {
     id: number;
     name: string;
     image_path: string | null;
+    image_origin: 'photography' | 'significant_modification' | 'full_visualization' | null;
     created_at: string;
     visibility: 'PRIVATE' | 'SHARED' | 'PUBLIC';
     is_owner: boolean;
@@ -56,6 +58,7 @@ export interface RecipeSidebarListItemDto {
     id: number;
     name: string;
     image_path: string | null;
+    image_origin: 'photography' | 'significant_modification' | 'full_visualization' | null;
     variant_name?: string | null;
     active_variant_count?: number;
     matching_variant_count?: number;

@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { CollectionListItemDto } from '../../../../../shared/contracts/types';
 import { SupabaseService } from '../../../core/services/supabase.service';
+import { RecipeImageAiLabelComponent } from '../recipe-image-ai-label/recipe-image-ai-label.component';
 
 @Component({
     selector: 'pych-collection-cover',
     standalone: true,
     templateUrl: './collection-cover.component.html',
     styleUrl: './collection-cover.component.scss',
+    imports: [RecipeImageAiLabelComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CollectionCoverComponent {

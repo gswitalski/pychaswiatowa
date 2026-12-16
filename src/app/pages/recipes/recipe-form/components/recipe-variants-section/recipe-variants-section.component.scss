@@ -60,6 +60,14 @@
     object-fit: cover;
 }
 
+.variant-thumbnail {
+    min-width: 56px;
+}
+
+.variant-thumbnail pych-recipe-image-ai-label {
+    margin-top: 4px;
+}
+
 .thumbnail-placeholder {
     display: grid;
     place-items: center;
@@ -104,6 +112,10 @@ h3 {
     .thumbnail-placeholder {
         width: 48px;
         height: 48px;
+    }
+
+    .variant-thumbnail {
+        min-width: 48px;
     }
 
     .actions {

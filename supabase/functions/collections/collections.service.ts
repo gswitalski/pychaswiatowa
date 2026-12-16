@@ -51,7 +51,7 @@ async function getCollectionCover(
 
     const { data, error } = await client
         .from('recipes')
-        .select('id, image_path, user_id, visibility, recipe_collections!inner(collection_id)')
+        .select('id, image_path, image_origin, user_id, visibility, recipe_collections!inner(collection_id)')
         .eq('id', coverRecipeId)
         .eq('recipe_collections.collection_id', collectionId)
         .is('deleted_at', null)
@@ -76,6 +76,9 @@ async function getCollectionCover(
     return {
         recipe_id: Number(data.id),
         image_path: data.image_path,
+        image_origin: data.image_path?.trim()
+            ? (data.image_origin as 'photography' | 'significant_modification' | 'full_visualization' | null) ?? null
+            : null,
     };
 }
 
@@ -87,6 +90,7 @@ const RECIPE_SELECT_COLUMNS = `
     id,
     name,
     image_path,
+    image_origin,
     created_at,
     visibility,
     user_id,
@@ -102,7 +106,7 @@ const RECIPE_SELECT_COLUMNS = `
 `;
 
 /** Columns to select for sidebar recipe list in collection. */
-const RECIPE_SIDEBAR_SELECT_COLUMNS = 'id, name, image_path, recipe_family_id, variant_name, is_default, sort_order, created_at';
+const RECIPE_SIDEBAR_SELECT_COLUMNS = 'id, name, image_path, image_origin, recipe_family_id, variant_name, is_default, sort_order, created_at';
 
 // #region --- Collection CRUD Operations ---
 
@@ -346,6 +350,7 @@ export async function getCollectionById(
             id: recipe.id,
             name: recipe.name,
             image_path: recipe.image_path,
+            image_origin: recipe.image_path?.trim() ? recipe.image_origin ?? null : null,
             created_at: recipe.created_at,
             visibility: recipe.visibility as 'PRIVATE' | 'SHARED' | 'PUBLIC',
             is_owner: recipe.user_id === userId,
@@ -520,6 +525,7 @@ export async function getCollectionRecipes(
         id: recipe.id,
         name: recipe.name,
         image_path: recipe.image_path,
+        image_origin: recipe.image_path?.trim() ? recipe.image_origin ?? null : null,
         ...(sidebarGrouping.has(Number(recipe.id)) && {
             variant_name: recipe.variant_name,
             active_variant_count: sidebarGrouping.get(Number(recipe.id))?.active_variant_count,

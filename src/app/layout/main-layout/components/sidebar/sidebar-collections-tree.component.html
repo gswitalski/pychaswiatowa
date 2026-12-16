@@ -68,6 +68,7 @@
                                     alt=""
                                     (error)="onCollectionCoverError(collection.id)"
                                 />
+                                <pych-recipe-image-ai-label [origin]="getCollectionCoverOrigin(collection.id)" />
                             }
                             {{ collection.name }}
                         </button>
@@ -131,6 +132,7 @@
                                                 alt=""
                                                 loading="lazy"
                                             />
+                                            <pych-recipe-image-ai-label [origin]="recipe.image_origin" />
                                         } @else {
                                             <mat-icon class="sidebar-collections-tree__recipe-icon" aria-hidden="true">restaurant_menu</mat-icon>
                                         }

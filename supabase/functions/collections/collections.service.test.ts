@@ -155,6 +155,7 @@ Deno.test('setting a visible member recipe returns the current cover DTO', async
     assertEquals(result.cover, {
         recipe_id: 42,
         image_path: 'user-1/42/photo.webp',
+        image_origin: null,
     });
 });
 

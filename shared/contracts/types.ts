@@ -291,6 +291,7 @@ export interface PublicCookbookRecipeDto {
     id: number;
     name: string;
     image_path: string | null;
+    image_origin: RecipeImageOrigin | null;
     category: CategoryDto | null;
     author: ProfileDto;
     variant_name: string | null;
@@ -312,6 +313,7 @@ export interface PublicRecipeDetailDto {
     name: string;
     description: string | null;
     image_path: string | null;
+    image_origin: RecipeImageOrigin | null;
     visibility: 'PUBLIC';
     category: CategoryDto | null;
     ingredients: RecipeContent;
@@ -526,6 +528,7 @@ export interface RecipeVariantSummaryDto {
     is_default: boolean;
     sort_order: number;
     image_path: string | null;
+    image_origin?: RecipeImageOrigin | null;
     chips: {
         diet_type: RecipeDietType | null;
         is_termorobot: boolean;
@@ -664,6 +667,7 @@ export type CollectionListItemDto = Pick<
     cover: {
         recipe_id: number;
         image_path: string;
+        image_origin: RecipeImageOrigin | null;
     } | null;
 };
 
@@ -682,6 +686,7 @@ export type RecipeInCollectionDto = Pick<Recipe, 'id' | 'name'> & {
  * DTO for a minimal recipe item in the sidebar list.
  */
 export type RecipeSidebarListItemDto = Pick<Recipe, 'id' | 'name' | 'image_path'> & {
+    image_origin: RecipeImageOrigin | null;
     variant_name?: string | null;
     active_variant_count?: number;
     matching_variant_count?: number;
@@ -697,6 +702,7 @@ export interface RecentlyVisitedRecipeDto {
     id: number;
     name: string;
     image_path: string | null;
+    image_origin: RecipeImageOrigin | null;
     category_id: number | null;
     category_name: string | null;
     visibility: RecipeVisibility;
@@ -1098,6 +1104,7 @@ export interface AdminCookbookRecipeDto {
     variant_name: string | null;
     author_username: string | null;
     image_path: string | null;
+    image_origin: RecipeImageOrigin | null;
     is_public: boolean;
     is_deleted: boolean;
     position: number;
@@ -1513,6 +1520,7 @@ export interface PlanListItemDto {
         id: number;
         name: string;
         image_path: string | null;
+        image_origin: RecipeImageOrigin | null;
         variant_name?: string | null;
         active_variant_count?: number;
     };
