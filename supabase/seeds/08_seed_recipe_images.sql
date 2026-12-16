@@ -104,6 +104,20 @@ begin
           or recipe.image_path like 'https://images.unsplash.com/%'
       );
 
+    update public.recipes as recipe
+    set image_origin = coalesce(recipe.image_origin, 'significant_modification'),
+        image_origin_locked = case
+            when recipe.image_origin is null then false
+            else recipe.image_origin_locked
+        end,
+        text_origin = coalesce(recipe.text_origin, 'human')
+    from seed_recipe_images as seeded
+    where recipe.name = seeded.name
+      and recipe.deleted_at is null
+      and recipe.user_id in (simple_user_id, premium_user_id)
+      and nullif(btrim(coalesce(recipe.image_path, '')), '') is not null
+      and (recipe.image_origin is null or recipe.text_origin is null);
+
     get diagnostics updated_count = row_count;
 
     select string_agg(seeded.name, ', ' order by seeded.name)

@@ -442,6 +442,19 @@ begin
           or recipe.image_path like 'https://images.unsplash.com/%'
       );
 
+    update public.recipes as recipe
+    set image_origin = coalesce(recipe.image_origin, 'significant_modification'),
+        image_origin_locked = case
+            when recipe.image_origin is null then false
+            else recipe.image_origin_locked
+        end,
+        text_origin = coalesce(recipe.text_origin, 'human')
+    from seed_admin_dishes as seeded
+    where recipe.user_id = admin_user_id
+      and recipe.deleted_at is null
+      and recipe.name = seeded.name
+      and nullif(btrim(coalesce(recipe.image_path, '')), '') is not null;
+
     insert into public.recipe_normalized_ingredients (recipe_id, items, updated_at)
     select recipe.id, seeded.items, now()
     from public.recipes as recipe
@@ -522,6 +535,26 @@ begin
           cookbook.cover_image_path is null
           or btrim(cookbook.cover_image_path) = ''
           or cookbook.cover_image_path like 'https://images.unsplash.com/%'
+      );
+
+    update public.cookbooks as cookbook
+    set cover_image_origin = case
+            when cookbook.cover_image_origin is null
+                then case
+                    when cookbook.cover_recipe_id is null then 'full_visualization'
+                    else 'significant_modification'
+                end
+            else cookbook.cover_image_origin
+        end,
+        cover_image_origin_locked = case
+            when cookbook.cover_image_origin is null then cookbook.cover_recipe_id is null
+            else cookbook.cover_image_origin_locked
+        end
+    where nullif(btrim(coalesce(cookbook.cover_image_path, '')), '') is not null
+      and exists (
+          select 1
+          from seed_admin_cookbooks as book
+          where lower(btrim(cookbook.title)) = lower(btrim(book.title))
       );
 
     select count(*) into ready_count
