@@ -915,6 +915,7 @@ interface AdminCookbookRecipeRpcRow {
     variant_name: string | null;
     author_username: string | null;
     image_path: string | null;
+    image_origin?: 'photography' | 'significant_modification' | 'full_visualization' | null;
     is_public: boolean;
     is_deleted: boolean;
     position: number | string;
@@ -929,6 +930,9 @@ function mapCookbookRecipe(
         variant_name: row.variant_name,
         author_username: row.author_username,
         image_path: row.image_path,
+        ...(row.image_origin !== undefined && {
+            image_origin: row.image_path?.trim() ? row.image_origin ?? null : null,
+        }),
         is_public: row.is_public,
         is_deleted: row.is_deleted,
         position: Number(row.position),

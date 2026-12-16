@@ -9,6 +9,7 @@ export interface RecipeVariantSummaryDto {
     is_default: boolean;
     sort_order: number;
     image_path: string | null;
+    image_origin?: 'photography' | 'significant_modification' | 'full_visualization' | null;
     chips: {
         diet_type: string | null;
         is_termorobot: boolean;
@@ -44,6 +45,7 @@ interface VariantRow {
     is_default: boolean | null;
     sort_order: number | null;
     image_path: string | null;
+    image_origin: 'photography' | 'significant_modification' | 'full_visualization' | null;
     diet_type: string | null;
     is_termorobot: boolean | null;
     is_grill: boolean | null;
@@ -60,7 +62,7 @@ export interface VariantResolution {
 }
 
 const VARIANT_COLUMNS =
-    'id, user_id, visibility, deleted_at, recipe_family_id, variant_name, is_default, sort_order, image_path, diet_type, is_termorobot, is_grill, is_air_fryer, difficulty, servings';
+    'id, user_id, visibility, deleted_at, recipe_family_id, variant_name, is_default, sort_order, image_path, image_origin, diet_type, is_termorobot, is_grill, is_air_fryer, difficulty, servings';
 
 function isAccessible(row: VariantRow, requesterUserId: string | null): boolean {
     return row.user_id === requesterUserId || row.visibility === 'PUBLIC';
@@ -101,6 +103,7 @@ function mapSummary(row: VariantRow, differing: Set<string>): RecipeVariantSumma
         is_default: Boolean(row.is_default),
         sort_order: Number(row.sort_order ?? 0),
         image_path: row.image_path ?? null,
+        image_origin: row.image_path?.trim() ? row.image_origin ?? null : null,
         chips,
     };
 }

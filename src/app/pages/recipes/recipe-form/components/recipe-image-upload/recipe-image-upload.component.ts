@@ -31,6 +31,7 @@ import {
     ImageCompressionError,
     ImageCompressionService,
 } from '../../../../../shared/services/image-compression.service';
+import { RecipeImageAiLabelComponent } from '../../../../../shared/components/recipe-image-ai-label/recipe-image-ai-label.component';
 
 /**
  * UI state for the image upload component
@@ -68,6 +69,7 @@ export interface RecipeImageUndoSnapshot {
         MatSnackBarModule,
         MatTooltipModule,
         CameraCaptureButtonComponent,
+        RecipeImageAiLabelComponent,
     ],
     templateUrl: './recipe-image-upload.component.html',
     styleUrl: './recipe-image-upload.component.scss',

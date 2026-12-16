@@ -83,6 +83,10 @@ export type RecipeCuisine =
  * Recipe difficulty enum.
  */
 export type RecipeDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
+export type RecipeImageOrigin =
+    | 'photography'
+    | 'significant_modification'
+    | 'full_visualization';
 
 /**
  * DTO for detailed view of a single recipe (from /explore endpoint).
@@ -96,6 +100,7 @@ export interface RecipeDetailDto {
     name: string;
     description: string | null;
     image_path: string | null;
+    image_origin: RecipeImageOrigin | null;
     visibility: 'PUBLIC' | 'SHARED' | 'PRIVATE';
     ingredients: RecipeContent;
     steps: RecipeContent;
@@ -138,6 +143,7 @@ interface RecipeDetailFullRow {
     name: string;
     description: string | null;
     image_path: string | null;
+    image_origin: RecipeImageOrigin | null;
     visibility: string;
     category_id: number | null;
     category_name: string | null;
@@ -168,7 +174,7 @@ interface RecipeDetailFullRow {
  * CRITICAL: Always includes deleted_at for filtering.
  */
 const RECIPE_DETAIL_SELECT_COLUMNS =
-    'id, user_id, name, description, image_path, visibility, category_id, category_name, variant_name, active_variant_count, ' +
+    'id, user_id, name, description, image_path, image_origin, visibility, category_id, category_name, variant_name, active_variant_count, ' +
     'ingredients, steps, tips, tags, servings, prep_time_minutes, total_time_minutes, is_termorobot, diet_type, cuisine, difficulty, is_grill, is_air_fryer, created_at, updated_at, deleted_at, ratings_count, average_rating';
 
 /**
@@ -472,6 +478,9 @@ export function mapToDto(
         name: recipe.name,
         description: recipe.description,
         image_path: recipe.image_path,
+        image_origin: recipe.image_path?.trim()
+            ? recipe.image_origin ?? null
+            : null,
         visibility: recipe.visibility as 'PUBLIC' | 'SHARED' | 'PRIVATE',
         ingredients: recipe.ingredients,
         steps: recipe.steps,

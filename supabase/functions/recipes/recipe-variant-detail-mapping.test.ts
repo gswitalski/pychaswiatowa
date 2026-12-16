@@ -8,6 +8,7 @@ const rows = [{
     is_default: true,
     sort_order: 0,
     image_path: null,
+    image_origin: null,
     chips: {
         diet_type: 'MEAT',
         is_termorobot: false,

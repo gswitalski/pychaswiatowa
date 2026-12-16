@@ -165,6 +165,7 @@
                                         aria-hidden="true"
                                         (error)="onRecipeImageError(recipe.recipe_id)"
                                     />
+                                    <pych-recipe-image-ai-label [origin]="recipe.image_origin" />
                                 } @else {
                                     <mat-icon aria-hidden="true">restaurant_menu</mat-icon>
                                 }

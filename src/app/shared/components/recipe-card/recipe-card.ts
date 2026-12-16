@@ -21,8 +21,9 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { SupabaseService } from '../../../core/services/supabase.service';
-import { RecipeVisibility } from '../../../../../shared/contracts/types';
+import { RecipeImageOrigin, RecipeVisibility } from '../../../../../shared/contracts/types';
 import { SlugService } from '../../services/slug.service';
+import { RecipeImageAiLabelComponent } from '../recipe-image-ai-label/recipe-image-ai-label.component';
 
 /**
  * Uogólniony interfejs dla karty przepisu.
@@ -32,6 +33,7 @@ export interface RecipeCardData {
     id: number;
     name: string;
     imageUrl: string | null;
+    imageOrigin?: RecipeImageOrigin | null;
     /** Opcjonalna kategoria (używana w widokach publicznych) */
     categoryName?: string | null;
     /** Opcjonalny slug dla SEO-friendly URLs (używany w widokach publicznych) */
@@ -74,6 +76,7 @@ export type RecipeCardRouteType = 'private' | 'public';
         MatMenuModule,
         MatChipsModule,
         MatTooltipModule,
+        RecipeImageAiLabelComponent,
     ],
     templateUrl: './recipe-card.html',
     styleUrl: './recipe-card.scss',
@@ -169,12 +172,27 @@ export class RecipeCardComponent {
 
     readonly cardAriaLabel = computed(() => {
         const recipe = this.recipe();
+        const imageLabel = !this.imageFailed() && this.fullImageUrl()
+            ? this.imageOriginLabel()
+            : null;
         if (!this.hasVariants()) {
-            return recipe.name;
+            return imageLabel ? `${recipe.name}. ${imageLabel}` : recipe.name;
         }
-        return this.shouldShowVariantNames()
+        const title = this.shouldShowVariantNames()
             ? this.variantNamesAriaLabel()
             : recipe.name;
+        return imageLabel ? `${title}. ${imageLabel}` : title;
+    });
+
+    readonly imageOriginLabel = computed(() => {
+        switch (this.recipe().imageOrigin) {
+            case 'significant_modification':
+                return 'Zdjęcie zmodyfikowane z wykorzystaniem AI';
+            case 'full_visualization':
+                return 'Wizualizacja potrawy wygenerowana przez AI';
+            default:
+                return null;
+        }
     });
 
     measureTitleOverflow(): void {

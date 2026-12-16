@@ -23,6 +23,7 @@ import { ConfirmDialogComponent, ConfirmDialogData } from '../confirm-dialog/con
 import { PlanListItemDto, ApiError } from '../../../../../shared/contracts/types';
 import { PRICING_CONFIG } from '../../../pages/pricing/pricing.config';
 import { formatRecipeVariantLabel } from '../../utils/recipe-variant-label';
+import { RecipeImageAiLabelComponent } from '../recipe-image-ai-label/recipe-image-ai-label.component';
 
 /**
  * Drawer "Mój plan" - globalny panel wysuwany z prawej strony.
@@ -46,6 +47,7 @@ import { formatRecipeVariantLabel } from '../../utils/recipe-variant-label';
         MatSnackBarModule,
         MatDialogModule,
         MatTooltipModule,
+        RecipeImageAiLabelComponent,
     ],
     templateUrl: './my-plan-drawer.component.html',
     styleUrl: './my-plan-drawer.component.scss',
@@ -243,6 +245,17 @@ export class MyPlanDrawerComponent {
             item.recipe.variant_name,
             item.recipe.active_variant_count
         );
+    }
+
+    imageLabel(item: PlanListItemDto): string | null {
+        switch (item.recipe.image_origin) {
+            case 'significant_modification':
+                return 'Zdjęcie zmodyfikowane z wykorzystaniem AI';
+            case 'full_visualization':
+                return 'Wizualizacja potrawy wygenerowana przez AI';
+            default:
+                return null;
+        }
     }
 }
 

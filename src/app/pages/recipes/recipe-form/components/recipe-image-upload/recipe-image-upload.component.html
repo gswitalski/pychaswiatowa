@@ -3,6 +3,7 @@
         <!-- Success state: Image preview -->
         <div class="image-preview">
             <img [src]="displayImageUrl" alt="Podgląd zdjęcia przepisu" />
+            <pych-recipe-image-ai-label [origin]="imageOrigin()" />
             <div class="image-overlay">
                 <button
                     mat-icon-button

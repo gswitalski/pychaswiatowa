@@ -78,6 +78,7 @@ export class PublicCookbookDetailPageComponent implements OnInit {
             id: recipe.id,
             name: recipe.name,
             imageUrl: recipe.image_path,
+            imageOrigin: recipe.image_origin ?? null,
             categoryName: recipe.category?.name ?? null,
             slug: this.slugService.slugify(recipe.name),
             isTermorobot: recipe.is_termorobot,

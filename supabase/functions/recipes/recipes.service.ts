@@ -95,6 +95,7 @@ export interface RecipeListItemDto {
     id: number;
     name: string;
     image_path: string | null;
+    image_origin: RecipeImageOrigin | null;
     created_at: string;
     visibility: RecipeVisibility;
     is_owner: boolean;
@@ -309,7 +310,7 @@ export interface GetRecipesFeedOptions {
 }
 
 /** Columns to select for recipe list queries. */
-const RECIPE_LIST_SELECT_COLUMNS = 'id, name, image_path, created_at, visibility, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer';
+const RECIPE_LIST_SELECT_COLUMNS = 'id, name, image_path, image_origin, created_at, visibility, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer';
 
 /** Columns to select for recipe detail queries. */
 const RECIPE_DETAIL_SELECT_COLUMNS =
@@ -650,12 +651,30 @@ export async function getRecipes(
         getRecipeIdsInPlan(client, recipeIds, requesterUserId),
         getRecipeFlagsMap(client, recipeIds, requesterUserId),
     ]);
+    const { data: imageOriginRows, error: imageOriginError } = await rpcClient
+        .from('recipes')
+        .select('id, image_path, image_origin')
+        .in('id', recipeIds);
+    if (imageOriginError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch recipe image origins');
+    }
+    const imageOrigins = new Map(
+        (imageOriginRows ?? []).map((row) => [
+            Number(row.id),
+            row.image_path?.trim()
+                ? (row.image_origin as RecipeImageOrigin | null) ?? null
+                : null,
+        ]),
+    );
 
     // Map the data to DTOs
     const recipes: RecipeListItemDto[] = data.map((recipe) => ({
         id: Number(recipe.id),
         name: recipe.name,
         image_path: recipe.image_path,
+        image_origin: recipe.image_path?.trim()
+            ? imageOrigins.get(Number(recipe.id)) ?? null
+            : null,
         created_at: recipe.created_at,
         visibility: recipe.visibility as RecipeVisibility,
         is_owner: Boolean(recipe.is_owner),
@@ -900,12 +919,30 @@ export async function getRecipesFeed(
         getRecipeIdsInPlan(client, recipeIds, requesterUserId),
         getRecipeFlagsMap(client, recipeIds, requesterUserId),
     ]);
+    const { data: imageOriginRows, error: imageOriginError } = await rpcClient
+        .from('recipes')
+        .select('id, image_path, image_origin')
+        .in('id', recipeIds);
+    if (imageOriginError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch recipe image origins');
+    }
+    const imageOrigins = new Map(
+        (imageOriginRows ?? []).map((row) => [
+            Number(row.id),
+            row.image_path?.trim()
+                ? (row.image_origin as RecipeImageOrigin | null) ?? null
+                : null,
+        ]),
+    );
 
     // Map the data to DTOs
     const recipes: RecipeListItemDto[] = data.map((recipe) => ({
         id: Number(recipe.id),
         name: recipe.name,
         image_path: recipe.image_path,
+        image_origin: recipe.image_path?.trim()
+            ? imageOrigins.get(Number(recipe.id)) ?? null
+            : null,
         created_at: recipe.created_at,
         visibility: recipe.visibility as RecipeVisibility,
         is_owner: Boolean(recipe.is_owner),
@@ -1239,7 +1276,9 @@ export function mapToRecipeDetailDto(
         name: data.name!,
         description: data.description,
         image_path: data.image_path,
-        image_origin: data.image_origin ?? null,
+        image_origin: data.image_path?.trim()
+            ? (data.image_origin as RecipeImageOrigin | null) ?? null
+            : null,
         image_origin_locked: Boolean(data.image_origin_locked),
         created_at: data.created_at!,
         updated_at: data.updated_at!,

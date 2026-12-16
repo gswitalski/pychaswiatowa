@@ -19,6 +19,7 @@ export interface RecentlyVisitedRecipeDto {
     id: number;
     name: string;
     image_path: string | null;
+    image_origin?: 'photography' | 'significant_modification' | 'full_visualization' | null;
     category_id: number | null;
     category_name: string | null;
     visibility: RecentlyVisitedVisibility;
@@ -75,12 +76,16 @@ function mapRow(
     row: RecentlyVisitedRpcRow,
     groupingAllowed: boolean,
     favorites: Map<number, { is_favorite: boolean }>,
+    imageOrigins: Map<number, RecentlyVisitedRecipeDto['image_origin']>,
 ): RecentlyVisitedRecipeDto {
     const id = Number(row.id);
     const dto: RecentlyVisitedRecipeDto = {
         id,
         name: row.name,
         image_path: row.image_path ?? null,
+        image_origin: row.image_path?.trim()
+            ? imageOrigins.get(id) ?? null
+            : null,
         category_id: row.category_id === null || row.category_id === undefined
             ? null
             : Number(row.category_id),
@@ -153,12 +158,27 @@ export async function getRecentlyVisitedRecipes(
         rows.map((row) => Number(row.id)),
         userId,
     );
+    const { data: imageRows, error: imageError } = await client
+        .from('recipes')
+        .select('id, image_path, image_origin')
+        .in('id', rows.map((row) => Number(row.id)));
+    if (imageError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch recently visited image origins');
+    }
+    const imageOrigins = new Map(
+        (imageRows ?? []).map((row) => [
+            Number(row.id),
+            row.image_path?.trim()
+                ? (row.image_origin as RecentlyVisitedRecipeDto['image_origin']) ?? null
+                : null,
+        ]),
+    );
 
     const sortedRows = [...rows].sort((a, b) => Number(a.rank) - Number(b.rank));
     const mapBucket = (bucket: 'recent' | 'frequent'): RecentlyVisitedRecipeDto[] =>
         sortedRows
             .filter((row) => row.bucket === bucket)
-            .map((row) => mapRow(row, Boolean(groupingAllowed), favorites));
+            .map((row) => mapRow(row, Boolean(groupingAllowed), favorites, imageOrigins));
 
     return {
         recent: mapBucket('recent'),

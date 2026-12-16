@@ -82,3 +82,4 @@ powtórzyć `revoke`.
 | PS-156 | Zapis pochodzenia zdjęcia i tekstu oraz migracja istniejących obrazów | zakończone | — |
 | PS-157 | Wybór pochodzenia zdjęcia przy wgraniu i blokada generatora | zakończone | — |
 | PS-158 | Uzupełnienie regulaminu serwisu o zasady treści AI | zakończone | — |
+| PS-159 | Widoczna etykieta zdjęcia przepisu i wariantu | zakończone | — |

@@ -62,6 +62,7 @@ export interface PlanRecipeRow {
         id: number;
         name: string;
         image_path: string | null;
+        image_origin: 'photography' | 'significant_modification' | 'full_visualization' | null;
         user_id: string;
         visibility: 'PRIVATE' | 'SHARED' | 'PUBLIC';
         deleted_at: string | null;

@@ -136,6 +136,7 @@ export interface AdminCookbookRecipeDto {
     variant_name: string | null;
     author_username: string | null;
     image_path: string | null;
+    image_origin?: 'photography' | 'significant_modification' | 'full_visualization' | null;
     is_public: boolean;
     is_deleted: boolean;
     position: number;

@@ -6,11 +6,12 @@
     <mat-card class="recipe-card">
         <div class="card-image-container">
             @if (fullImageUrl() && !imageFailed()) {
-            <img
-                [src]="fullImageUrl()"
-                [alt]="recipe().name"
-                (error)="onImageError()"
-                class="card-image" />
+                <img
+                    [src]="fullImageUrl()"
+                    [alt]="recipe().name"
+                    (error)="onImageError()"
+                    class="card-image" />
+                <pych-recipe-image-ai-label [origin]="recipe().imageOrigin ?? null" />
             } @else {
             <div class="card-image-placeholder">
                 <mat-icon>restaurant_menu</mat-icon>

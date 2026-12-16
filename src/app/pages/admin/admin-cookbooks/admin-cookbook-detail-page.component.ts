@@ -22,6 +22,7 @@ import {
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { SlugService } from '../../../shared/services/slug.service';
+import { RecipeImageAiLabelComponent } from '../../../shared/components/recipe-image-ai-label/recipe-image-ai-label.component';
 import {
     AdminCookbookRecipeDialogComponent,
     AdminCookbookRecipeDialogResult,
@@ -41,6 +42,7 @@ type PageState = 'loading' | 'ready' | 'error' | 'not-found';
     selector: 'pych-admin-cookbook-detail-page',
     standalone: true,
     imports: [
+        RecipeImageAiLabelComponent,
         DragDropModule,
         MatButtonModule,
         MatDialogModule,

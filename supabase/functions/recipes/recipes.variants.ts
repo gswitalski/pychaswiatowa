@@ -61,6 +61,39 @@ interface VariantRow {
     image_origin?: 'photography' | 'significant_modification' | 'full_visualization' | null;
     image_origin_locked?: boolean;
 }
+
+type RecipeImageOrigin =
+    | 'photography'
+    | 'significant_modification'
+    | 'full_visualization';
+
+async function getVariantImageOrigins(
+    client: TypedSupabaseClient,
+    rows: VariantRow[],
+): Promise<Map<number, RecipeImageOrigin | null>> {
+    const ids = rows.map((row) => Number(row.recipe_id));
+    if (ids.length === 0) return new Map();
+
+    const { data, error } = await client
+        .from('recipes')
+        .select('id, image_path, image_origin')
+        .in('id', ids);
+    if (error) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch recipe image origins');
+    }
+
+    return new Map((data ?? []).map((row) => {
+        const value = row as {
+            id: number;
+            image_path: string | null;
+            image_origin: RecipeImageOrigin | null;
+        };
+        return [
+            Number(value.id),
+            value.image_path?.trim() ? value.image_origin ?? null : null,
+        ];
+    }));
+}
 interface CreateVariantResult {
     recipe_id: number;
     source_image_path?: string | null;
@@ -104,13 +137,18 @@ export async function listRecipeVariants(
         p_recipe_id: recipeId, p_user_id: userId, p_is_admin: isAdmin,
     });
     if (error) mapRpcError(error);
+    const rows = data as VariantRow[] | null ?? [];
+    const origins = await getVariantImageOrigins(_client, rows);
     return {
-        data: (data as VariantRow[] | null ?? []).map((row) => ({
+        data: rows.map((row) => ({
             recipe_id: Number(row.recipe_id),
             variant_name: row.variant_name,
             is_default: Boolean(row.is_default),
             sort_order: Number(row.sort_order),
             image_path: row.image_path ?? null,
+            image_origin: row.image_path?.trim()
+                ? origins.get(Number(row.recipe_id)) ?? null
+                : null,
             chips: {
                 diet_type: row.diet_type ?? null,
                 is_termorobot: Boolean(row.is_termorobot),

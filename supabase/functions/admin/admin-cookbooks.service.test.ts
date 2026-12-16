@@ -409,6 +409,7 @@ Deno.test("PS-131 maps cookbook RPC details, order, null author and state flags"
                     variant_name: "Podstawowa",
                     author_username: null,
                     image_path: "user/8/barszcz.webp",
+                    image_origin: "full_visualization",
                     is_public: false,
                     is_deleted: true,
                     position: "0",
@@ -424,6 +425,7 @@ Deno.test("PS-131 maps cookbook RPC details, order, null author and state flags"
         variant_name: "Podstawowa",
         author_username: null,
         image_path: "user/8/barszcz.webp",
+        image_origin: "full_visualization",
         is_public: false,
         is_deleted: true,
         position: 0,
@@ -465,7 +467,8 @@ Deno.test("PS-133 preserves variant-specific image paths and null values", async
                         title: null,
                         variant_name: null,
                         author_username: null,
-                        image_path: null,
+                        image_path: "",
+                        image_origin: "photography",
                         is_public: false,
                         is_deleted: true,
                         position: 2,
@@ -481,8 +484,9 @@ Deno.test("PS-133 preserves variant-specific image paths and null values", async
     assertEquals(result.recipes.map((recipe) => recipe.image_path), [
         "user/8/barszcz.webp",
         "user/9/barszcz-vegan.webp",
-        null,
+        "",
     ]);
+    assertEquals(result.recipes[2].image_origin, null);
 });
 
 Deno.test("PS-131 maps public search and marks existing recipes", async () => {

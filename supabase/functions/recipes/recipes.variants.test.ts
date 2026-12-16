@@ -36,7 +36,7 @@ function mockClient(
                 remove: () => Promise.resolve({ error: storageResponse?.removeError ?? null }),
             }),
         },
-        from: () => ({
+        from: (_table: string) => ({
             update: (payload: unknown) => {
                 updates.push(payload);
                 return {
@@ -46,6 +46,14 @@ function mockClient(
                 };
             },
             select: () => ({
+                in: (_column: string, _values: unknown[]) => Promise.resolve({
+                    data: _values.map((id) => ({
+                        id,
+                        image_path: sourceImagePath,
+                        image_origin: sourceImagePath ? 'significant_modification' : null,
+                    })),
+                    error: null,
+                }),
                 eq: (column: string, value: unknown) => {
                     selectFilters.push({ column, value });
                     return {

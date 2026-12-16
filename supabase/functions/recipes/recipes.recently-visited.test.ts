@@ -57,6 +57,28 @@ function createUserClient(options: MockOptions = {}) {
             });
         },
         from(table: string) {
+            if (table === 'recipes') {
+                let ids: number[] = [];
+                const recipeQuery = {
+                    select: () => recipeQuery,
+                    in: (_column: string, value: number[]) => {
+                        ids = value;
+                        return recipeQuery;
+                    },
+                    then: (resolve: (value: unknown) => void) =>
+                        resolve({
+                            data: ids.map((id) => ({
+                                id,
+                                image_path: id === 12 || id === 77 ? `img/${id}.webp` : null,
+                                image_origin: id === 12 || id === 77
+                                    ? 'significant_modification'
+                                    : null,
+                            })),
+                            error: null,
+                        }),
+                };
+                return recipeQuery;
+            }
             assertEquals(table, 'user_recipe_flags');
             let ids: number[] = [];
             const query = {
@@ -137,6 +159,7 @@ Deno.test('PS-152 serwis: id karty to wariant z RPC, mapowanie liczb i pól opcj
         id: 77,
         name: 'Przepis 77',
         image_path: 'img/77.webp',
+        image_origin: 'significant_modification',
         category_id: null,
         category_name: null,
         visibility: 'SHARED',
@@ -253,6 +276,7 @@ Deno.test('PS-152 handler: przekazuje flagę admina z JWT i zwraca dane serwisu'
             id: 1,
             name: 'A',
             image_path: null,
+            image_origin: null,
             category_id: null,
             category_name: null,
             visibility: 'PUBLIC',

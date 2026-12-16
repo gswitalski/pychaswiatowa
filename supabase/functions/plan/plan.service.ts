@@ -305,6 +305,7 @@ export async function getPlan(userId: string): Promise<GetPlanResponseDto> {
                 id,
                 name,
                 image_path,
+                image_origin,
                 user_id,
                 visibility,
                 deleted_at,
@@ -405,6 +406,9 @@ export async function getPlan(userId: string): Promise<GetPlanResponseDto> {
             id: row.recipes.id,
             name: row.recipes.name,
             image_path: row.recipes.image_path,
+            image_origin: row.recipes.image_path?.trim()
+                ? row.recipes.image_origin ?? null
+                : null,
             ...(variantsAllowed
                 ? {
                     variant_name: row.recipes.variant_name,

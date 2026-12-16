@@ -9,6 +9,7 @@ type RecipeListVariantData = Pick<
     | 'id'
     | 'name'
     | 'image_path'
+    | 'image_origin'
     | 'category_name'
     | 'is_termorobot'
     | 'is_grill'
@@ -26,6 +27,7 @@ type PublicVariantData = Pick<
     | 'id'
     | 'name'
     | 'image_path'
+    | 'image_origin'
     | 'is_termorobot'
     | 'is_grill'
     | 'is_air_fryer'
@@ -47,6 +49,7 @@ export function mapRecipeListItemToCardData(
         id: item.id,
         name: item.name,
         imageUrl: item.image_path,
+        imageOrigin: item.image_origin ?? null,
         categoryName,
         isTermorobot: item.is_termorobot ?? false,
         isGrill: item.is_grill ?? false,
