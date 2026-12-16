@@ -1,7 +1,7 @@
 # Regulamin serwisu „PychaŚwiatowa” (Warunki korzystania)
 
 > **Data publikacji:** 28.02.2026
-> **Ostatnia aktualizacja:** 04.11.2026
+> **Ostatnia aktualizacja:** 16.12.2026
 
 ## 1. Informacje podstawowe
 
@@ -105,8 +105,14 @@ Na potrzeby Regulaminu przyjmuje się następujące definicje:
    - mogą zawierać błędy, nieścisłości lub niepełne informacje,
    - wymagają weryfikacji przez Użytkownika przed zapisaniem/udostępnieniem,
    - mogą różnić się w zależności od danych wejściowych i ograniczeń technologii.
-3. Użytkownik zobowiązuje się nie wykorzystywać Funkcji AI w sposób naruszający prawo lub prawa osób trzecich (w szczególności poprzez generowanie lub publikowanie treści bezprawnych).
-4. Funkcje AI podlegają limitom ilościowym uzależnionym od posiadanego planu. Aktualne limity dla planów Free i Premium są prezentowane w Serwisie na stronie [Cennik](/pricing). Usługodawca może zmieniać limity z ważnych przyczyn (np. koszty usług zewnętrznych, nadużycia), z poszanowaniem praw Użytkowników Premium.
+3. Użytkownik przyjmuje do wiadomości, że:
+   - wizualizacja potrawy jest obrazem wygenerowanym przez AI i nie stanowi fotografii ugotowanej potrawy,
+   - wariant przepisu przygotowany przez AI może zawierać błędy, nieścisłości lub niepełne informacje,
+   - w przypadku alergii lub stosowania diety Użytkownik powinien samodzielnie sprawdzić pełny skład przepisu i wariantu,
+   - urządzenia opisane w Przepisie są sprzętem kuchennym, a korzystanie z nich wymaga stosowania się do instrukcji producenta,
+   - Przepisy i warianty nie zastępują porady lekarza ani dietetyka.
+4. Użytkownik zobowiązuje się nie wykorzystywać Funkcji AI w sposób naruszający prawo lub prawa osób trzecich (w szczególności poprzez generowanie lub publikowanie treści bezprawnych).
+5. Funkcje AI podlegają limitom ilościowym uzależnionym od posiadanego planu. Aktualne limity dla planów Free i Premium są prezentowane w Serwisie na stronie [Cennik](/pricing). Usługodawca może zmieniać limity z ważnych przyczyn (np. koszty usług zewnętrznych, nadużycia), z poszanowaniem praw Użytkowników Premium.
 
 ## 11. Premium (abonament)
 
