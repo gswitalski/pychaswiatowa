@@ -45,6 +45,9 @@ exception
         raise;
 end;
 $$;
+-- Deferred constraint trigger recipe_family_check_default stays pending after
+-- the backfill. ALTER TABLE cannot run until those events fire.
+set constraints all immediate;
 alter table public.recipes enable trigger set_updated_at;
 
 update public.cookbooks
