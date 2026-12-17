@@ -36,7 +36,11 @@ Funkcje Edge wymagają kluczy API do generowania tekstów i obrazów:
 
 #### Środowisko lokalne
 
-Utwórz plik `supabase/.env.local` z następującą zawartością:
+`supabase start` i `supabase db reset` wczytują sekrety funkcji Edge z
+`supabase/functions/.env`. Ten plik jest w `.gitignore`. Bez niego kontener
+edge runtime wstaje po resecie bez kluczy AI.
+
+Utwórz `supabase/functions/.env`:
 
 ```bash
 OPENAI_API_KEY=sk-your-openai-api-key-here
@@ -45,15 +49,14 @@ GEMINI_API_KEY=AIza-your-gemini-api-key-here
 # OPENAI_MODEL=gpt-4o-mini
 ```
 
-Po uruchomieniu lokalnego Supabase (`supabase start`) w osobnym terminalu
-uruchom funkcje Edge z tym plikiem i zostaw proces włączony:
+Te same klucze mogą zostać w `supabase/.env.local`: stamtąd CLI podstawia
+`env(...)` w `config.toml` (Studio i logowanie Google). Po zmianie
+`supabase/functions/.env` zrestartuj stack (`supabase stop`, potem
+`supabase start`). Samo `supabase start` na już działającym stacku nie
+podmienia env funkcji.
 
-```bash
-supabase functions serve --env-file ./supabase/.env.local
-```
-
-Samo `supabase start` nie wczytuje `supabase/.env.local`. Po zmianie tego
-pliku uruchom ponownie `supabase functions serve`.
+`supabase functions serve --env-file` jest potrzebne tylko wtedy, gdy
+odpalasz funkcje poza stackiem z `supabase start`.
 
 #### Środowisko produkcyjne (Supabase Cloud)
 
@@ -108,7 +111,7 @@ supabase secrets list
 ## Uwagi
 
 - Plik `.env.local` jest ignorowany przez git (jest w .gitignore)
-- Plik `supabase/.env.local` również powinien być w .gitignore
+- Pliki `supabase/.env.local` i `supabase/functions/.env` też są w `.gitignore`
 - Nie commituj plików z rzeczywistymi kluczami API
 - Dla testów lokalnych możesz użyć konta testowego z bazy danych development
 - Dla CI/CD użyj GitHub Secrets do przechowywania tych wartości
