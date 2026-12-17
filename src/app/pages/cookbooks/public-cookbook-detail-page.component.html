@@ -17,11 +17,22 @@
             <header class="cookbook-detail__header">
                 <div class="cookbook-detail__cover">
                     @if (coverImageUrl() && !coverImageFailed()) {
-                        <img
-                            [src]="coverImageUrl()"
-                            [alt]="book.title"
-                            (error)="onCoverImageError()"
-                        />
+                        <div class="cookbook-detail__cover-media">
+                            <img
+                                [src]="coverImageUrl()"
+                                [alt]="book.title"
+                                (error)="onCoverImageError()"
+                            />
+                            @if (coverAiLabel(); as originLabel) {
+                                <pych-recipe-image-ai-label
+                                    class="cover-ai-icon"
+                                    [origin]="book.cover_image_origin"
+                                    [iconOnly]="true"
+                                    [matTooltip]="originLabel"
+                                    matTooltipPosition="above"
+                                />
+                            }
+                        </div>
                     } @else {
                         <div class="cookbook-detail__cover-fallback" aria-hidden="true">
                             <mat-icon>restaurant_menu</mat-icon>

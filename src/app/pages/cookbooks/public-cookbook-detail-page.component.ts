@@ -9,6 +9,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { catchError, of, take } from 'rxjs';
 import {
     PublicCookbookDetailDto,
@@ -21,12 +22,22 @@ import {
     RecipeCardComponent,
     RecipeCardData,
 } from '../../shared/components/recipe-card/recipe-card';
+import {
+    RecipeImageAiLabelComponent,
+    recipeImageAiLabelText,
+} from '../../shared/components/recipe-image-ai-label/recipe-image-ai-label.component';
 import { SlugService } from '../../shared/services/slug.service';
 
 @Component({
     selector: 'pych-public-cookbook-detail-page',
     standalone: true,
-    imports: [MatButtonModule, MatIconModule, RecipeCardComponent],
+    imports: [
+        MatButtonModule,
+        MatIconModule,
+        MatTooltipModule,
+        RecipeCardComponent,
+        RecipeImageAiLabelComponent,
+    ],
     templateUrl: './public-cookbook-detail-page.component.html',
     styleUrl: './public-cookbook-detail-page.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,6 +70,9 @@ export class PublicCookbookDetailPageComponent implements OnInit {
         const color = this.cookbook()?.title_color?.trim() ?? '';
         return /^#[0-9a-f]{3,8}$/i.test(color) ? color : null;
     });
+    readonly coverAiLabel = computed(() =>
+        recipeImageAiLabelText(this.cookbook()?.cover_image_origin)
+    );
 
     ngOnInit(): void {
         this.load();

@@ -1,6 +1,9 @@
 import 'zone.js';
 import 'zone.js/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { RouterTestingModule } from '@angular/router/testing';
 import {
     BrowserDynamicTestingModule,
@@ -25,7 +28,7 @@ describe('PublishedCookbooksPageComponent', () => {
     beforeEach(async () => {
         getPublishedCookbooks.mockReset();
         await TestBed.configureTestingModule({
-            imports: [PublishedCookbooksPageComponent, RouterTestingModule],
+            imports: [PublishedCookbooksPageComponent, NoopAnimationsModule, RouterTestingModule],
             providers: [
                 {
                     provide: PublicCookbookService,
@@ -53,6 +56,7 @@ describe('PublishedCookbooksPageComponent', () => {
         subtitle: 'Sezon',
         title_color: '#111111',
         cover_image_path: 'covers/1.webp',
+        cover_image_origin: null,
         ...overrides,
     });
 
@@ -76,6 +80,29 @@ describe('PublishedCookbooksPageComponent', () => {
             element.textContent.indexOf('Bez okładki'),
         );
         expect(element.querySelectorAll('.promoted-cookbook-card__fallback').length).toBe(1);
+    });
+
+    it('kładzie samą ikonę AI na okładce, a zdanie zostawia w tooltipie i nazwie karty', () => {
+        const sentence = 'Wizualizacja potrawy wygenerowana przez AI';
+        getPublishedCookbooks.mockReturnValue(of([
+            card({ title: 'Wizualizacja', cover_image_origin: 'full_visualization' }),
+            card({ id: 2, title: 'Fotografia', cover_image_origin: 'photography' }),
+        ]));
+        create();
+
+        const element = fixture.nativeElement as HTMLElement;
+        const media = element.querySelector('.promoted-cookbook-card__media');
+        const label = media?.querySelector('pych-recipe-image-ai-label');
+        const tooltip = fixture.debugElement
+            .query(By.css('pych-recipe-image-ai-label'))
+            .injector.get(MatTooltip);
+
+        expect(element.querySelectorAll('pych-recipe-image-ai-label').length).toBe(1);
+        expect(label?.classList.contains('cover-ai-icon')).toBe(true);
+        expect(label?.querySelector('img')?.getAttribute('src')).toBe('/icons/ai-label.svg');
+        expect(label?.textContent).not.toContain(sentence);
+        expect(tooltip.message).toBe(sentence);
+        expect(element.querySelector('a.promoted-cookbook-card')?.getAttribute('aria-label')).toContain(sentence);
     });
 
     it('pokazuje pusty katalog', () => {

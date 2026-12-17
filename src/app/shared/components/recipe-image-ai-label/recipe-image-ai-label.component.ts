@@ -1,6 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RecipeImageOrigin } from '../../../../../shared/contracts/types';
 
+export function recipeImageAiLabelText(origin: RecipeImageOrigin | null | undefined): string | null {
+    switch (origin) {
+        case 'significant_modification':
+            return 'Zdjęcie zmodyfikowane z wykorzystaniem AI';
+        case 'full_visualization':
+            return 'Wizualizacja potrawy wygenerowana przez AI';
+        default:
+            return null;
+    }
+}
+
 @Component({
     selector: 'pych-recipe-image-ai-label',
     standalone: true,
@@ -43,14 +54,5 @@ export class RecipeImageAiLabelComponent {
     readonly origin = input<RecipeImageOrigin | null>(null);
     readonly iconOnly = input(false);
 
-    readonly label = computed(() => {
-        switch (this.origin()) {
-            case 'significant_modification':
-                return 'Zdjęcie zmodyfikowane z wykorzystaniem AI';
-            case 'full_visualization':
-                return 'Wizualizacja potrawy wygenerowana przez AI';
-            default:
-                return null;
-        }
-    });
+    readonly label = computed(() => recipeImageAiLabelText(this.origin()));
 }

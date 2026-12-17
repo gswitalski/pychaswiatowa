@@ -2,6 +2,7 @@ import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     DestroyRef,
     inject,
     OnInit,
@@ -22,7 +23,10 @@ import {
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { SlugService } from '../../../shared/services/slug.service';
-import { RecipeImageAiLabelComponent } from '../../../shared/components/recipe-image-ai-label/recipe-image-ai-label.component';
+import {
+    RecipeImageAiLabelComponent,
+    recipeImageAiLabelText,
+} from '../../../shared/components/recipe-image-ai-label/recipe-image-ai-label.component';
 import {
     AdminCookbookRecipeDialogComponent,
     AdminCookbookRecipeDialogResult,
@@ -75,6 +79,9 @@ export class AdminCookbookDetailPageComponent implements OnInit {
     readonly cookbookId = signal(0);
     readonly imageLoadErrors = signal<Set<number>>(new Set());
     readonly coverImageLoadError = signal(false);
+    readonly coverAiLabel = computed(() =>
+        recipeImageAiLabelText(this.cookbook()?.cover_image_origin ?? null)
+    );
     readonly savingCoverRecipeId = signal<number | null>(null);
     readonly isSavingTitleColor = signal(false);
     readonly isGeneratingAiCover = signal(false);

@@ -17,6 +17,8 @@ const cookbook = {
     created_at: "2026-12-12T00:00:00Z",
     cover_image_path: null,
     cover_recipe_id: null,
+    cover_image_origin: null,
+    cover_image_origin_locked: false,
 };
 
 function details(names: string[]) {

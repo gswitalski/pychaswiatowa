@@ -14,11 +14,31 @@
     background: var(--mat-sys-surface-container-high);
 }
 
+.promoted-cookbook-card__media {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+}
+
 .promoted-cookbook-card__image,
 .promoted-cookbook-card__fallback {
     width: 100%;
-    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
     object-fit: cover;
+}
+
+.cover-ai-icon {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    z-index: 2;
+    width: 1.75rem;
+    height: 1.75rem;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 
 .promoted-cookbook-card__fallback {

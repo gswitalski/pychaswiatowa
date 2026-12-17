@@ -20,6 +20,8 @@ const details = {
         created_at: "2026-01-01",
         cover_image_path: null,
         cover_recipe_id: null,
+        cover_image_origin: null,
+        cover_image_origin_locked: false,
     },
     recipes: [
         {

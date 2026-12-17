@@ -14,6 +14,7 @@ import {
     ADMIN_USERS_SORT_FIELDS,
     type AdminCookbookDetailsDto,
     type AdminCookbookDto,
+    type AdminCookbookCoverDto,
     type AdminCookbookListItemDto,
     type AdminCookbookRecipeDto,
     type AdminCookbookRecipeSearchDto,
@@ -43,7 +44,7 @@ import {
 const ADMIN_COOKBOOK_SELECT =
     "id, title, description, subtitle, title_color, is_published, is_promoted, created_at";
 const ADMIN_COOKBOOK_LIST_SELECT =
-    `${ADMIN_COOKBOOK_SELECT}, cover_image_path, cookbook_recipes(count)`;
+    `${ADMIN_COOKBOOK_SELECT}, cover_image_path, cover_image_origin, cover_image_origin_locked, cookbook_recipes(count)`;
 
 interface AdminCookbookRow {
     id: number | string | null;
@@ -56,6 +57,8 @@ interface AdminCookbookRow {
     created_at: string | null;
     cover_image_path?: string | null;
     cover_recipe_id?: number | string | null;
+    cover_image_origin?: string | null;
+    cover_image_origin_locked?: boolean | null;
     cookbook_recipes?: Array<{ count: number | string | null }> | null;
 }
 
@@ -229,6 +232,11 @@ function mapCookbookListRow(row: AdminCookbookRow): AdminCookbookListItemDto {
     return {
         ...cookbook,
         cover_image_path: row.cover_image_path ?? null,
+        cover_image_origin: normalizeCookbookCoverOrigin(
+            row.cover_image_path,
+            row.cover_image_origin,
+        ),
+        cover_image_origin_locked: row.cover_image_origin_locked ?? false,
         recipes_count: parsedCount,
     };
 }
@@ -283,10 +291,7 @@ function parseCookbookRecipeCount(rawRelations: unknown): number {
 
 function mapCookbookDetailsRow(
     row: AdminCookbookRow,
-): AdminCookbookDto & {
-    cover_image_path: string | null;
-    cover_recipe_id: number | null;
-} {
+): AdminCookbookDto & AdminCookbookCoverDto {
     return {
         ...mapCookbookRow(row),
         cover_image_path: row.cover_image_path ?? null,
@@ -294,7 +299,29 @@ function mapCookbookDetailsRow(
                 row.cover_recipe_id === undefined
             ? null
             : Number(row.cover_recipe_id),
+        cover_image_origin: normalizeCookbookCoverOrigin(
+            row.cover_image_path,
+            row.cover_image_origin,
+        ),
+        cover_image_origin_locked: row.cover_image_origin_locked ?? false,
     };
+}
+
+function normalizeCookbookCoverOrigin(
+    path: string | null | undefined,
+    origin: string | null | undefined,
+): "photography" | "significant_modification" | "full_visualization" | null {
+    if (!path?.trim()) {
+        return null;
+    }
+    if (
+        origin === "photography" ||
+        origin === "significant_modification" ||
+        origin === "full_visualization"
+    ) {
+        return origin;
+    }
+    return null;
 }
 
 function normalizeAdminUsersQuery(

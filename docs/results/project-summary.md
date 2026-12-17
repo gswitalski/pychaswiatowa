@@ -83,3 +83,4 @@ powtórzyć `revoke`.
 | PS-157 | Wybór pochodzenia zdjęcia przy wgraniu i blokada generatora | zakończone | — |
 | PS-158 | Uzupełnienie regulaminu serwisu o zasady treści AI | zakończone | — |
 | PS-159 | Widoczna etykieta zdjęcia przepisu i wariantu | zakończone | — |
+| PS-160 | Etykieta okładki książki z chwili ustawienia | zakończone | generator okładki i błąd zapisu nieklikane w przeglądarce |

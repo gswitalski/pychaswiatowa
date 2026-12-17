@@ -35,6 +35,7 @@ export interface PromotedCookbookRow {
     subtitle: string;
     title_color: string;
     cover_image_path: string | null;
+    cover_image_origin?: RecipeImageOrigin | null;
     created_at: string;
     is_published: boolean;
     is_promoted: boolean;
@@ -46,10 +47,11 @@ export interface PublicPromotedCookbookDto {
     subtitle: string;
     title_color: string;
     cover_image_path: string;
+    cover_image_origin: RecipeImageOrigin | null;
 }
 
 const PROMOTED_COOKBOOK_SELECT =
-    'id, title, subtitle, title_color, cover_image_path, created_at, is_published, is_promoted';
+    'id, title, subtitle, title_color, cover_image_path, cover_image_origin, created_at, is_published, is_promoted';
 const PROMOTED_COOKBOOK_LIMIT = 8;
 
 export function selectPromotedCookbooks(
@@ -63,6 +65,9 @@ export function selectPromotedCookbooks(
             return coverImagePath ? [{
                 ...row,
                 cover_image_path: coverImagePath,
+                cover_image_origin: coverImagePath
+                    ? row.cover_image_origin ?? null
+                    : null,
             }] : [];
         });
 
@@ -97,6 +102,7 @@ function toPublicPromotedCookbookDto(row: PromotedCookbookRow): PublicPromotedCo
         subtitle: row.subtitle,
         title_color: row.title_color,
         cover_image_path: row.cover_image_path as string,
+        cover_image_origin: row.cover_image_origin ?? null,
     };
 }
 
@@ -131,6 +137,7 @@ export interface PublishedCookbookRow {
     subtitle: string;
     title_color: string;
     cover_image_path: string | null;
+    cover_image_origin?: RecipeImageOrigin | null;
     created_at: string;
     is_published: boolean;
     is_promoted: boolean;
@@ -142,10 +149,11 @@ export interface PublicCookbookCardDto {
     subtitle: string;
     title_color: string;
     cover_image_path: string | null;
+    cover_image_origin: RecipeImageOrigin | null;
 }
 
 const PUBLISHED_COOKBOOK_SELECT =
-    'id, title, subtitle, title_color, cover_image_path, created_at, is_published, is_promoted';
+    'id, title, subtitle, title_color, cover_image_path, cover_image_origin, created_at, is_published, is_promoted';
 
 export function selectPublishedCookbooks(
     rows: PublishedCookbookRow[],
@@ -160,6 +168,9 @@ export function selectPublishedCookbooks(
                 subtitle: row.subtitle,
                 title_color: row.title_color,
                 cover_image_path: coverImagePath.length > 0 ? coverImagePath : null,
+                cover_image_origin: coverImagePath.length > 0
+                    ? row.cover_image_origin ?? null
+                    : null,
                 createdAt: new Date(row.created_at).getTime(),
                 isPromoted: row.is_promoted,
             };
@@ -170,12 +181,13 @@ export function selectPublishedCookbooks(
             }
             return right.createdAt - left.createdAt || right.id - left.id;
         })
-        .map(({ id, title, subtitle, title_color, cover_image_path }) => ({
+        .map(({ id, title, subtitle, title_color, cover_image_path, cover_image_origin }) => ({
             id,
             title,
             subtitle,
             title_color,
             cover_image_path,
+            cover_image_origin,
         }));
 }
 
@@ -210,6 +222,7 @@ export interface PublicCookbookRow {
     description: string;
     title_color: string;
     cover_image_path: string | null;
+    cover_image_origin?: RecipeImageOrigin | null;
     is_published: boolean;
     is_promoted: boolean;
 }
@@ -259,6 +272,7 @@ export interface PublicCookbookDetailDto {
     description: string;
     title_color: string;
     cover_image_path: string;
+    cover_image_origin: RecipeImageOrigin | null;
     recipes: PublicCookbookRecipeDto[];
 }
 
@@ -269,7 +283,12 @@ export function qualifyPublicCookbook(
         return null;
     }
 
-    return { ...row, cover_image_path: row.cover_image_path?.trim() ?? "" };
+    const coverImagePath = row.cover_image_path?.trim() ?? "";
+    return {
+        ...row,
+        cover_image_path: coverImagePath,
+        cover_image_origin: coverImagePath ? row.cover_image_origin ?? null : null,
+    };
 }
 
 export function mapPublicCookbookRecipes(params: {
@@ -321,7 +340,7 @@ export function mapPublicCookbookRecipes(params: {
 }
 
 const PUBLIC_COOKBOOK_SELECT =
-    'id, title, subtitle, description, title_color, cover_image_path, is_published, is_promoted';
+    'id, title, subtitle, description, title_color, cover_image_path, cover_image_origin, is_published, is_promoted';
 const PUBLIC_COOKBOOK_RECIPE_SELECT =
     'id, user_id, name, image_path, image_origin, category_id, category_name, recipe_family_id, variant_name, active_variant_count, is_termorobot, is_grill, is_air_fryer';
 
@@ -445,6 +464,7 @@ export async function getPublicCookbookById(
         description: cookbook.description,
         title_color: cookbook.title_color,
         cover_image_path: cookbook.cover_image_path as string,
+        cover_image_origin: cookbook.cover_image_origin ?? null,
         recipes,
     };
 }

@@ -17,6 +17,7 @@ function row(overrides: Partial<PromotedCookbookRow> = {}): PromotedCookbookRow 
         subtitle: 'Podtytuł',
         title_color: '#fff',
         cover_image_path: '  covers/book.webp  ',
+        cover_image_origin: null,
         created_at: '2026-01-01T00:00:00Z',
         is_published: true,
         is_promoted: true,
@@ -39,6 +40,7 @@ Deno.test('promoted cookbook selection filters flags and trims cover paths', () 
         subtitle: 'Podtytuł',
         title_color: '#fff',
         cover_image_path: 'covers/book.webp',
+        cover_image_origin: null,
     }]);
     assertEquals(result.isRandomized, false);
 });

@@ -1,15 +1,26 @@
 <a
     class="promoted-cookbook-card"
     [routerLink]="['/cookbooks', cookbook().id]"
-    [attr.aria-label]="cookbook().title"
+    [attr.aria-label]="accessibleLabel()"
 >
     @if (imageUrl() && !imageFailed()) {
-        <img
-            class="promoted-cookbook-card__image"
-            [src]="imageUrl()"
-            alt=""
-            (error)="onImageError()"
-        />
+        <div class="promoted-cookbook-card__media">
+            <img
+                class="promoted-cookbook-card__image"
+                [src]="imageUrl()"
+                alt=""
+                (error)="onImageError()"
+            />
+            @if (imageAiLabel(); as originLabel) {
+                <pych-recipe-image-ai-label
+                    class="cover-ai-icon"
+                    [origin]="cookbook().cover_image_origin"
+                    [iconOnly]="true"
+                    [matTooltip]="originLabel"
+                    matTooltipPosition="above"
+                />
+            }
+        </div>
     } @else {
         <div class="promoted-cookbook-card__fallback" aria-hidden="true">
             <mat-icon>restaurant_menu</mat-icon>
