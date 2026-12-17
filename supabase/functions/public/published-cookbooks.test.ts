@@ -12,6 +12,7 @@ function row(overrides: Partial<PublishedCookbookRow> = {}): PublishedCookbookRo
         subtitle: "Podtytuł",
         title_color: "#111111",
         cover_image_path: "covers/1.webp",
+        cover_image_origin: null,
         created_at: "2026-06-01T00:00:00.000Z",
         is_published: true,
         is_promoted: false,

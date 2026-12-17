@@ -17,7 +17,18 @@
         <header class="page-header">
             @if (coverImageUrl(); as coverUrl) {
                 <div class="cookbook-cover" (error)="onCoverImageError()">
-                    <img [src]="coverUrl" alt="" aria-hidden="true" (error)="onCoverImageError()" />
+                    <div class="cookbook-cover-media">
+                        <img [src]="coverUrl" alt="" aria-hidden="true" (error)="onCoverImageError()" />
+                        @if (coverAiLabel(); as originLabel) {
+                            <pych-recipe-image-ai-label
+                                class="cover-ai-icon"
+                                [origin]="cookbook()?.cover_image_origin ?? null"
+                                [iconOnly]="true"
+                                [matTooltip]="originLabel"
+                                matTooltipPosition="above"
+                            />
+                        }
+                    </div>
                     <div class="cover-text" aria-hidden="true" [style.color]="cookbook()?.title_color">
                         <strong>{{ cookbook()?.title }}</strong>
                         @if (cookbook()?.subtitle) {

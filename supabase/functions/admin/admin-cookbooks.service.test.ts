@@ -67,6 +67,8 @@ Deno.test("returns complete cookbook list without audit author", async () => {
         is_promoted: true,
         created_at: "2026-12-06T12:00:00Z",
         cover_image_path: "cookbooks/2/cover.jpg",
+        cover_image_origin: null,
+        cover_image_origin_locked: false,
         recipes_count: 5,
     });
     assertEquals("created_by" in result.data[0], false);
@@ -103,7 +105,7 @@ Deno.test("uses one relational list query and preserves deterministic ordering",
 
     assertEquals(calls, [
         "from:cookbooks",
-        "select:id, title, description, subtitle, title_color, is_published, is_promoted, created_at, cover_image_path, cookbook_recipes(count)",
+        "select:id, title, description, subtitle, title_color, is_published, is_promoted, created_at, cover_image_path, cover_image_origin, cover_image_origin_locked, cookbook_recipes(count)",
         "order:created_at:false",
         "order:id:false",
     ]);

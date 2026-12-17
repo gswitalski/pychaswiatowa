@@ -92,12 +92,24 @@ export interface AdminCookbookDto {
 
 export interface AdminCookbookListItemDto extends AdminCookbookDto {
     cover_image_path: string | null;
+    cover_image_origin:
+        | "photography"
+        | "significant_modification"
+        | "full_visualization"
+        | null;
+    cover_image_origin_locked: boolean;
     recipes_count: number;
 }
 
 export interface AdminCookbookCoverDto {
     cover_image_path: string | null;
     cover_recipe_id: number | null;
+    cover_image_origin:
+        | "photography"
+        | "significant_modification"
+        | "full_visualization"
+        | null;
+    cover_image_origin_locked: boolean;
 }
 
 export interface GetAdminCookbooksResponseDto {

@@ -11,6 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import {
     AdminCookbookListItemDto,
@@ -21,11 +22,22 @@ import { AdminApiService } from '../../../core/services/admin-api.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { AdminCookbookDialogComponent } from './admin-cookbook-dialog.component';
 import { AdminCookbookDeleteDialogComponent } from './admin-cookbook-delete-dialog.component';
+import {
+    RecipeImageAiLabelComponent,
+    recipeImageAiLabelText,
+} from '../../../shared/components/recipe-image-ai-label/recipe-image-ai-label.component';
 
 @Component({
     selector: 'pych-admin-cookbooks-page',
     standalone: true,
-    imports: [MatButtonModule, MatDialogModule, MatIconModule, MatSlideToggleModule],
+    imports: [
+        MatButtonModule,
+        MatDialogModule,
+        MatIconModule,
+        MatSlideToggleModule,
+        MatTooltipModule,
+        RecipeImageAiLabelComponent,
+    ],
     templateUrl: './admin-cookbooks-page.component.html',
     styleUrl: './admin-cookbooks-page.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -131,6 +143,10 @@ export class AdminCookbooksPageComponent implements OnInit {
 
         const { data } = this.supabase.storage.from('recipe-images').getPublicUrl(path);
         return data?.publicUrl || null;
+    }
+
+    coverAiLabel(origin: AdminCookbookListItemDto['cover_image_origin']): string | null {
+        return recipeImageAiLabelText(origin);
     }
 
     onCookbookImageError(id: number): void {

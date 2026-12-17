@@ -55,13 +55,24 @@
                         <tr>
                             <td class="cover-cell">
                                 @if (cookbookImageUrl(row); as imageUrl) {
-                                    <img
-                                        class="cookbook-cover"
-                                        [src]="imageUrl"
-                                        alt=""
-                                        loading="lazy"
-                                        (error)="onCookbookImageError(row.id)"
-                                    />
+                                    <div class="cookbook-cover-frame">
+                                        <img
+                                            class="cookbook-cover"
+                                            [src]="imageUrl"
+                                            alt=""
+                                            loading="lazy"
+                                            (error)="onCookbookImageError(row.id)"
+                                        />
+                                        @if (coverAiLabel(row.cover_image_origin); as originLabel) {
+                                            <pych-recipe-image-ai-label
+                                                class="cover-ai-icon"
+                                                [origin]="row.cover_image_origin"
+                                                [iconOnly]="true"
+                                                [matTooltip]="originLabel"
+                                                matTooltipPosition="above"
+                                            />
+                                        }
+                                    </div>
                                 } @else {
                                     <span class="cover-placeholder" role="img" aria-label="Brak dostępnej okładki">
                                         <mat-icon aria-hidden="true">image_not_supported</mat-icon>

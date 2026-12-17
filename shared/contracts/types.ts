@@ -254,6 +254,7 @@ export interface PublicPromotedCookbookDto {
     subtitle: string;
     title_color: string;
     cover_image_path: string;
+    cover_image_origin: RecipeImageOrigin | null;
 }
 
 /** Response for GET /public/cookbooks/promoted. */
@@ -268,6 +269,7 @@ export interface PublicCookbookCardDto {
     subtitle: string;
     title_color: string;
     cover_image_path: string | null;
+    cover_image_origin: RecipeImageOrigin | null;
 }
 
 /** Response for GET /public/cookbooks. */
@@ -283,6 +285,7 @@ export interface PublicCookbookDetailDto {
     description: string;
     title_color: string;
     cover_image_path: string;
+    cover_image_origin: RecipeImageOrigin | null;
     recipes: PublicCookbookRecipeDto[];
 }
 
@@ -1039,12 +1042,16 @@ export interface AdminCookbookDto {
 /** DTO for an item on the admin cookbook list. */
 export interface AdminCookbookListItemDto extends AdminCookbookDto {
     cover_image_path: string | null;
+    cover_image_origin: RecipeImageOrigin | null;
+    cover_image_origin_locked: boolean;
     recipes_count: number;
 }
 
 export interface AdminCookbookCoverDto {
     cover_image_path: string | null;
     cover_recipe_id: number | null;
+    cover_image_origin: RecipeImageOrigin | null;
+    cover_image_origin_locked: boolean;
 }
 
 /** Response for GET /admin/cookbooks. */
