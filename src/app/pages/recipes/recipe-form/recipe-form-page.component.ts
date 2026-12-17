@@ -93,6 +93,9 @@ import {
     RecipeImageOrigin,
 } from '../../../../../shared/contracts/types';
 import { formatUnreadableImagesMessage } from './draft-image-warnings.messages';
+import { RecipeTextAiLabelComponent } from '../../../shared/components/recipe-text-ai-label/recipe-text-ai-label.component';
+import { RecipeDietWarningComponent } from '../../../shared/components/recipe-diet-warning/recipe-diet-warning.component';
+import { shouldShowRecipeDietWarning } from '../../../shared/services/recipe-diet-warning';
 
 export interface RecipeFormViewModel {
     name: FormControl<string>;
@@ -144,6 +147,8 @@ export function mapLinesToAiRecipeImageContentItems(lines: string[]): AiRecipeIm
         RecipeCategorizationFormComponent,
         EditableListComponent,
         RecipeVariantsSectionComponent,
+        RecipeTextAiLabelComponent,
+        RecipeDietWarningComponent,
     ],
     templateUrl: './recipe-form-page.component.html',
     styleUrl: './recipe-form-page.component.scss',
@@ -224,6 +229,15 @@ export class RecipeFormPageComponent implements OnInit {
     });
     private readonly loadedVariants = signal<RecipeVariantSummaryDto[]>([]);
     readonly isVariantReview = computed(() => this.variantDraftContext() !== null);
+    readonly variantReviewHasAiText = computed(
+        () => this.isVariantReview() && this.variantDraftContext()?.source === 'variant_instruction',
+    );
+    readonly variantReviewDietWarning = computed(() =>
+        shouldShowRecipeDietWarning(
+            this.liveVariantName(),
+            this.variantDraftContext()?.instruction,
+        ),
+    );
 
     readonly showVariantNameField = computed(
         () => this.recipeVariantsEnabled() &&
@@ -1076,6 +1090,7 @@ export class RecipeFormPageComponent implements OnInit {
             is_termorobot: command.is_termorobot ?? false,
             is_grill: command.is_grill ?? false,
             is_air_fryer: command.is_air_fryer ?? false,
+            instruction: context.instruction ?? null,
         }).subscribe({
             next: (result) => {
                 this.saving.set(false);

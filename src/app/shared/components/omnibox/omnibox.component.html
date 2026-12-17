@@ -46,6 +46,7 @@
                             <span class="omnibox__option-name">
                                 {{ recipe.name }}@if ((recipe.active_variant_count ?? 1) >= 2) {
                                     {{ recipe.variant_name ? ' · ' + recipe.variant_name : '' }}
+                                    <pych-recipe-text-ai-label [textOrigin]="recipe.text_origin" [compact]="true" />
                                 }
                             </span>
                             @if (recipe.category) {

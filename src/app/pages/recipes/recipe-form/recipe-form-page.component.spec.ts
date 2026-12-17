@@ -1,10 +1,10 @@
 import '@angular/compiler';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
-import { FormBuilder } from '@angular/forms';
+import { FormBuilder, FormControl } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AiCreditsService } from '../../../core/services/ai-credits.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -99,7 +99,15 @@ describe('RecipeFormPageComponent — PS-157 pochodzenie obrazu', () => {
                 { provide: MatSnackBar, useValue: { open: vi.fn() } },
                 { provide: CategoriesService, useValue: { categories: signal([]), loadCategories: () => of([]) } },
                 { provide: AuthService, useValue: { isAuthenticated: () => true, appRole: () => 'premium' } },
-                { provide: RecipesService, useValue: { getRecipeById: vi.fn(), uploadRecipeImage: vi.fn(), updateRecipe: vi.fn() } },
+                {
+                    provide: RecipesService,
+                    useValue: {
+                        getRecipeById: vi.fn(),
+                        uploadRecipeImage: vi.fn(),
+                        updateRecipe: vi.fn(),
+                        createAiRecipeVariant: vi.fn(),
+                    },
+                },
                 { provide: MeApiService, useValue: { getMe: () => of({ features: { recipe_variants: { enabled: false } } }) } },
                 { provide: RecipeDraftStateService, useValue: { hasDraft: () => false, consumeDraft: () => null, clearDraft: vi.fn() } },
                 { provide: AiRecipeImageService, useValue: {} },
@@ -131,5 +139,89 @@ describe('RecipeFormPageComponent — PS-157 pochodzenie obrazu', () => {
         expect(component.currentImageOrigin()).toBe('full_visualization');
         expect(component.currentImageOriginLocked()).toBe(true);
         expect(component.pendingImageFile()).toBeNull();
+    });
+
+    it('scen. 1–2: pokazuje zapowiedź AI i przelicza ostrzeżenie po zmianie nazwy', () => {
+        const component = createComponent();
+        component.ngOnInit();
+        const context = {
+            sourceRecipeId: 7,
+            familyName: 'Zupa',
+            visibility: 'PRIVATE',
+            source: 'variant_instruction',
+            instruction: 'wersja klasyczna',
+        } as const;
+        (component as unknown as { variantDraftContext: { set(value: unknown): void } })
+            .variantDraftContext.set(context);
+        component.form.controls.variantName.setValue('Klasyczna');
+
+        expect(component.variantReviewHasAiText()).toBe(true);
+        expect(component.variantReviewDietWarning()).toBe(false);
+        component.form.controls.variantName.setValue('Cukrzycowy wariant');
+        expect(component.variantReviewDietWarning()).toBe(true);
+    });
+
+    it('scen. 1–2: przekazuje instrukcję przy zapisie i nie zapisuje przy wyjściu bez zmian', () => {
+        const component = createComponent();
+        component.ngOnInit();
+        const recipes = (component as unknown as { recipesService: { createAiRecipeVariant: ReturnType<typeof vi.fn> } }).recipesService;
+        const router = (component as unknown as { router: { navigate: ReturnType<typeof vi.fn> } }).router;
+        const clearDraft = (component as unknown as { draftStateService: { clearDraft: ReturnType<typeof vi.fn> } }).draftStateService.clearDraft;
+        (component as unknown as { variantDraftContext: { set(value: unknown): void } }).variantDraftContext.set({
+            sourceRecipeId: 7,
+            familyName: 'Zupa',
+            visibility: 'PRIVATE',
+            source: 'variant_instruction',
+            instruction: 'bez laktozy',
+        });
+        component.recipeId.set(7);
+        component.form.patchValue({ name: 'Zupa', variantName: 'Bez laktozy' });
+        component.ingredientsArray.push(new FormControl('mleko'));
+        component.stepsArray.push(new FormControl('Gotuj'));
+        recipes.createAiRecipeVariant.mockReturnValue(of({
+            recipe_id: 8,
+            recipe: { id: 8, name: 'Zupa' },
+        }));
+
+        component.onSubmit();
+
+        expect(recipes.createAiRecipeVariant).toHaveBeenCalledWith(
+            7,
+            expect.objectContaining({ instruction: 'bez laktozy' }),
+        );
+        expect(clearDraft).toHaveBeenCalledTimes(1);
+
+        component.form.markAsPristine();
+        component.onCancel();
+        expect(clearDraft).toHaveBeenCalledTimes(2);
+        expect(router.navigate).toHaveBeenCalledWith(['/recipes', 7, 'edit']);
+        expect(recipes.createAiRecipeVariant).toHaveBeenCalledTimes(1);
+    });
+
+    it('scen. 9: błąd zapisu zachowuje formularz i nie ustawia lokalnych metadanych', () => {
+        const component = createComponent();
+        component.ngOnInit();
+        const recipes = (component as unknown as { recipesService: { createAiRecipeVariant: ReturnType<typeof vi.fn> } }).recipesService;
+        (component as unknown as { variantDraftContext: { set(value: unknown): void } }).variantDraftContext.set({
+            sourceRecipeId: 7,
+            familyName: 'Zupa',
+            visibility: 'PRIVATE',
+            source: 'variant_instruction',
+            instruction: 'diabetyk',
+        });
+        component.recipeId.set(7);
+        component.form.patchValue({ name: 'Zupa', variantName: 'Diabetyk' });
+        component.ingredientsArray.push(new FormControl('mąka'));
+        component.stepsArray.push(new FormControl('Gotuj'));
+        recipes.createAiRecipeVariant.mockReturnValue(
+            throwError(() => new Error('Błąd zapisu')),
+        );
+
+        component.onSubmit();
+
+        expect(component.error()).toBe('Błąd zapisu');
+        expect(component.form.controls.variantName.value).toBe('Diabetyk');
+        expect((component as unknown as { textOrigin?: unknown }).textOrigin).toBeUndefined();
+        expect((component as unknown as { dietWarning?: unknown }).dietWarning).toBeUndefined();
     });
 });

@@ -97,6 +97,7 @@ const AI_VARIANT_INPUT = {
     difficulty: null,
     isTermorobot: false,
     isGrill: false,
+    instruction: 'bez laktozy',
 };
 
 Deno.test('warianty: przekazują user_id z kontekstu JWT', async () => {
@@ -162,6 +163,7 @@ Deno.test('PS-118: zapis AI przekazuje dane formularza do RPC', async () => {
     assertEquals(calls[0].name, 'create_recipe_variant_from_ai');
     assertEquals((calls[0].args as Record<string, unknown>).p_user_id, USER_ID);
     assertEquals((calls[0].args as Record<string, unknown>).p_tag_names, ['szybkie']);
+    assertEquals((calls[0].args as Record<string, unknown>).p_instruction, 'bez laktozy');
     assertEquals(copies, []);
     assertEquals(updates, []);
 });

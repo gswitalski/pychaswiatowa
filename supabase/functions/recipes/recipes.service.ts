@@ -119,6 +119,8 @@ export interface RecipeListItemDto {
     is_air_fryer: boolean;
     is_favorite?: boolean;
     variant_name?: string | null;
+    text_origin?: 'human' | 'ai' | null;
+    diet_warning?: boolean;
     active_variant_count?: number;
     matching_variant_count?: number;
     matching_variant_names?: string[];
@@ -255,6 +257,8 @@ export interface RecipeDetailDto {
     is_want_to_try?: boolean;
     author: { id: string; username: string };
     variant_name: string | null;
+    text_origin: 'human' | 'ai' | null;
+    diet_warning: boolean;
     active_variant_count: number;
     variants?: RecipeVariantSummaryDto[];
     variant_resolution?: RecipeVariantResolutionDto | null;
@@ -314,7 +318,7 @@ const RECIPE_LIST_SELECT_COLUMNS = 'id, name, image_path, image_origin, created_
 
 /** Columns to select for recipe detail queries. */
 const RECIPE_DETAIL_SELECT_COLUMNS =
-    'id, user_id, category_id, name, description, image_path, image_origin, image_origin_locked, created_at, updated_at, category_name, visibility, ingredients, steps, tips, tags, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer, normalized_ingredients_status, normalized_ingredients_updated_at, ratings_count, average_rating';
+    'id, user_id, category_id, name, description, image_path, image_origin, image_origin_locked, created_at, updated_at, category_name, visibility, ingredients, steps, tips, tags, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer, normalized_ingredients_status, normalized_ingredients_updated_at, ratings_count, average_rating, variant_name, active_variant_count, text_origin, diet_warning';
 
 /** Allowed sort fields to prevent SQL injection. */
 const ALLOWED_SORT_FIELDS = ['name', 'created_at', 'updated_at'];
@@ -653,7 +657,7 @@ export async function getRecipes(
     ]);
     const { data: imageOriginRows, error: imageOriginError } = await rpcClient
         .from('recipes')
-        .select('id, image_path, image_origin')
+        .select('id, image_path, image_origin, text_origin, diet_warning')
         .in('id', recipeIds);
     if (imageOriginError) {
         throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch recipe image origins');
@@ -661,9 +665,13 @@ export async function getRecipes(
     const imageOrigins = new Map(
         (imageOriginRows ?? []).map((row) => [
             Number(row.id),
-            row.image_path?.trim()
-                ? (row.image_origin as RecipeImageOrigin | null) ?? null
-                : null,
+            {
+                image_origin: row.image_path?.trim()
+                    ? (row.image_origin as RecipeImageOrigin | null) ?? null
+                    : null,
+                text_origin: row.text_origin as 'human' | 'ai' | null,
+                diet_warning: Boolean(row.diet_warning),
+            },
         ]),
     );
 
@@ -673,8 +681,10 @@ export async function getRecipes(
         name: recipe.name,
         image_path: recipe.image_path,
         image_origin: recipe.image_path?.trim()
-            ? imageOrigins.get(Number(recipe.id)) ?? null
+            ? imageOrigins.get(Number(recipe.id))?.image_origin ?? null
             : null,
+        text_origin: imageOrigins.get(Number(recipe.id))?.text_origin ?? null,
+        diet_warning: imageOrigins.get(Number(recipe.id))?.diet_warning ?? false,
         created_at: recipe.created_at,
         visibility: recipe.visibility as RecipeVisibility,
         is_owner: Boolean(recipe.is_owner),
@@ -698,6 +708,8 @@ export async function getRecipes(
         is_favorite: flagsMap.get(Number(recipe.id))?.is_favorite ?? false,
         ...(groupingAllowed && {
             variant_name: recipe.variant_name ?? null,
+            text_origin: imageOrigins.get(Number(recipe.id))?.text_origin ?? null,
+            diet_warning: imageOrigins.get(Number(recipe.id))?.diet_warning ?? false,
             active_variant_count: Number(recipe.active_variant_count ?? 1),
             matching_variant_count: Number(recipe.matching_variant_count ?? 1),
             matching_variant_names: recipe.matching_variant_names ?? [],
@@ -921,7 +933,7 @@ export async function getRecipesFeed(
     ]);
     const { data: imageOriginRows, error: imageOriginError } = await rpcClient
         .from('recipes')
-        .select('id, image_path, image_origin')
+        .select('id, image_path, image_origin, text_origin, diet_warning')
         .in('id', recipeIds);
     if (imageOriginError) {
         throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch recipe image origins');
@@ -929,9 +941,13 @@ export async function getRecipesFeed(
     const imageOrigins = new Map(
         (imageOriginRows ?? []).map((row) => [
             Number(row.id),
-            row.image_path?.trim()
-                ? (row.image_origin as RecipeImageOrigin | null) ?? null
-                : null,
+            {
+                image_origin: row.image_path?.trim()
+                    ? (row.image_origin as RecipeImageOrigin | null) ?? null
+                    : null,
+                text_origin: row.text_origin as 'human' | 'ai' | null,
+                diet_warning: Boolean(row.diet_warning),
+            },
         ]),
     );
 
@@ -941,8 +957,10 @@ export async function getRecipesFeed(
         name: recipe.name,
         image_path: recipe.image_path,
         image_origin: recipe.image_path?.trim()
-            ? imageOrigins.get(Number(recipe.id)) ?? null
+            ? imageOrigins.get(Number(recipe.id))?.image_origin ?? null
             : null,
+        text_origin: imageOrigins.get(Number(recipe.id))?.text_origin ?? null,
+        diet_warning: imageOrigins.get(Number(recipe.id))?.diet_warning ?? false,
         created_at: recipe.created_at,
         visibility: recipe.visibility as RecipeVisibility,
         is_owner: Boolean(recipe.is_owner),
@@ -1307,6 +1325,8 @@ export function mapToRecipeDetailDto(
         ...(myNote !== undefined && { my_note: myNote }),
         author,
         variant_name: data.variant_name ?? null,
+        text_origin: data.text_origin ?? null,
+        diet_warning: Boolean(data.diet_warning),
         active_variant_count: Number(data.active_variant_count ?? 1),
         ...(variantResolution?.enabled && {
             variants: variantResolution.summaries,

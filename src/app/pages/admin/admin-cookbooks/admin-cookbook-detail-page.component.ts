@@ -27,6 +27,7 @@ import {
     RecipeImageAiLabelComponent,
     recipeImageAiLabelText,
 } from '../../../shared/components/recipe-image-ai-label/recipe-image-ai-label.component';
+import { RecipeTextAiLabelComponent } from '../../../shared/components/recipe-text-ai-label/recipe-text-ai-label.component';
 import {
     AdminCookbookRecipeDialogComponent,
     AdminCookbookRecipeDialogResult,
@@ -47,6 +48,7 @@ type PageState = 'loading' | 'ready' | 'error' | 'not-found';
     standalone: true,
     imports: [
         RecipeImageAiLabelComponent,
+        RecipeTextAiLabelComponent,
         DragDropModule,
         MatButtonModule,
         MatDialogModule,

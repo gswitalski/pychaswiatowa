@@ -29,11 +29,12 @@ import {
 import { RecipesService } from '../../../services/recipes.service';
 import type { RecipeUsageDto, RecipeVariantSummaryDto } from '../../../../../../../shared/contracts/types';
 import { RecipeImageAiLabelComponent } from '../../../../../shared/components/recipe-image-ai-label/recipe-image-ai-label.component';
+import { RecipeTextAiLabelComponent } from '../../../../../shared/components/recipe-text-ai-label/recipe-text-ai-label.component';
 
 @Component({
     selector: 'pych-recipe-variants-section',
     standalone: true,
-    imports: [CommonModule, MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule, RecipeImageAiLabelComponent],
+    imports: [CommonModule, MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, MatProgressSpinnerModule, RecipeImageAiLabelComponent, RecipeTextAiLabelComponent],
     templateUrl: './recipe-variants-section.component.html',
     styleUrl: './recipe-variants-section.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,

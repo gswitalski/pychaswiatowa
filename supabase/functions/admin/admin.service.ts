@@ -943,6 +943,8 @@ interface AdminCookbookRecipeRpcRow {
     author_username: string | null;
     image_path: string | null;
     image_origin?: 'photography' | 'significant_modification' | 'full_visualization' | null;
+    text_origin?: 'human' | 'ai' | null;
+    diet_warning?: boolean;
     is_public: boolean;
     is_deleted: boolean;
     position: number | string;
@@ -960,6 +962,8 @@ function mapCookbookRecipe(
         ...(row.image_origin !== undefined && {
             image_origin: row.image_path?.trim() ? row.image_origin ?? null : null,
         }),
+        ...(row.text_origin !== undefined && { text_origin: row.text_origin ?? null }),
+        ...(row.diet_warning !== undefined && { diet_warning: Boolean(row.diet_warning) }),
         is_public: row.is_public,
         is_deleted: row.is_deleted,
         position: Number(row.position),

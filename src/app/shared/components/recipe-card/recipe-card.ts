@@ -21,9 +21,10 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { SupabaseService } from '../../../core/services/supabase.service';
-import { RecipeImageOrigin, RecipeVisibility } from '../../../../../shared/contracts/types';
+import { RecipeImageOrigin, RecipeTextOrigin, RecipeVisibility } from '../../../../../shared/contracts/types';
 import { SlugService } from '../../services/slug.service';
 import { RecipeImageAiLabelComponent } from '../recipe-image-ai-label/recipe-image-ai-label.component';
+import { RecipeTextAiLabelComponent } from '../recipe-text-ai-label/recipe-text-ai-label.component';
 
 /**
  * Uogólniony interfejs dla karty przepisu.
@@ -47,6 +48,7 @@ export interface RecipeCardData {
     /** Czy zalogowany użytkownik oznaczył przepis jako ulubiony */
     isFavorite?: boolean;
     variantName?: string | null;
+    textOrigin?: RecipeTextOrigin | null;
     activeVariantCount?: number;
     matchingVariantCount?: number;
     matchingVariantNames?: string[];
@@ -77,6 +79,7 @@ export type RecipeCardRouteType = 'private' | 'public';
         MatChipsModule,
         MatTooltipModule,
         RecipeImageAiLabelComponent,
+        RecipeTextAiLabelComponent,
     ],
     templateUrl: './recipe-card.html',
     styleUrl: './recipe-card.scss',

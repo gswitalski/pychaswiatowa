@@ -31,6 +31,8 @@ export interface SearchRecipeDto {
     category: string | null;
     variant_name?: string | null;
     active_variant_count?: number;
+    text_origin?: 'human' | 'ai' | null;
+    diet_warning?: boolean;
 }
 
 /**

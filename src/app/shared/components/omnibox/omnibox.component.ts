@@ -17,6 +17,7 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatIconModule } from '@angular/material/icon';
 import { MatOptionModule } from '@angular/material/core';
 import { SearchService } from '../../../core/services/search.service';
+import { RecipeTextAiLabelComponent } from '../recipe-text-ai-label/recipe-text-ai-label.component';
 import {
     GlobalSearchResponseDto,
     SearchRecipeDto,
@@ -37,6 +38,7 @@ import {
         MatAutocompleteModule,
         MatIconModule,
         MatOptionModule,
+        RecipeTextAiLabelComponent,
     ],
     templateUrl: './omnibox.component.html',
     styleUrl: './omnibox.component.scss',

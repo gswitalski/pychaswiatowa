@@ -28,6 +28,14 @@ describe('recipe card mapper', () => {
         });
     });
 
+    it('przekazuje pochodzenie tekstu tylko razem z nazwą wariantu', () => {
+        expect(mapRecipeListItemToCardData({ ...item, text_origin: 'ai' })).toMatchObject({
+            variantName: 'Klasyczna',
+            textOrigin: 'ai',
+        });
+        expect(mapRecipeListItemToCardData({ ...item, variant_name: null, text_origin: 'ai' }).variantName).toBeNull();
+    });
+
     it('wyznacza liczbę zapisanych wariantów dla kolekcji', () => {
         expect(mapRecipeListItemToCardData(item, null, false, 2).savedVariantCount).toBe(2);
     });

@@ -17,6 +17,7 @@ export interface RecipeVariantDraftContext {
     visibility: 'PRIVATE' | 'SHARED' | 'PUBLIC';
     source?: AiRecipeDraftSource;
     webSearch?: RecipeWebSearchDraftContext;
+    instruction?: string;
 }
 
 /** Time-to-live for draft in milliseconds (10 minutes) */

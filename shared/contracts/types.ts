@@ -94,6 +94,8 @@ export interface CursorPaginatedResponseDto<T> {
  */
 export type RecipeVisibility = 'PRIVATE' | 'SHARED' | 'PUBLIC';
 
+export type RecipeTextOrigin = 'human' | 'ai';
+
 /**
  * Recipe diet type enum.
  * Defines the dietary classification of a recipe.
@@ -152,6 +154,8 @@ export type RecipeListItemDto = Pick<
 > & {
     image_origin?: RecipeImageOrigin | null;
     image_origin_locked?: boolean;
+    text_origin?: RecipeTextOrigin | null;
+    diet_warning?: boolean;
     /** Variant metadata is returned only when recipe grouping is enabled. */
     variant_name?: string | null;
     active_variant_count?: number;
@@ -210,6 +214,8 @@ export interface PublicRecipeListItemDto {
     description: string | null;
     image_path: string;
     image_origin?: RecipeImageOrigin | null;
+    text_origin?: RecipeTextOrigin | null;
+    diet_warning?: boolean;
     image_origin_locked?: boolean;
     visibility: RecipeVisibility;
     is_owner: boolean;
@@ -295,6 +301,8 @@ export interface PublicCookbookRecipeDto {
     name: string;
     image_path: string | null;
     image_origin: RecipeImageOrigin | null;
+    text_origin: RecipeTextOrigin | null;
+    diet_warning: boolean;
     category: CategoryDto | null;
     author: ProfileDto;
     variant_name: string | null;
@@ -317,6 +325,8 @@ export interface PublicRecipeDetailDto {
     description: string | null;
     image_path: string | null;
     image_origin: RecipeImageOrigin | null;
+    text_origin: RecipeTextOrigin | null;
+    diet_warning: boolean;
     visibility: 'PUBLIC';
     category: CategoryDto | null;
     ingredients: RecipeContent;
@@ -431,6 +441,8 @@ export type RecipeDetailDto = Omit<
     my_note?: string | null;
     /** Nazwa bieżącego wariantu (rekord recipes). */
     variant_name: string | null;
+    text_origin: RecipeTextOrigin | null;
+    diet_warning: boolean;
     /** Liczba aktywnych wariantów w tej samej rodzinie przepisu. */
     active_variant_count: number;
     /** Dostępne warianty bieżącej rodziny, gdy flaga jest aktywna. */
@@ -532,6 +544,8 @@ export interface RecipeVariantSummaryDto {
     sort_order: number;
     image_path: string | null;
     image_origin?: RecipeImageOrigin | null;
+    text_origin?: RecipeTextOrigin | null;
+    diet_warning?: boolean;
     chips: {
         diet_type: RecipeDietType | null;
         is_termorobot: boolean;
@@ -576,6 +590,7 @@ export interface CreateAiRecipeVariantCommand {
     is_termorobot: boolean;
     is_grill: boolean;
     is_air_fryer: boolean;
+    instruction?: string | null;
 }
 export interface CreateAiRecipeVariantResponseDto {
     recipe_id: number;
@@ -868,6 +883,8 @@ export interface SearchRecipeDto {
     category: string | null;
     variant_name?: string | null;
     active_variant_count?: number;
+    text_origin?: RecipeTextOrigin | null;
+    diet_warning?: boolean;
 }
 
 /**
@@ -1112,6 +1129,8 @@ export interface AdminCookbookRecipeDto {
     author_username: string | null;
     image_path: string | null;
     image_origin: RecipeImageOrigin | null;
+    text_origin?: RecipeTextOrigin | null;
+    diet_warning?: boolean;
     is_public: boolean;
     is_deleted: boolean;
     position: number;

@@ -90,6 +90,9 @@
                         [cuisineControl]="form.controls.cuisine"
                         [difficultyControl]="form.controls.difficulty"
                     />
+                    @if (variantReviewHasAiText()) {
+                        <pych-recipe-text-ai-label [textOrigin]="'ai'" />
+                    }
                 </mat-card-content>
             </mat-card>
 
@@ -168,6 +171,12 @@
                     <mat-card-title>Składniki</mat-card-title>
                 </mat-card-header>
                 <mat-card-content>
+                    @if (variantReviewHasAiText()) {
+                        <div class="variant-ai-preview" role="note">
+                            <pych-recipe-text-ai-label [textOrigin]="'ai'" />
+                            <pych-recipe-diet-warning [dietWarning]="variantReviewDietWarning()" />
+                        </div>
+                    }
                     <pych-editable-list
                         [formArray]="ingredientsArray"
                         label="Składnik"

@@ -224,6 +224,7 @@
                                 Wariant przepisu
                             </span>
                             @if (variants().length <= 3) {
+                                <div class="variant-switcher__choices">
                                 <div class="variant-options" role="tablist" aria-live="polite">
                                     @for (variant of variants(); track variant.recipe_id) {
                                         <button
@@ -232,7 +233,11 @@
                                             role="tab"
                                             [attr.aria-selected]="variant.recipe_id === recipe()!.id"
                                             [attr.aria-label]="variant.variant_name"
-                                            [title]="variant.variant_name"
+                                            [title]="variant.text_origin === 'ai' ? null : variant.variant_name"
+                                            [matTooltip]="variant.text_origin === 'ai' ? aiVariantTooltip : ''"
+                                            matTooltipPosition="above"
+                                            [matTooltipDisabled]="variant.text_origin !== 'ai'"
+                                            [attr.aria-description]="variant.text_origin === 'ai' ? aiVariantTooltip : null"
                                             [class.active]="variant.recipe_id === recipe()!.id"
                                             (click)="selectVariant(variant.recipe_id)"
                                         >
@@ -259,7 +264,10 @@
                                         }
                                     }
                                 </div>
+                                <pych-recipe-text-ai-label [textOrigin]="activeTextOrigin()" />
+                                </div>
                             } @else {
+                                <div class="variant-switcher__choices">
                                 <mat-form-field appearance="outline" class="variant-select">
                                     <mat-label>Wariant przepisu</mat-label>
                                     <mat-select
@@ -270,7 +278,7 @@
                                         @for (variant of variants(); track variant.recipe_id) {
                                             <mat-option
                                                 [value]="variant.recipe_id"
-                                                [title]="variant.variant_name"
+                                                [title]="variant.text_origin === 'ai' ? aiVariantTooltip : variant.variant_name"
                                             >
                                                 {{ variant.variant_name }}
                                             </mat-option>
@@ -296,6 +304,8 @@
                                     </span>
                                     }
                                 }
+                                <pych-recipe-text-ai-label [textOrigin]="activeTextOrigin()" />
+                                </div>
                             }
                             <span class="sr-only" aria-live="polite">
                                 Wybrano wariant: {{ variantLabel() }}
@@ -312,25 +322,33 @@
             </div>
 
             <div class="recipe-details">
-                <pych-recipe-content-list
-                    title="Składniki"
-                    [content]="recipe()!.ingredients"
-                    [isNumbered]="false"
-                />
-
-                <pych-recipe-content-list
-                    title="Kroki przygotowania"
-                    [content]="recipe()!.steps"
-                    [isNumbered]="true"
-                />
-
-                @if (recipe()?.tips && recipe()!.tips.length > 0) {
+                <div class="recipe-details__column">
+                    @if (!hasVariantSwitcher()) {
+                        <pych-recipe-text-ai-label [textOrigin]="activeTextOrigin()" />
+                    }
                     <pych-recipe-content-list
-                        title="Wskazówki"
-                        [content]="recipe()!.tips"
+                        title="Składniki"
+                        [content]="recipe()!.ingredients"
                         [isNumbered]="false"
                     />
-                }
+                    <pych-recipe-diet-warning [dietWarning]="activeDietWarning()" />
+                </div>
+
+                <div class="recipe-details__column">
+                    <pych-recipe-content-list
+                        title="Kroki przygotowania"
+                        [content]="recipe()!.steps"
+                        [isNumbered]="true"
+                    />
+
+                    @if (recipe()?.tips && recipe()!.tips.length > 0) {
+                        <pych-recipe-content-list
+                            title="Wskazówki"
+                            [content]="recipe()!.tips"
+                            [isNumbered]="false"
+                        />
+                    }
+                </div>
             </div>
 
             @if (showNote()) {

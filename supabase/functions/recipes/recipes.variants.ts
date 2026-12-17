@@ -8,6 +8,8 @@ export interface RecipeVariantSummaryDto {
     is_default: boolean;
     sort_order: number;
     image_path: string | null;
+    text_origin: 'human' | 'ai' | null;
+    diet_warning: boolean;
     chips: {
         diet_type: string | null;
         is_termorobot: boolean;
@@ -52,6 +54,8 @@ interface VariantRow {
     is_default: boolean;
     sort_order: number;
     image_path: string | null;
+    text_origin: 'human' | 'ai' | null;
+    diet_warning: boolean;
     diet_type: string | null;
     is_termorobot: boolean;
     is_grill: boolean;
@@ -120,6 +124,7 @@ export interface CreateAiRecipeVariantInput {
     isTermorobot: boolean;
     isGrill: boolean;
     isAirFryer?: boolean;
+    instruction?: string | null;
 }
 interface UsageResult { plan: number; collections: number; shopping_list: number }
 
@@ -146,6 +151,8 @@ export async function listRecipeVariants(
             is_default: Boolean(row.is_default),
             sort_order: Number(row.sort_order),
             image_path: row.image_path ?? null,
+            text_origin: row.text_origin ?? null,
+            diet_warning: Boolean(row.diet_warning),
             image_origin: row.image_path?.trim()
                 ? origins.get(Number(row.recipe_id)) ?? null
                 : null,
@@ -230,6 +237,7 @@ export async function createAiRecipeVariant(
         p_is_termorobot: input.isTermorobot,
         p_is_grill: input.isGrill,
         p_is_air_fryer: input.isAirFryer ?? false,
+        p_instruction: input.instruction ?? null,
     });
     if (error) mapRpcError(error);
     const result = data as { recipe_id?: number } | null;
