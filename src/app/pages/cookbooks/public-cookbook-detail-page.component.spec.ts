@@ -73,6 +73,8 @@ describe('PublicCookbookDetailPageComponent', () => {
                 category: { id: 1, name: 'Obiad' },
                 author: { id: 'u1', username: 'ala' },
                 variant_name: 'Wersja szybka',
+                text_origin: 'ai',
+                diet_warning: true,
                 active_variant_count: 2,
                 is_termorobot: true,
                 is_grill: false,
@@ -141,6 +143,7 @@ describe('PublicCookbookDetailPageComponent', () => {
         expect(fixture.componentInstance.toCardData(cookbook().recipes[0]).matchingVariantNames).toEqual([
             'Wersja szybka',
         ]);
+        expect(fixture.componentInstance.toCardData(cookbook().recipes[0]).textOrigin).toBe('ai');
     });
 
     it('pokazuje zastępczą okładkę, gdy książka nie ma zdjęcia', () => {

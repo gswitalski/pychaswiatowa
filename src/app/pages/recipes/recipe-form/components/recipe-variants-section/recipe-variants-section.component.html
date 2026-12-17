@@ -49,6 +49,7 @@
                                 }
                                 <div class="variant-info">
                                     <h3>{{ displayVariantName(variant) }}</h3>
+                                    <pych-recipe-text-ai-label [textOrigin]="variant.text_origin" [compact]="true" />
                                     @if (variant.is_default) { <span class="default-badge">Domyślny</span> }
                                     <div class="chips">
                                         @if (variant.chips.diet_type) { <span>{{ variant.chips.diet_type }}</span> }

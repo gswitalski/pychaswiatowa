@@ -119,6 +119,7 @@
                 <span class="recipe-name">{{ recipe().name }}</span>
                 @if (shouldShowVariantNames()) {
                     <span class="recipe-variant-summary"> · {{ fullVariantSummary() }}</span>
+                    <pych-recipe-text-ai-label [textOrigin]="recipe().textOrigin" [compact]="true" />
                 }
             </h3>
             @if (shouldShowCategory()) {

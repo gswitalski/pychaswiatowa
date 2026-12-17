@@ -30,6 +30,8 @@ import { RecipeContentListComponent } from '../../../pages/recipes/recipe-detail
 import { RecipeFlagTogglesComponent } from '../recipe-flag-toggles/recipe-flag-toggles.component';
 import { RecipeRatingComponent } from '../recipe-rating/recipe-rating.component';
 import { RecipeNoteComponent } from '../recipe-note/recipe-note.component';
+import { RecipeTextAiLabelComponent } from '../recipe-text-ai-label/recipe-text-ai-label.component';
+import { RecipeDietWarningComponent } from '../recipe-diet-warning/recipe-diet-warning.component';
 
 export type RecipeDetailHeaderMode = 'guest' | 'addToCollection' | 'ownerActions';
 
@@ -51,6 +53,8 @@ export type RecipeDetailHeaderMode = 'guest' | 'addToCollection' | 'ownerActions
         RecipeFlagTogglesComponent,
         RecipeRatingComponent,
         RecipeNoteComponent,
+        RecipeTextAiLabelComponent,
+        RecipeDietWarningComponent,
     ],
     templateUrl: './recipe-detail-view.component.html',
     styleUrl: './recipe-detail-view.component.scss',
@@ -131,6 +135,13 @@ export class RecipeDetailViewComponent {
             : null;
     });
     protected readonly variantLabel = computed(() => this.activeVariant()?.variant_name ?? '');
+    protected readonly activeTextOrigin = computed(
+        () => this.activeVariant()?.text_origin ?? this.recipe()?.text_origin ?? null,
+    );
+    protected readonly aiVariantTooltip = 'Wariant przygotowany przez AI';
+    protected readonly activeDietWarning = computed(
+        () => this.activeVariant()?.diet_warning ?? this.recipe()?.diet_warning ?? false,
+    );
     protected readonly showPersonalVariantState = computed(
         () => this.isAuthenticated() && this.variants().some((variant) => variant.user_action_state)
     );

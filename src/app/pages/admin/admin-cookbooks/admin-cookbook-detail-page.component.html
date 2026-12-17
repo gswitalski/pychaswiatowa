@@ -193,7 +193,12 @@
                                         {{ recipe.title ?? 'Przepis' }}
                                     </a>
                                 }
-                                <span>{{ recipe.variant_name ?? 'Podstawowa' }}</span>
+                                <span>
+                                    {{ recipe.variant_name ?? 'Podstawowa' }}
+                                    @if (recipe.variant_name) {
+                                        <pych-recipe-text-ai-label [textOrigin]="recipe.text_origin" [compact]="true" />
+                                    }
+                                </span>
                                 <span>{{ recipe.author_username ?? 'Nieznany autor' }}</span>
                             </div>
                             <div class="row-actions">

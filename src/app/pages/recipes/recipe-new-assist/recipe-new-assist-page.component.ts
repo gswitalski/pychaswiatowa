@@ -717,6 +717,7 @@ export class RecipeNewAssistPageComponent {
                       familyName: null,
                       visibility: 'PRIVATE' as const,
                       source: currentSource,
+                      instruction: currentSource === 'variant_instruction' ? this.instruction().trim() : undefined,
                   }
                 : null;
             this.draftStateService.setDraft(response.draft, response.meta, variantContext);

@@ -101,6 +101,68 @@ describe('RecipeDetailViewComponent — przełącznik wariantów', () => {
         expect(container.querySelector('[role="tab"][aria-selected="true"]')).toBeTruthy();
     });
 
+    it('pokazuje etykietę AI i oba ostrzeżenia przy składnikach aktywnego wariantu', async () => {
+        const { container } = await setup(recipe({
+            active_variant_count: 2,
+            variants: [
+                {
+                    recipe_id: 1,
+                    variant_name: 'Bez laktozy',
+                    text_origin: 'ai',
+                    diet_warning: true,
+                    is_default: true,
+                    sort_order: 0,
+                    image_path: null,
+                    chips: { diet_type: null, is_termorobot: false, is_grill: false, difficulty: null, servings: null },
+                },
+                {
+                    recipe_id: 2,
+                    variant_name: 'Klasyczna',
+                    text_origin: 'human',
+                    diet_warning: false,
+                    is_default: false,
+                    sort_order: 1,
+                    image_path: null,
+                    chips: { diet_type: null, is_termorobot: false, is_grill: false, difficulty: null, servings: null },
+                },
+            ],
+        }));
+
+        const aiButton = container.querySelector('[role="tab"][aria-label="Bez laktozy"]');
+        expect(aiButton?.textContent).toContain('Bez laktozy');
+        expect(aiButton?.textContent).not.toContain('Wariant przygotowany przez AI');
+        expect(aiButton?.getAttribute('aria-description')).toBe('Wariant przygotowany przez AI');
+        const humanButton = container.querySelector('[role="tab"][aria-label="Klasyczna"]');
+        expect(humanButton?.getAttribute('aria-description')).toBeNull();
+        const note = container.querySelector('.variant-switcher pych-recipe-text-ai-label');
+        expect(note?.textContent).toContain('Wariant przygotowany przez AI');
+        expect(note?.textContent).toContain('Skład, proporcje i parametry mogą być nietrafione.');
+        expect(container.textContent).toContain('Sprawdź skład produktu.');
+        expect(container.querySelector('pych-recipe-text-ai-label mat-icon')).toBeNull();
+    });
+
+    it('ukrywa metadane, gdy wariant nie jest zwrócony przez API', async () => {
+        const rendered = await setup(recipe({
+            text_origin: 'ai',
+            diet_warning: true,
+            variants: [],
+        }));
+        const { container } = rendered;
+
+        expect(container.querySelector('.variant-switcher')).toBeNull();
+        expect(container.querySelector('pych-recipe-text-ai-label')).toBeTruthy();
+        expect(container.textContent).toContain('Sprawdź skład produktu.');
+
+        rendered.fixture.componentRef.setInput('recipe', recipe({
+            text_origin: null,
+            diet_warning: false,
+            variants: undefined,
+        }));
+        rendered.fixture.detectChanges();
+        expect(container.querySelector('pych-recipe-text-ai-label')?.textContent).toBe('');
+        expect(container.textContent).not.toContain('Sprawdź skład produktu.');
+    });
+
     it('pokazuje tylko dozwolone stany wariantów i nie tworzy pustego spanu', async () => {
         const { container } = await setup(recipe({
             active_variant_count: 2,

@@ -237,6 +237,8 @@ export interface PublicCookbookRecipeRow {
     category_name: string | null;
     recipe_family_id: string | null;
     variant_name: string | null;
+    text_origin?: 'human' | 'ai' | null;
+    diet_warning?: boolean;
     active_variant_count: number | null;
     is_termorobot: boolean;
     is_grill: boolean;
@@ -256,6 +258,8 @@ export interface PublicCookbookRecipeDto {
     category: { id: number; name: string } | null;
     author: { id: string; username: string };
     variant_name: string | null;
+    text_origin: 'human' | 'ai' | null;
+    diet_warning: boolean;
     active_variant_count: number;
     is_termorobot: boolean;
     is_grill: boolean;
@@ -326,6 +330,8 @@ export function mapPublicCookbookRecipes(params: {
                     : null,
                 author,
                 variant_name: activeVariantCount > 1 ? recipe.variant_name?.trim() ?? null : null,
+                text_origin: recipe.text_origin ?? null,
+                diet_warning: Boolean(recipe.diet_warning),
                 active_variant_count: activeVariantCount,
                 is_termorobot: Boolean(recipe.is_termorobot),
                 is_grill: Boolean(recipe.is_grill),
@@ -342,7 +348,7 @@ export function mapPublicCookbookRecipes(params: {
 const PUBLIC_COOKBOOK_SELECT =
     'id, title, subtitle, description, title_color, cover_image_path, cover_image_origin, is_published, is_promoted';
 const PUBLIC_COOKBOOK_RECIPE_SELECT =
-    'id, user_id, name, image_path, image_origin, category_id, category_name, recipe_family_id, variant_name, active_variant_count, is_termorobot, is_grill, is_air_fryer';
+    'id, user_id, name, image_path, image_origin, category_id, category_name, recipe_family_id, variant_name, active_variant_count, is_termorobot, is_grill, is_air_fryer, text_origin, diet_warning';
 
 export async function getPublicCookbookById(
     client: TypedSupabaseClient,
@@ -635,6 +641,8 @@ export interface PublicRecipeListItemDto {
     /** Search relevance metadata. Present when q parameter is provided and valid, null otherwise. */
     search: RecipeSearchMeta | null;
     variant_name?: string | null;
+    text_origin?: 'human' | 'ai' | null;
+    diet_warning?: boolean;
     active_variant_count?: number;
     matching_variant_count?: number;
     matching_variant_names?: string[];
@@ -650,6 +658,8 @@ export interface PublicRecipeDetailDto {
     description: string | null;
     image_path: string | null;
     image_origin: RecipeImageOrigin | null;
+    text_origin: 'human' | 'ai' | null;
+    diet_warning: boolean;
     visibility: 'PUBLIC';
     category: CategoryDto | null;
     ingredients: RecipeContent;
@@ -716,6 +726,8 @@ interface RecipeDetailsRow {
     description: string | null;
     image_path: string | null;
     image_origin: RecipeImageOrigin | null;
+    text_origin: 'human' | 'ai' | null;
+    diet_warning: boolean;
     visibility: string;
     category_id: number | null;
     category_name: string | null;
@@ -751,6 +763,8 @@ interface RecipeDetailFullRow {
     description: string | null;
     image_path: string | null;
     image_origin: RecipeImageOrigin | null;
+    text_origin: 'human' | 'ai' | null;
+    diet_warning: boolean;
     visibility: string;
     category_id: number | null;
     category_name: string | null;
@@ -782,10 +796,10 @@ interface ProfileRow {
 }
 
 /** Columns to select from recipe_details view. */
-const RECIPE_SELECT_COLUMNS = 'id, user_id, name, description, image_path, image_origin, visibility, category_id, category_name, tags, created_at, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer, recipe_family_id, variant_name, is_default, sort_order, active_variant_count, ingredients, tips';
+const RECIPE_SELECT_COLUMNS = 'id, user_id, name, description, image_path, image_origin, visibility, category_id, category_name, tags, created_at, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer, recipe_family_id, variant_name, is_default, sort_order, active_variant_count, ingredients, tips, text_origin, diet_warning';
 
 /** Columns to select from recipe_details view for single recipe (includes JSONB and user_id). */
-const RECIPE_DETAIL_SELECT_COLUMNS = 'id, user_id, name, description, image_path, image_origin, visibility, category_id, category_name, ingredients, steps, tips, tags, created_at, deleted_at, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer, ratings_count, average_rating';
+const RECIPE_DETAIL_SELECT_COLUMNS = 'id, user_id, name, description, image_path, image_origin, visibility, category_id, category_name, ingredients, steps, tips, tags, created_at, deleted_at, servings, is_termorobot, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_grill, is_air_fryer, ratings_count, average_rating, text_origin, diet_warning';
 
 /** Columns to select from profiles table. */
 const PROFILE_SELECT_COLUMNS = 'id, username';
@@ -1333,7 +1347,7 @@ export async function getPublicRecipes(
         };
     }
 
-    let recipeRows = data as RecipeDetailsRow[];
+    let recipeRows = data as unknown as RecipeDetailsRow[];
     let groupingMetadata = new Map<number, GroupedRecipeListItem>();
 
     // For search queries: apply relevance filtering and sorting
@@ -1639,6 +1653,8 @@ async function buildRecipeListResponse(
             image_origin: recipe.image_path?.trim()
                 ? recipe.image_origin ?? null
                 : null,
+            text_origin: recipe.text_origin ?? null,
+            diet_warning: Boolean(recipe.diet_warning),
             visibility: recipe.visibility as RecipeVisibility,
             is_owner: userId !== null && recipe.user_id === userId,
             category: recipe.category_id && recipe.category_name
@@ -1809,6 +1825,8 @@ export async function getPublicRecipeById(
         image_origin: recipe.image_path?.trim()
             ? recipe.image_origin ?? null
             : null,
+        text_origin: recipe.text_origin ?? null,
+        diet_warning: Boolean(recipe.diet_warning),
         visibility: 'PUBLIC',
         category: recipe.category_id && recipe.category_name
             ? { id: recipe.category_id, name: recipe.category_name }
@@ -2053,7 +2071,7 @@ export async function getPublicRecipesFeed(
         };
     }
 
-    let recipeRows = data as RecipeDetailsRow[];
+    let recipeRows = data as unknown as RecipeDetailsRow[];
     let relevanceMap = new Map<number, RelevanceResult>();
     let groupingMetadata = new Map<number, GroupedRecipeListItem>();
     let hasMore = false;
@@ -2300,6 +2318,8 @@ export async function getPublicRecipesFeed(
             image_origin: recipe.image_path?.trim()
                 ? recipe.image_origin ?? null
                 : null,
+            text_origin: recipe.text_origin ?? null,
+            diet_warning: Boolean(recipe.diet_warning),
             visibility: recipe.visibility as RecipeVisibility,
             is_owner: userId !== null && recipe.user_id === userId,
             category: recipe.category_id && recipe.category_name

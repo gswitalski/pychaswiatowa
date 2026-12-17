@@ -96,10 +96,19 @@
 
 .variant-switcher {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.75rem;
     flex-wrap: wrap;
     margin-top: 1rem;
+}
+
+.variant-switcher__choices {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .variant-label {
@@ -110,6 +119,8 @@
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .variant-options button.active {
@@ -310,20 +321,20 @@
     }
 
     .variant-switcher {
-        flex-wrap: nowrap;
-        overflow: hidden;
+        flex-wrap: wrap;
+        max-width: 100%;
+        min-width: 0;
     }
 
     .variant-options {
-        flex-wrap: nowrap;
-        overflow: auto;
+        flex-wrap: wrap;
+        max-width: 100%;
     }
 
     .variant-options button {
-        max-width: 11rem;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        max-width: 100%;
+        height: auto;
+        white-space: normal;
     }
 }
 

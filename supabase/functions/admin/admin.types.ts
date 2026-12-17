@@ -149,6 +149,8 @@ export interface AdminCookbookRecipeDto {
     author_username: string | null;
     image_path: string | null;
     image_origin?: 'photography' | 'significant_modification' | 'full_visualization' | null;
+    text_origin?: 'human' | 'ai' | null;
+    diet_warning?: boolean;
     is_public: boolean;
     is_deleted: boolean;
     position: number;

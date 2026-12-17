@@ -100,6 +100,7 @@ export class PublicCookbookDetailPageComponent implements OnInit {
             isAirFryer: recipe.is_air_fryer,
             isFavorite: recipe.is_favorite,
             variantName: recipe.variant_name,
+            textOrigin: recipe.text_origin,
             activeVariantCount: recipe.active_variant_count,
             matchingVariantNames: hasVariants && recipe.variant_name ? [recipe.variant_name] : [],
         };

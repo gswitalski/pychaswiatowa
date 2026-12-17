@@ -205,6 +205,22 @@ describe('RecipeVariantsSectionComponent', () => {
         expect(getPublicUrl).toHaveBeenCalledWith('images/locked.webp');
     });
 
+    it('scen. 5/7: renderuje etykietę tekstu AI po ponownym pobraniu wariantów', () => {
+        const aiVariant = { ...variant(1, 'Bez laktozy'), text_origin: 'ai' as const, diet_warning: true };
+        meApi.getMe.mockReturnValue(of({
+            features: { recipe_variants: { enabled: true, mode: 'admin' } },
+        }));
+        recipes.getRecipeVariants.mockReturnValue(of([aiVariant, variant(2, 'Klasyczny')]));
+        fixture = TestBed.createComponent(RecipeVariantsSectionComponent);
+        fixture.componentRef.setInput('recipeId', 7);
+        fixture.componentRef.setInput('editingRecipeId', 1);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).toContain('Wariant przygotowany przez AI');
+        expect(fixture.nativeElement.textContent).not.toContain('Sprawdź skład produktu');
+        expect(fixture.nativeElement.querySelector('pych-recipe-image-ai-label')).toBeNull();
+    });
+
     it('scen. 10: przyjęcie wariantu nie wywołuje operacji kredytowych', () => {
         meApi.getMe.mockReturnValue(of({
             features: { recipe_variants: { enabled: true, mode: 'admin' } },

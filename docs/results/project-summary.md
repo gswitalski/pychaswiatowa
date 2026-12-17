@@ -84,3 +84,4 @@ powtórzyć `revoke`.
 | PS-158 | Uzupełnienie regulaminu serwisu o zasady treści AI | zakończone | — |
 | PS-159 | Widoczna etykieta zdjęcia przepisu i wariantu | zakończone | — |
 | PS-160 | Etykieta okładki książki z chwili ustawienia | zakończone | generator okładki i błąd zapisu nieklikane w przeglądarce |
+| PS-161 | Etykieta wariantu z Opisu AI i dopisek diety wysokiego ryzyka | zakończone | kopia wariantu i widok gościa nieklikane w przeglądarce |

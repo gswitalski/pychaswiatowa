@@ -14,7 +14,7 @@ import {
 } from '../_shared/recipe-list-grouping.ts';
 
 /** Columns to select for recipe search results. */
-const RECIPE_SEARCH_SELECT = 'id, name, category:categories(name), recipe_family_id, variant_name, is_default, sort_order, created_at';
+const RECIPE_SEARCH_SELECT = 'id, name, category:categories(name), recipe_family_id, variant_name, text_origin, diet_warning, is_default, sort_order, created_at';
 
 /** Columns to select for collection search results. */
 const COLLECTION_SEARCH_SELECT = 'id, name';
@@ -115,6 +115,10 @@ export async function searchRecipes(
             category: extractCategoryName(recipe?.category ?? null),
             variant_name: group.representative.variant_name,
             active_variant_count: group.active_variant_count,
+            text_origin: recipe?.text_origin === 'ai' || recipe?.text_origin === 'human'
+                ? recipe.text_origin
+                : null,
+            diet_warning: Boolean(recipe?.diet_warning),
         };
     });
 }

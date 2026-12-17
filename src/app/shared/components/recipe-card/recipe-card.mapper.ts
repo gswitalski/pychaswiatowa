@@ -16,6 +16,7 @@ type RecipeListVariantData = Pick<
     | 'is_air_fryer'
     | 'is_favorite'
     | 'variant_name'
+    | 'text_origin'
     | 'active_variant_count'
     | 'matching_variant_count'
     | 'matching_variant_names'
@@ -33,6 +34,7 @@ type PublicVariantData = Pick<
     | 'is_air_fryer'
     | 'is_favorite'
     | 'variant_name'
+    | 'text_origin'
     | 'active_variant_count'
     | 'matching_variant_count'
     | 'matching_variant_names'
@@ -56,6 +58,7 @@ export function mapRecipeListItemToCardData(
         isAirFryer: item.is_air_fryer ?? false,
         isFavorite: item.is_favorite ?? false,
         variantName: item.variant_name ?? null,
+        textOrigin: item.text_origin ?? null,
         activeVariantCount: item.active_variant_count,
         matchingVariantCount: item.matching_variant_count,
         matchingVariantNames: item.matching_variant_names,

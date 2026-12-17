@@ -2082,7 +2082,8 @@ export const createAiRecipeVariantSchema = z.object({
     is_termorobot: z.boolean(),
     is_grill: z.boolean(),
     is_air_fryer: z.boolean().optional().default(false),
-}).strict().refine(
+    instruction: z.string().max(500).nullable().optional(),
+}).strip().refine(
     (data) => data.total_time_minutes === null
         || data.prep_time_minutes === null
         || data.total_time_minutes >= data.prep_time_minutes,
@@ -2149,6 +2150,7 @@ export async function handleCreateAiRecipeVariant(req: Request, recipeIdParam: s
             isTermorobot: parsed.data.is_termorobot,
             isGrill: parsed.data.is_grill,
             isAirFryer: parsed.data.is_air_fryer,
+            instruction: parsed.data.instruction ?? null,
         }, isAdmin);
         const recipe = await getRecipeById(client, createdRecipeId, user.id, { isAdmin });
         return createCreatedResponse({ recipe_id: createdRecipeId, recipe });

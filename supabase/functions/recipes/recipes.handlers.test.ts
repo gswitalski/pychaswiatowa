@@ -69,15 +69,25 @@ Deno.test('PS-118: schemat zapisu AI normalizuje tekst i odrzuca pustą treść'
         difficulty: null,
         is_termorobot: false,
         is_grill: false,
+        instruction: '  bez  glutenu  ',
+        text_origin: 'human',
+        diet_warning: true,
     });
     assertEquals(result.success, true);
     if (result.success) {
         assertEquals(result.data.variant_name, 'Wersja AI');
         assertEquals(result.data.ingredients_raw, 'mąka');
+        assertEquals(result.data.instruction, '  bez  glutenu  ');
+        assertEquals('text_origin' in result.data, false);
+        assertEquals('diet_warning' in result.data, false);
     }
     assertEquals(createAiRecipeVariantSchema.safeParse({
         ...result.success ? result.data : {},
         ingredients_raw: '',
+    }).success, false);
+    assertEquals(createAiRecipeVariantSchema.safeParse({
+        ...result.success ? result.data : {},
+        instruction: 'x'.repeat(501),
     }).success, false);
 });
 

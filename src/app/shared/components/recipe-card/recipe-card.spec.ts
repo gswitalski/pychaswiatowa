@@ -233,6 +233,30 @@ describe('RecipeCardComponent', () => {
         ).toBeNull();
     });
 
+    it('pokazuje etykietę tekstu AI przy nazwie wariantu, ale nie przy samym tytule', () => {
+        fixture.componentRef.setInput('recipe', {
+            id: 42,
+            name: 'Lasagne',
+            imageUrl: null,
+            activeVariantCount: 2,
+            matchingVariantNames: ['Klasyczna', 'AI'],
+            textOrigin: 'ai',
+        });
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).querySelector('pych-recipe-text-ai-label')).toBeTruthy();
+        expect((fixture.nativeElement as HTMLElement).querySelector('pych-recipe-image-ai-label')).toBeNull();
+
+        fixture.componentRef.setInput('recipe', {
+            id: 42,
+            name: 'Lasagne',
+            imageUrl: null,
+            activeVariantCount: 1,
+            textOrigin: 'ai',
+        });
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).querySelector('pych-recipe-text-ai-label')).toBeNull();
+    });
+
     it('pokazuje akcję okładki tylko dla karty kolekcji i emituje wskazany wariant', () => {
         fixture.componentRef.setInput('recipe', {
             id: 42,
