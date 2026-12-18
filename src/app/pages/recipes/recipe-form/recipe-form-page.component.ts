@@ -998,6 +998,16 @@ export class RecipeFormPageComponent implements OnInit {
             return;
         }
 
+        if (
+            !this.isEditMode()
+            && !this.isVariantReview()
+            && this.pendingImageFile()
+            && !this.pendingImageOrigin()
+        ) {
+            this.error.set('Wybierz pochodzenie zdjęcia przed zapisaniem.');
+            return;
+        }
+
         this.saving.set(true);
         this.error.set(null);
 
