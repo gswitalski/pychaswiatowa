@@ -225,3 +225,60 @@ describe('RecipeFormPageComponent — PS-157 pochodzenie obrazu', () => {
         expect((component as unknown as { dietWarning?: unknown }).dietWarning).toBeUndefined();
     });
 });
+
+describe('RecipeFormPageComponent — PS-164 pochodzenie zdjęcia przy tworzeniu', () => {
+    it('submit z pending file bez origin nie woła createRecipe; po origin woła raz', () => {
+        const createRecipe = vi.fn().mockReturnValue(of({ id: 42, name: 'Zupa' }));
+        const uploadRecipeImage = vi.fn().mockReturnValue(of({
+            image_origin: 'photography',
+            image_origin_locked: false,
+        }));
+        const injector = Injector.create({
+            providers: [
+                { provide: FormBuilder, useValue: new FormBuilder() },
+                { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})) } },
+                { provide: Router, useValue: { navigate: vi.fn() } },
+                { provide: MatDialog, useValue: {} },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
+                { provide: CategoriesService, useValue: { categories: signal([]), loadCategories: () => of([]) } },
+                { provide: AuthService, useValue: { isAuthenticated: () => true, appRole: () => 'user' } },
+                {
+                    provide: RecipesService,
+                    useValue: {
+                        getRecipeById: vi.fn(),
+                        createRecipe,
+                        uploadRecipeImage,
+                        updateRecipe: vi.fn(),
+                        createAiRecipeVariant: vi.fn(),
+                    },
+                },
+                { provide: MeApiService, useValue: { getMe: () => of({ features: { recipe_variants: { enabled: false } } }) } },
+                { provide: RecipeDraftStateService, useValue: { hasDraft: () => false, consumeDraft: () => null, clearDraft: vi.fn() } },
+                { provide: AiRecipeImageService, useValue: {} },
+                { provide: AiCreditsService, useValue: { isExhausted: () => false, refreshCredits: vi.fn() } },
+                { provide: SlugService, useValue: { slugify: (value: string) => value } },
+                { provide: ImageCompressionService, useValue: {} },
+            ],
+        });
+        const component = runInInjectionContext(injector, () => new RecipeFormPageComponent());
+        component.ngOnInit();
+        component.form.patchValue({ name: 'Zupa' });
+        component.ingredientsArray.push(new FormControl('mleko'));
+        component.stepsArray.push(new FormControl('Gotuj'));
+
+        const file = new File(['x'], 'manual.webp', { type: 'image/webp' });
+        component.onImageEvent({ type: 'pendingFileChanged', file });
+
+        component.onSubmit();
+
+        expect(createRecipe).not.toHaveBeenCalled();
+        expect(component.error()).toBe('Wybierz pochodzenie zdjęcia przed zapisaniem.');
+        expect(component.saving()).toBe(false);
+
+        component.onImageEvent({ type: 'pendingFileChanged', file, origin: 'photography', source: 'manual' });
+        component.onSubmit();
+
+        expect(createRecipe).toHaveBeenCalledTimes(1);
+        expect(uploadRecipeImage).toHaveBeenCalledTimes(1);
+    });
+});
