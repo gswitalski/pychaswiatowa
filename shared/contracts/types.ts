@@ -1594,6 +1594,8 @@ export interface ShoppingListItemRecipeDto extends ShoppingListItemBase {
     kind: 'RECIPE';
     /** Recipe ID that contributed this row. */
     recipe_id: number;
+    /** Whether the source recipe can be opened by the authenticated user. */
+    recipe_available: boolean;
     /** Snapshot of recipe name at time of insertion. */
     recipe_name: string;
     /** Snapshot of the recipe variant name at insertion time. */

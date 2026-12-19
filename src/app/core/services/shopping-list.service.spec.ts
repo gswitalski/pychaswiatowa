@@ -579,6 +579,83 @@ describe('ShoppingListService', () => {
             expect(withoutAmountVm?.secondaryText).toBeNull();
         });
 
+        it('powinien zbudować unikalne, posortowane źródła z niezależnymi sumami', () => {
+            const items: ShoppingListItemRecipeDto[] = [
+                {
+                    id: 1,
+                    user_id: 'user-123',
+                    kind: 'RECIPE',
+                    recipe_id: 11,
+                    recipe_available: true,
+                    recipe_name: 'Zupa pomidorowa',
+                    variant_name: 'Wegańska',
+                    active_variant_count: 2,
+                    name: 'sól',
+                    amount: 1,
+                    unit: 'łyżeczka',
+                    is_owned: false,
+                    created_at: '2024-01-01T00:00:00Z',
+                    updated_at: '2024-01-01T00:00:00Z',
+                },
+                {
+                    id: 2,
+                    user_id: 'user-123',
+                    kind: 'RECIPE',
+                    recipe_id: 11,
+                    recipe_available: true,
+                    recipe_name: 'Zupa pomidorowa',
+                    variant_name: 'Wegańska',
+                    active_variant_count: 2,
+                    name: 'sól',
+                    amount: 2,
+                    unit: 'łyżeczka',
+                    is_owned: false,
+                    created_at: '2024-01-01T00:00:00Z',
+                    updated_at: '2024-01-01T00:00:00Z',
+                },
+                {
+                    id: 3,
+                    user_id: 'user-123',
+                    kind: 'RECIPE',
+                    recipe_id: 10,
+                    recipe_available: false,
+                    recipe_name: 'Barszcz',
+                    name: 'sól',
+                    amount: null,
+                    unit: 'łyżeczka',
+                    is_owned: false,
+                    created_at: '2024-01-01T00:00:00Z',
+                    updated_at: '2024-01-01T00:00:00Z',
+                },
+            ];
+
+            service.state.set({
+                data: items,
+                meta: { total: 3, recipe_items: 3, manual_items: 0 },
+                isLoading: false,
+                isRefreshing: false,
+                error: null,
+                lastLoadedAt: Date.now(),
+            });
+
+            const group = service.groupedItems()[0];
+
+            expect(group.kind).toBe('RECIPE');
+            if (group.kind !== 'RECIPE') {
+                throw new Error('oczekiwano grupy RECIPE');
+            }
+            expect(group.recipeSources.map(source => source.label)).toEqual([
+                'Barszcz',
+                'Zupa pomidorowa · Wegańska',
+            ]);
+            expect(group.recipeSources[0].routerLink).toBeNull();
+            expect(group.recipeSources[1].amount).toBe(3);
+            expect(group.recipeSources[1].routerLink).toEqual([
+                '/explore/recipes',
+                '11-zupa-pomidorowa',
+            ]);
+        });
+
         it('powinien scalić ten sam składnik z dwóch przepisów w jedną grupę i zsumować ilość', () => {
             const fromFirstRecipe: ShoppingListItemRecipeDto = {
                 id: 1,

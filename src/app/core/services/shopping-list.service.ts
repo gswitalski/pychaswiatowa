@@ -11,6 +11,8 @@ import {
     toArray,
 } from 'rxjs';
 import { SupabaseService } from './supabase.service';
+import { SlugService } from '../../shared/services/slug.service';
+import { formatRecipeVariantLabel } from '../../shared/utils/recipe-variant-label';
 import {
     GetShoppingListResponseDto,
     ShoppingListItemDto,
@@ -65,6 +67,16 @@ export interface ShoppingListGroupedRecipeItemVm extends ShoppingListGroupedItem
     rowCount: number;
     sumAmount: number | null;
     unit: NormalizedIngredientUnit | null;
+    recipeSources: ShoppingListRecipeSourceVm[];
+}
+
+export interface ShoppingListRecipeSourceVm {
+    recipeId: number;
+    label: string;
+    amount: number | null;
+    unit: NormalizedIngredientUnit | null;
+    recipeAvailable: boolean;
+    routerLink: string[] | null;
 }
 
 export interface ShoppingListGroupedManualItemVm extends ShoppingListGroupedItemBaseVm {
@@ -113,6 +125,7 @@ const CACHE_TTL_MS = 60_000;
 })
 export class ShoppingListService {
     private readonly supabase = inject(SupabaseService);
+    private readonly slugService = inject(SlugService);
 
     /**
      * Stan danych listy zakupów
@@ -167,6 +180,7 @@ export class ShoppingListService {
                     sumAmount:
                         recipe.amount !== null && recipe.unit !== null ? recipe.amount : null,
                     unit: recipe.unit ?? null,
+                    recipeSources: [this.createRecipeSource(recipe)],
                 });
                 continue;
             }
@@ -179,6 +193,8 @@ export class ShoppingListService {
             } else {
                 existing.sumAmount = null;
             }
+
+            this.mergeRecipeSource(existing, recipe);
         }
 
         const groupedRecipes = Array.from(recipeGroups.values()).map(group => {
@@ -727,6 +743,53 @@ export class ShoppingListService {
         const unit = item.unit ?? 'null';
         const ownedFlag = item.is_owned ? '1' : '0';
         return `${item.name}||${unit}||${ownedFlag}`;
+    }
+
+    private createRecipeSource(recipe: ShoppingListItemRecipeDto): ShoppingListRecipeSourceVm {
+        const label = formatRecipeVariantLabel(
+            recipe.recipe_name,
+            recipe.variant_name,
+            recipe.active_variant_count
+        );
+        return {
+            recipeId: recipe.recipe_id,
+            label,
+            amount: recipe.amount !== null && recipe.unit !== null ? recipe.amount : null,
+            unit: recipe.unit,
+            recipeAvailable: recipe.recipe_available,
+            routerLink: recipe.recipe_available
+                ? ['/explore/recipes', `${recipe.recipe_id}-${this.slugService.slugify(recipe.recipe_name)}`]
+                : null,
+        };
+    }
+
+    private mergeRecipeSource(
+        group: ShoppingListGroupedRecipeItemVm,
+        recipe: ShoppingListItemRecipeDto
+    ): void {
+        const source = group.recipeSources.find(item => item.recipeId === recipe.recipe_id);
+        if (!source) {
+            group.recipeSources.push(this.createRecipeSource(recipe));
+            group.recipeSources.sort((a, b) => a.label.localeCompare(b.label, 'pl'));
+            return;
+        }
+
+        source.recipeAvailable = source.recipeAvailable && recipe.recipe_available;
+        source.routerLink = source.recipeAvailable
+            ? ['/explore/recipes', `${source.recipeId}-${this.slugService.slugify(recipe.recipe_name)}`]
+            : null;
+        if (
+            source.amount === null ||
+            source.unit === null ||
+            recipe.amount === null ||
+            recipe.unit === null
+        ) {
+            source.amount = null;
+            source.unit = null;
+            return;
+        }
+
+        source.amount += recipe.amount;
     }
 
     /**

@@ -44,6 +44,31 @@ const SHOPPING_LIST_ITEM_ALL_SELECT = `
     updated_at
 ` as const;
 
+const RECIPE_AVAILABILITY_SELECT = `
+    id,
+    user_id,
+    visibility,
+    deleted_at
+` as const;
+
+interface RecipeAvailabilityRow {
+    id: number;
+    user_id: string;
+    visibility: string;
+    deleted_at: string | null;
+}
+
+export function isRecipeAvailable(
+    recipe: RecipeAvailabilityRow,
+    userId: string,
+): boolean {
+    if (recipe.deleted_at !== null) {
+        return false;
+    }
+
+    return recipe.user_id === userId || recipe.visibility === 'PUBLIC';
+}
+
 /**
  * Response type for creating a manual shopping list item.
  * Matches ShoppingListItemManualDto from shared/contracts/types.ts
@@ -175,6 +200,7 @@ interface ShoppingListItemRecipeDto {
     user_id: string;
     kind: 'RECIPE';
     recipe_id: number;
+    recipe_available: boolean;
     recipe_name: string;
     variant_name: string | null;
     active_variant_count: number | null;
@@ -245,6 +271,42 @@ export async function getShoppingList(
     // data can be null if no items (Supabase returns null for empty result)
     const items = data || [];
 
+    const recipeIds = [
+        ...new Set(
+            items
+                .filter((item) => item.kind === 'RECIPE')
+                .map((item) => item.recipe_id)
+                .filter((recipeId): recipeId is number => recipeId !== null),
+        ),
+    ];
+    const availableRecipeIds = new Set<number>();
+
+    if (recipeIds.length > 0) {
+        const { data: recipes, error: recipesError } = await client
+            .from('recipes')
+            .select(RECIPE_AVAILABILITY_SELECT)
+            .in('id', recipeIds)
+            .is('deleted_at', null);
+
+        if (recipesError) {
+            logger.error('[getShoppingList] Recipe availability lookup failed', {
+                userId,
+                error: recipesError.message,
+                code: recipesError.code,
+            });
+            throw new ApplicationError(
+                'INTERNAL_ERROR',
+                'Failed to fetch shopping list',
+            );
+        }
+
+        for (const recipe of recipes ?? []) {
+            if (isRecipeAvailable(recipe, userId)) {
+                availableRecipeIds.add(recipe.id);
+            }
+        }
+    }
+
     // Sort items in-memory per spec:
     // 1. is_owned ASC (false first, then true)
     // 2. alphabetically by name (RECIPE) or text (MANUAL), case-insensitive
@@ -278,7 +340,17 @@ export async function getShoppingList(
     });
 
     // Cast items to proper DTO type (discriminated union)
-    const itemsDto = sortedItems as ShoppingListItemDto[];
+    const itemsDto = sortedItems.map((item) => {
+        if (item.kind !== 'RECIPE') {
+            return item;
+        }
+
+        return {
+            ...item,
+            recipe_available: item.recipe_id !== null &&
+                availableRecipeIds.has(item.recipe_id),
+        };
+    }) as ShoppingListItemDto[];
 
     return {
         data: itemsDto,
@@ -350,13 +422,52 @@ export async function updateShoppingListItemIsOwned(
         );
     }
 
+    if (data.kind !== 'RECIPE') {
+        logger.info('[updateShoppingListItemIsOwned] Item updated successfully', {
+            userId,
+            itemId,
+            isOwned,
+        });
+
+        return data as ShoppingListItemDto;
+    }
+
+    let recipeAvailable = false;
+
+    if (data.recipe_id !== null) {
+        const { data: recipe, error: recipeError } = await client
+            .from('recipes')
+            .select(RECIPE_AVAILABILITY_SELECT)
+            .eq('id', data.recipe_id)
+            .is('deleted_at', null)
+            .maybeSingle();
+
+        if (recipeError) {
+            logger.error('[updateShoppingListItemIsOwned] Recipe availability lookup failed', {
+                userId,
+                itemId,
+                error: recipeError.message,
+                code: recipeError.code,
+            });
+            throw new ApplicationError(
+                'INTERNAL_ERROR',
+                'Failed to update shopping list item',
+            );
+        }
+
+        recipeAvailable = recipe !== null && isRecipeAvailable(recipe, userId);
+    }
+
     logger.info('[updateShoppingListItemIsOwned] Item updated successfully', {
         userId,
         itemId,
         isOwned,
     });
 
-    return data as ShoppingListItemDto;
+    return {
+        ...data,
+        recipe_available: recipeAvailable,
+    } as ShoppingListItemDto;
 }
 
 /**
