@@ -9,6 +9,9 @@ export type ErrorCode =
     | 'UNAUTHORIZED'
     | 'FORBIDDEN'
     | 'FORBIDDEN_ROLE'
+    | 'FORBIDDEN_SUBSCRIPTION'
+    | 'SUBSCRIPTION_NOT_FOUND'
+    | 'INVALID_SUBSCRIPTION_STATE'
     | 'CONFLICT'
     | 'SUBSCRIPTION_ALREADY_ACTIVE'
     | 'AI_CREDITS_EXHAUSTED'
@@ -54,6 +57,9 @@ export class ApplicationError extends Error {
             UNAUTHORIZED: 401,
             FORBIDDEN: 403,
             FORBIDDEN_ROLE: 403,
+            FORBIDDEN_SUBSCRIPTION: 403,
+            SUBSCRIPTION_NOT_FOUND: 404,
+            INVALID_SUBSCRIPTION_STATE: 409,
             CONFLICT: 409,
             SUBSCRIPTION_ALREADY_ACTIVE: 409,
             AI_CREDITS_EXHAUSTED: 402,

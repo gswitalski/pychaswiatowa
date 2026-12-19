@@ -12,6 +12,8 @@ import {
     type Stripe,
 } from '../_shared/billing/stripe-client.ts';
 import { renderPurchaseConfirmation } from '../_shared/email/templates/purchase-confirmation.ts';
+import { renderPaymentFailedEmail } from '../_shared/email/templates/payment-failed.ts';
+import { renderSubscriptionWinbackEmail } from '../_shared/email/templates/subscription-winback.ts';
 import { sendEmail } from '../_shared/email/send-email.ts';
 import { ApplicationError } from '../_shared/errors.ts';
 import { logger } from '../_shared/logger.ts';
@@ -352,6 +354,121 @@ function getInvoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
     return objectId(details?.subscription);
 }
 
+async function callLifecycleRpc(
+    client: TypedSupabaseClient,
+    name: string,
+    args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+    const rpcClient = client as unknown as {
+        rpc: (fn: string, params: Record<string, unknown>) => Promise<{
+            data: unknown;
+            error: { message?: string } | null;
+        }>;
+    };
+    const { data, error } = await rpcClient.rpc(name, args);
+    if (error) throw error;
+    return (data ?? {}) as Record<string, unknown>;
+}
+
+async function sendLifecycleEmail(params: {
+    client: TypedSupabaseClient;
+    userId: string;
+    kind: 'failed' | 'winback';
+}): Promise<void> {
+    try {
+        const [userResult, profileResult] = await Promise.all([
+            params.client.auth.admin.getUserById(params.userId),
+            params.client.from('profiles').select('username').eq('id', params.userId).single(),
+        ]);
+        const email = userResult.data.user?.email;
+        if (!email || profileResult.error) throw new Error('Recipient data is incomplete');
+        const baseUrl = getAppBaseUrl();
+        const content = params.kind === 'failed'
+            ? renderPaymentFailedEmail({
+                username: profileResult.data.username ?? '',
+                settingsUrl: `${baseUrl}/settings`,
+            })
+            : renderSubscriptionWinbackEmail({
+                username: profileResult.data.username ?? '',
+                pricingUrl: `${baseUrl}/pricing`,
+            });
+        const result = await sendEmail({
+            to: email,
+            ...content,
+            idempotencyKey: `subscription-lifecycle/${params.kind}/${params.userId}`,
+        });
+        if (!result.ok) logger.error('[email] Subscription lifecycle email failed', {
+            userId: params.userId,
+            kind: params.kind,
+            status: result.status,
+        });
+    } catch (error) {
+        logger.error('[email] Subscription lifecycle email failed', {
+            userId: params.userId,
+            kind: params.kind,
+            error: error instanceof Error ? error.message : 'Unknown error',
+        });
+    }
+}
+
+async function handleInvoicePaymentFailed(params: {
+    invoice: Stripe.Invoice;
+    client: TypedSupabaseClient;
+}): Promise<WebhookProcessingResult> {
+    const providerSubscriptionId = getInvoiceSubscriptionId(params.invoice);
+    if (!providerSubscriptionId) throw new WebhookPermanentError('MISSING_SUBSCRIPTION_ID');
+    const result = await callLifecycleRpc(params.client, 'billing_mark_invoice_payment_failed', {
+        p_provider_subscription_id: providerSubscriptionId,
+    });
+    if (result.email_required === true && typeof result.user_id === 'string') {
+        await sendLifecycleEmail({ client: params.client, userId: result.user_id, kind: 'failed' });
+    }
+    return 'processed';
+}
+
+async function handleSubscriptionUpdated(params: {
+    subscription: Stripe.Subscription;
+    client: TypedSupabaseClient;
+}): Promise<WebhookProcessingResult> {
+    const subscription = params.subscription as Stripe.Subscription & {
+        current_period_start: number;
+        current_period_end: number;
+    };
+    const allowedStatus = ['active', 'past_due', 'canceled', 'trialing', 'expired'];
+    const status = allowedStatus.includes(subscription.status) ? subscription.status : 'active';
+    const result = await callLifecycleRpc(params.client, 'billing_sync_subscription', {
+        p_provider_subscription_id: subscription.id,
+        p_status: status,
+        p_auto_renew: !subscription.cancel_at_period_end,
+        p_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
+        p_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
+        p_canceled_at: subscription.canceled_at
+            ? new Date(subscription.canceled_at * 1000).toISOString()
+            : null,
+    });
+    return result ? 'processed' : 'ignored';
+}
+
+async function handleSubscriptionDeleted(params: {
+    subscription: Stripe.Subscription;
+    client: TypedSupabaseClient;
+}): Promise<WebhookProcessingResult> {
+    const result = await callLifecycleRpc(params.client, 'billing_mark_subscription_deleted', {
+        p_provider_subscription_id: params.subscription.id,
+    });
+    if (result.email_required === true && typeof result.user_id === 'string') {
+        await sendLifecycleEmail({ client: params.client, userId: result.user_id, kind: 'winback' });
+    }
+    if (typeof result.user_id === 'string') {
+        await syncAiCreditsForRole({
+            userId: result.user_id,
+            newRole: 'user',
+            usageMode: 'keep',
+        }, params.client);
+    }
+    return 'processed';
+}
+
 async function handleSubscriptionRenewal(params: {
     invoice: Stripe.Invoice;
     stripe: Stripe;
@@ -469,6 +586,21 @@ export async function processStripeEvent(params: {
             }
             return await handleInvoiceDocumentBackfill(invoice, client);
         }
+        case 'invoice.payment_failed':
+            return await handleInvoicePaymentFailed({
+                invoice: eventObject as Stripe.Invoice,
+                client,
+            });
+        case 'customer.subscription.updated':
+            return await handleSubscriptionUpdated({
+                subscription: eventObject as Stripe.Subscription,
+                client,
+            });
+        case 'customer.subscription.deleted':
+            return await handleSubscriptionDeleted({
+                subscription: eventObject as Stripe.Subscription,
+                client,
+            });
         default:
             return 'ignored';
     }

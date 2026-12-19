@@ -1,4 +1,8 @@
-import type { SubscriptionPlanId, SubscriptionStatus } from '../../../../shared/contracts/types';
+import type {
+    SubscriptionPaymentMethod,
+    SubscriptionPlanId,
+    SubscriptionStatus,
+} from '../../../../shared/contracts/types';
 
 /** Migawka subskrypcji z GET /me. */
 export interface SubscriptionSnapshot {
@@ -7,4 +11,6 @@ export interface SubscriptionSnapshot {
     currentPeriodEnd: Date | null;
     autoRenew: boolean | null;
     trialEndsAt: Date | null;
+    paymentMethodType: SubscriptionPaymentMethod | null;
+    gracePeriodEnd: Date | null;
 }

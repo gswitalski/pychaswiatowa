@@ -50,6 +50,8 @@ describe('CheckoutSuccessPageComponent', () => {
         current_period_end: '2027-09-30T00:00:00Z',
         auto_renew: true,
         trial_ends_at: null,
+        payment_method_type: 'card',
+        grace_period_end: null,
     };
 
     beforeAll(() => {

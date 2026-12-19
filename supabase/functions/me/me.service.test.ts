@@ -56,12 +56,15 @@ Deno.test('getMeProfile: mapuje aktywną subskrypcję', async () => {
             current_period_end: '2027-09-30T20:00:00.000Z',
             auto_renew: true,
             trial_ends_at: null,
+            payment_method_type: 'card',
         },
     }), USER_ID, 'premium');
 
     assertEquals(result.subscription_status, 'active');
     assertEquals(result.subscription_plan_id, 'premium_yearly');
     assertEquals(result.auto_renew, true);
+    assertEquals(result.payment_method_type, 'card');
+    assertEquals(result.grace_period_end, null);
 });
 
 Deno.test('getMeProfile: brak subskrypcji mapuje pola na null', async () => {
@@ -72,6 +75,24 @@ Deno.test('getMeProfile: brak subskrypcji mapuje pola na null', async () => {
     assertEquals(result.current_period_end, null);
     assertEquals(result.auto_renew, null);
     assertEquals(result.trial_ends_at, null);
+    assertEquals(result.payment_method_type, null);
+    assertEquals(result.grace_period_end, null);
+});
+
+Deno.test('getMeProfile: past_due wylicza koniec grace period', async () => {
+    const result = await getMeProfile(createMeClient({
+        subscription: {
+            status: 'past_due',
+            plan_id: 'premium_monthly',
+            current_period_end: '2027-01-01T00:00:00.000Z',
+            auto_renew: true,
+            trial_ends_at: null,
+            payment_method_type: 'blik',
+        },
+    }), USER_ID, 'premium');
+
+    assertEquals(result.payment_method_type, 'blik');
+    assertEquals(result.grace_period_end, '2027-01-04T00:00:00.000Z');
 });
 
 Deno.test('getMeProfile: admin pomija odczyt subskrypcji', async () => {

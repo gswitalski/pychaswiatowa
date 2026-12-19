@@ -330,6 +330,8 @@ describe('AuthService', () => {
                 current_period_end: '2027-09-30T00:00:00Z',
                 auto_renew: true,
                 trial_ends_at: null,
+                payment_method_type: 'card',
+                grace_period_end: null,
             };
             const payload = btoa(JSON.stringify({ app_role: 'premium' }));
             const session = {
@@ -454,6 +456,8 @@ describe('AuthService', () => {
                 current_period_end: null,
                 auto_renew: false,
                 trial_ends_at: null,
+                payment_method_type: null,
+                grace_period_end: null,
             };
             const meB: MeDto = { ...meA, id: 'user-b', username: 'B' };
 

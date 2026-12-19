@@ -14,6 +14,7 @@ import { ChangePasswordDialogComponent } from './components/change-password-dial
 import { AiCreditsSettingsSectionComponent } from './components/ai-credits-settings-section/ai-credits-settings-section.component';
 import { AuthService } from '../../core/services/auth.service';
 import { PaymentHistoryComponent } from './components/payment-history/payment-history.component';
+import { SubscriptionSettingsSectionComponent } from './components/subscription-settings-section/subscription-settings-section.component';
 
 @Component({
     selector: 'pych-profile-settings-page',
@@ -27,6 +28,7 @@ import { PaymentHistoryComponent } from './components/payment-history/payment-hi
         ProfileSettingsFormComponent,
         AiCreditsSettingsSectionComponent,
         PaymentHistoryComponent,
+        SubscriptionSettingsSectionComponent,
     ],
     providers: [ProfileSettingsFacade],
     templateUrl: './profile-settings-page.component.html',

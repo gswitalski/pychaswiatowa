@@ -47,9 +47,8 @@
 
 ### 4. Zmiana planu i anulowanie
 
-1. Użytkownik może anulować automatyczne odnowienie na stronie [Ustawienia](/settings), o ile
-   taka funkcja jest dostępna, lub przez kontakt z Usługodawcą pod adresem
-   kontakt@pychaswiatowa.pl.
+1. Użytkownik może anulować automatyczne odnowienie na stronie [Ustawienia](/settings).
+   W Ustawieniach może także wznowić odnowienie przed końcem bieżącego okresu.
 2. Anulowanie zatrzymuje przyszłe odnowienia. Dostęp do Premium pozostaje aktywny
    do końca opłaconego Okresu rozliczeniowego, z zastrzeżeniem przepisów
    bezwzględnie obowiązujących i prawa odstąpienia opisanego w części C.
@@ -60,8 +59,8 @@
 ### 5. Nieudana płatność odnowienia
 
 1. Jeżeli automatyczne odnowienie nie powiedzie się, Usługodawca podejmie próbę
-   ponownego pobrania płatności i, jeżeli to możliwe, poinformuje Użytkownika
-   e-mailem.
+   ponownego pobrania płatności i poinformuje Użytkownika e-mailem. Metodę płatności
+   można zaktualizować w Ustawieniach przez portal płatności.
 2. Przez 3 dni od nieudanej płatności Użytkownik zachowuje dostęp do Premium
    („grace period”).
 3. Po bezskutecznym upływie grace period Subskrypcja wygasa, a Konto przechodzi

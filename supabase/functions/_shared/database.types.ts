@@ -501,14 +501,14 @@ isOneToOne: false
                   ]
                 },"subscriptions": {
                   Row: {
-                    "auto_renew": boolean,"canceled_at": string | null,"created_at": string,"current_period_end": string,"current_period_start": string,"id": string,"payment_method_type": string,"plan_id": string,"provider_subscription_id": string | null,"started_at": string,"status": string,"trial_ends_at": string | null,"updated_at": string,"user_id": string
+                    "auto_renew": boolean,"canceled_at": string | null,"created_at": string,"current_period_end": string,"current_period_start": string,"id": string,"payment_failed_email_sent_at": string | null,"payment_method_type": string,"plan_id": string,"provider_subscription_id": string | null,"started_at": string,"status": string,"trial_ends_at": string | null,"updated_at": string,"user_id": string,"winback_email_sent_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "auto_renew": boolean,"canceled_at"?: string | null,"created_at"?: string,"current_period_end": string,"current_period_start": string,"id"?: string,"payment_method_type": string,"plan_id": string,"provider_subscription_id"?: string | null,"started_at": string,"status": string,"trial_ends_at"?: string | null,"updated_at"?: string,"user_id": string
+                    "auto_renew": boolean,"canceled_at"?: string | null,"created_at"?: string,"current_period_end": string,"current_period_start": string,"id"?: string,"payment_failed_email_sent_at"?: string | null,"payment_method_type": string,"plan_id": string,"provider_subscription_id"?: string | null,"started_at": string,"status": string,"trial_ends_at"?: string | null,"updated_at"?: string,"user_id": string,"winback_email_sent_at"?: string | null
                   }
                   Update: {
-                    "auto_renew"?: boolean,"canceled_at"?: string | null,"created_at"?: string,"current_period_end"?: string,"current_period_start"?: string,"id"?: string,"payment_method_type"?: string,"plan_id"?: string,"provider_subscription_id"?: string | null,"started_at"?: string,"status"?: string,"trial_ends_at"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "auto_renew"?: boolean,"canceled_at"?: string | null,"created_at"?: string,"current_period_end"?: string,"current_period_start"?: string,"id"?: string,"payment_failed_email_sent_at"?: string | null,"payment_method_type"?: string,"plan_id"?: string,"provider_subscription_id"?: string | null,"started_at"?: string,"status"?: string,"trial_ends_at"?: string | null,"updated_at"?: string,"user_id"?: string,"winback_email_sent_at"?: string | null
                   }
                   Relationships: [
                     
@@ -698,19 +698,34 @@ isOneToOne: false
 "billing_attach_invoice_document":
 { Args: { "p_number": string,"p_pdf_url": string,"p_provider_invoice_id": string,"p_url": string }; Returns: number
                            },
+"billing_cancel_subscription":
+{ Args: { "p_user_id": string }; Returns: Json
+                           },
 "billing_claim_webhook_event":
 { Args: { "p_event_id": string,"p_livemode": boolean,"p_type": string }; Returns: string
                            },
 "billing_expire_subscriptions":
-{ Args: { "p_grace_days"?: number }; Returns: {
-              "user_id": string
+{ Args: { "p_grace_days"?: number,"p_skip_user_ids"?: (string)[] }; Returns: {
+              "user_id": string,"was_past_due": boolean,"winback_email_required": boolean
             }[]
+                           },
+"billing_mark_invoice_payment_failed":
+{ Args: { "p_provider_subscription_id": string }; Returns: Json
+                           },
+"billing_mark_subscription_deleted":
+{ Args: { "p_provider_subscription_id": string }; Returns: Json
                            },
 "billing_record_failed_payment":
 { Args: { "p_payment": Json,"p_user_id": string }; Returns: boolean
                            },
 "billing_renew_subscription":
 { Args: { "p_payment": Json,"p_period_end": string,"p_period_start": string,"p_provider_subscription_id": string }; Returns: Json
+                           },
+"billing_resume_subscription":
+{ Args: { "p_user_id": string }; Returns: Json
+                           },
+"billing_sync_subscription":
+{ Args: { "p_auto_renew": boolean,"p_canceled_at": string,"p_period_end": string,"p_period_start": string,"p_provider_subscription_id": string,"p_status": string }; Returns: Json
                            },
 "claim_normalized_ingredients_jobs":
 { Args: { "p_limit"?: number }; Returns: Json

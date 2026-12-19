@@ -1012,6 +1012,8 @@ export interface MeDto {
     current_period_end: string | null;
     auto_renew: boolean | null;
     trial_ends_at: string | null;
+    payment_method_type: SubscriptionPaymentMethod | null;
+    grace_period_end: string | null;
     features: {
         recipe_variants: {
             enabled: boolean;
@@ -1506,6 +1508,25 @@ export interface BillingPaymentDto {
 /** Response DTO for GET /billing/payments (200). */
 export interface GetBillingPaymentsResponseDto {
     data: BillingPaymentDto[];
+}
+
+export interface BillingSubscriptionDto {
+    status: SubscriptionStatus;
+    plan_id: SubscriptionPlanId;
+    payment_method_type: SubscriptionPaymentMethod;
+    current_period_start: string;
+    current_period_end: string;
+    auto_renew: boolean;
+    canceled_at: string | null;
+    grace_period_end: string | null;
+}
+
+export interface BillingSubscriptionResponseDto {
+    data: BillingSubscriptionDto;
+}
+
+export interface CustomerPortalResponseDto {
+    url: string;
 }
 
 // #endregion
