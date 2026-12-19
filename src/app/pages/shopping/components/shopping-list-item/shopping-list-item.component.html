@@ -2,12 +2,60 @@
     class="shopping-list-item"
     [class.shopping-list-item--owned]="item().isOwned"
     [class.shopping-list-item--mutating]="isToggling() || isDeleting()"
+    [class.shopping-list-item--sources-open]="sourcesOpen()"
 >
     <!-- Treść -->
     <div matListItemTitle class="shopping-list-item__content">
-        <span class="shopping-list-item__primary">{{ item().primaryText }}</span>
-        @if (item().secondaryText) {
-            <span class="shopping-list-item__secondary">{{ item().secondaryText }}</span>
+        @if (item().kind === 'RECIPE') {
+            <div
+                class="shopping-list-item__source-area"
+                role="button"
+                tabindex="0"
+                [attr.aria-label]="'Źródła składnika: ' + item().primaryText"
+                [attr.aria-expanded]="sourcesOpen()"
+                [attr.aria-controls]="sourcesPanelId()"
+                (pointerenter)="onSourcePointerEnter($event)"
+                (pointerleave)="onSourcePointerLeave($event)"
+                (click)="onSourceClick($event)"
+                (focus)="onSourceFocus()"
+                (keydown)="onSourceKeydown($event)"
+            >
+                <span class="shopping-list-item__primary">{{ item().primaryText }}</span>
+                @if (item().secondaryText) {
+                    <span class="shopping-list-item__secondary">{{ item().secondaryText }}</span>
+                }
+                @if (sourcesOpen()) {
+                    <div
+                        class="shopping-list-item__sources"
+                        [id]="sourcesPanelId()"
+                        (pointerenter)="onSourcePointerEnter($event)"
+                        (pointerleave)="onSourcePointerLeave($event)"
+                    >
+                        <span class="shopping-list-item__sources-title">Źródła</span>
+                        @for (source of recipeSources(); track source.recipeId) {
+                            @if (source.routerLink) {
+                                <a
+                                    class="shopping-list-item__source"
+                                    [routerLink]="source.routerLink"
+                                    (click)="$event.stopPropagation()"
+                                >
+                                    {{ source.label }}@if (source.amount !== null && source.unit) {
+                                        — {{ source.amount }} {{ source.unit }}
+                                    }
+                                </a>
+                            } @else {
+                                <span class="shopping-list-item__source">
+                                    {{ source.label }}@if (source.amount !== null && source.unit) {
+                                        — {{ source.amount }} {{ source.unit }}
+                                    }
+                                </span>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        } @else {
+            <span class="shopping-list-item__primary">{{ item().primaryText }}</span>
         }
     </div>
 
