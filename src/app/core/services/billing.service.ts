@@ -1,7 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, map } from 'rxjs';
 
-import type { ApiError, GetBillingPaymentsResponseDto } from '../../../../shared/contracts/types';
+import type {
+    ApiError,
+    CustomerPortalResponseDto,
+    GetBillingPaymentsResponseDto,
+} from '../../../../shared/contracts/types';
 import { SupabaseService } from './supabase.service';
 
 @Injectable({
@@ -33,10 +37,58 @@ export class BillingService {
         );
     }
 
-    private mapError(error: unknown, fallbackStatus = 500): ApiError {
+    cancelSubscription(): Observable<void> {
+        return this.invokeMutation('billing/subscription/cancel');
+    }
+
+    resumeSubscription(): Observable<void> {
+        return this.invokeMutation('billing/subscription/resume');
+    }
+
+    createCustomerPortal(): Observable<CustomerPortalResponseDto> {
+        return from(
+            this.supabase.functions.invoke<CustomerPortalResponseDto>(
+                'billing/subscription/customer-portal',
+                { method: 'POST' },
+            ),
+        ).pipe(
+            map((response) => {
+                if (response.error) {
+                    throw this.mapError(response.error, 'Nie udało się otworzyć portalu płatności.');
+                }
+
+                if (!response.data?.url) {
+                    throw this.mapError(
+                        { message: 'Nie otrzymano adresu portalu płatności.' },
+                        'Nie udało się otworzyć portalu płatności.',
+                    );
+                }
+
+                return response.data;
+            }),
+        );
+    }
+
+    private invokeMutation(path: string): Observable<void> {
+        return from(this.supabase.functions.invoke(path, { method: 'POST' })).pipe(
+            map((response) => {
+                if (response.error) {
+                    throw this.mapError(response.error, 'Nie udało się zmienić subskrypcji.');
+                }
+            }),
+        );
+    }
+
+    private mapError(error: unknown, fallbackMessageOrStatus: string | number = 500): ApiError {
+        const fallbackStatus =
+            typeof fallbackMessageOrStatus === 'number' ? fallbackMessageOrStatus : 500;
+        const fallbackMessage =
+            typeof fallbackMessageOrStatus === 'string'
+                ? fallbackMessageOrStatus
+                : 'Nie udało się pobrać historii płatności.';
         if (!error || typeof error !== 'object') {
             return {
-                message: 'Nie udało się pobrać historii płatności.',
+                message: fallbackMessage,
                 status: fallbackStatus,
             };
         }
@@ -50,7 +102,7 @@ export class BillingService {
         const message =
             typeof errorRecord['message'] === 'string' && errorRecord['message'].trim().length > 0
                 ? errorRecord['message']
-                : 'Nie udało się pobrać historii płatności.';
+                : fallbackMessage;
         const status =
             typeof contextStatus === 'number'
                 ? contextStatus

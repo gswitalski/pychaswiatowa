@@ -216,14 +216,14 @@ export const PRICING_FEATURE_CATEGORIES: readonly PricingFeatureCategory[] = [
 export const PRICING_FAQ = [
     {
         question: 'Czy mogę anulować subskrypcję w dowolnym momencie?',
-        answer: 'Tak. Anulowanie zatrzymuje przyszłe odnowienia, a dostęp do Premium zostaje do końca bieżącego okresu. Anulowanie zgłaszasz do nas — adres jest w regulaminie subskrypcji.',
+        answer: 'Tak. W Ustawieniach wybierz „Anuluj subskrypcję”. Zatrzymuje to przyszłe odnowienia, a dostęp do Premium zostaje do końca bieżącego okresu. Możesz też wznowić odnowienie przed jego końcem.',
     },
     {
         question: 'Jakie metody płatności są dostępne?',
-        answer: 'Kartą płatniczą. Subskrypcja odnawia się automatycznie na kolejny okres rozliczeniowy.',
+        answer: 'Kartą płatniczą albo BLIK. Metodę płatności zmienisz w Ustawieniach przez bezpieczny portal płatności.',
     },
     {
         question: 'Czy mogę zmienić plan z miesięcznego na roczny?',
-        answer: 'Zmiana planu miesięcznego na roczny albo rocznego na miesięczny obowiązuje od następnego okresu rozliczeniowego. Szczegóły opisuje regulamin subskrypcji.',
+        answer: 'Zmiana planu nie jest obecnie dostępna w ramach tej funkcji. Szczegóły opisuje regulamin subskrypcji.',
     },
 ] as const;

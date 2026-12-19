@@ -1,6 +1,6 @@
 # PychaŚwiatowa — referencja wygenerowana z kodu
 
-Wygenerowano: 2026-12-19 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
+Wygenerowano: 2026-12-20 przez `.cursor/hooks/generate-reference.ps1`. Nie edytuj ręcznie.
 Źródła: `shared/types/database.types.ts`, `supabase/functions`, `src/app/**/*.routes.ts`,
 `src/app/core/guards`, `supabase/migrations`. Wzorce ścieżek Edge Functions są wyciągnięte
 z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
@@ -34,7 +34,7 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 ### billing
 - pliki: billing.handlers.ts, billing.service.ts, billing.types.ts, index.ts
 - metody: n/d
-- wzorce ścieżek: `/^\/billing(.*)$/`
+- wzorce ścieżek: `/^\/billing(.*)$/` · `/^\/subscription\/(cancel|resume|customer-portal)\/?$/`
 
 ### categories
 - pliki: categories.handlers.ts, categories.service.ts, index.ts
@@ -128,11 +128,11 @@ z kodu heurystycznie (orientacyjnie): szczegóły sprawdź w `*.handlers.ts`.
 
 ## Strony (`src/app/pages`): admin, auth, checkout, collections, cookbooks, dashboard, explore, forbidden, landing, legal, login, pricing, recipes, register, settings, shopping
 
-## Migracje: 129 plików, ostatnie 5
+## Migracje: 130 plików, ostatnie 5
 
-- `20261216173000_ps156_image_origin_storage_and_migration.sql`
 - `20261216190000_ps157_recipe_image_origin_rules.sql`
 - `20261216200000_ps159_admin_cookbook_recipe_image_origin.sql`
 - `20261217210000_ps160_cookbook_cover_label_snapshot.sql`
 - `20261217220000_ps161_ai_variant_text_label.sql`
+- `20261219223000_ps67_subscription_lifecycle.sql`
 

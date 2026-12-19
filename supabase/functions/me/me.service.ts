@@ -59,6 +59,8 @@ export interface MeDto {
     current_period_end: string | null;
     auto_renew: boolean | null;
     trial_ends_at: string | null;
+    payment_method_type: 'card' | 'blik' | null;
+    grace_period_end: string | null;
     features: { recipe_variants: MeRecipeVariantsFeatureDto };
 }
 
@@ -67,7 +69,14 @@ const PROFILE_SELECT_COLUMNS = 'id, username';
 const AI_CREDITS_SELECT_COLUMNS =
     'draft_credits_total, draft_credits_used, image_credits_total, image_credits_used, limit_type, next_reset_at';
 const SUBSCRIPTION_SELECT_COLUMNS =
-    'status, plan_id, current_period_end, auto_renew, trial_ends_at';
+    'status, plan_id, current_period_end, auto_renew, trial_ends_at, payment_method_type';
+
+function getGracePeriodEnd(status: string | undefined, periodEnd: string | null): string | null {
+    if (status !== 'past_due' || !periodEnd) return null;
+    const rawDays = Number(Deno.env.get('BILLING_EXPIRY_GRACE_DAYS') ?? 3);
+    const days = Number.isInteger(rawDays) && rawDays >= 0 ? rawDays : 3;
+    return new Date(new Date(periodEnd).getTime() + days * 86_400_000).toISOString();
+}
 
 function createAdminAiCredits(): MeAiCreditsDto {
     return {
@@ -232,6 +241,14 @@ export async function getMeProfile(
         current_period_end: subscriptionData?.current_period_end ?? null,
         auto_renew: subscriptionData?.auto_renew ?? null,
         trial_ends_at: subscriptionData?.trial_ends_at ?? null,
+        payment_method_type: subscriptionData?.payment_method_type === 'card'
+            || subscriptionData?.payment_method_type === 'blik'
+            ? subscriptionData.payment_method_type
+            : null,
+        grace_period_end: getGracePeriodEnd(
+            subscriptionData?.status,
+            subscriptionData?.current_period_end ?? null,
+        ),
         features: {
             recipe_variants: resolveRecipeVariantsFeature(featureData?.mode, appRole),
         },

@@ -1,0 +1,85 @@
+@if (auth.appRole() !== 'admin') {
+    <mat-card appearance="outlined" class="subscription-card">
+        <div class="subscription-card__header">
+            <h2>Subskrypcja</h2>
+            @if (snapshot()?.status; as status) {
+                <mat-chip>{{ statusLabel(status) }}</mat-chip>
+            }
+        </div>
+
+        @if (loading() && !snapshot()) {
+            <p class="section-info" role="status">Ładowanie subskrypcji...</p>
+        } @else if (loadError() && !snapshot()) {
+            <div class="error-state" role="alert">
+                <p>Nie udało się pobrać danych subskrypcji.</p>
+                <button mat-stroked-button type="button" (click)="retry()">Spróbuj ponownie</button>
+            </div>
+        } @else if (snapshot(); as state) {
+            @if (!state.status) {
+                <p class="section-info">
+                    @if (auth.appRole() === 'premium') {
+                        Dostęp Premium nie pochodzi z płatności w aplikacji.
+                    } @else {
+                        Nie masz aktywnej płatnej subskrypcji.
+                    }
+                </p>
+            } @else {
+                <div class="subscription-data" [class.subscription-data--loading]="loading()">
+                @if (state.status === 'past_due') {
+                    <p class="warning" role="alert">
+                        Nie udało się pobrać płatności. Zaktualizuj metodę przed końcem okresu łaski:
+                        <strong>{{ state.gracePeriodEnd | date: 'd MMMM y' : undefined : 'pl' }}</strong
+                        >.
+                    </p>
+                }
+                <dl class="subscription-details">
+                        @if (state.planId) {
+                            <div>
+                                <dt>Plan</dt>
+                                <dd>{{ planLabel(state.planId) }}</dd>
+                            </div>
+                        }
+                        @if (state.paymentMethodType) {
+                            <div>
+                                <dt>Metoda płatności</dt>
+                                <dd>{{ state.paymentMethodType === 'blik' ? 'BLIK' : 'Karta' }}</dd>
+                            </div>
+                        }
+                        @if (state.currentPeriodEnd) {
+                            <div>
+                                <dt>{{ state.autoRenew ? 'Następna płatność' : 'Aktywne do' }}</dt>
+                                <dd>{{ state.currentPeriodEnd | date: 'd MMMM y' : undefined : 'pl' }}</dd>
+                            </div>
+                        }
+                </dl>
+                <div class="subscription-actions">
+                        @if (canCancel()) {
+                            <button mat-flat-button type="button" (click)="openCancelDialog()" [disabled]="actionLoading()">
+                                Anuluj subskrypcję
+                            </button>
+                        }
+                        @if (canResume()) {
+                            <button mat-flat-button type="button" (click)="resume()" [disabled]="actionLoading()">
+                                Wznów subskrypcję
+                            </button>
+                        }
+                        @if (canOpenPortal()) {
+                            <button mat-stroked-button type="button" (click)="openCustomerPortal()" [disabled]="actionLoading()">
+                                Zaktualizuj metodę płatności
+                            </button>
+                        }
+                </div>
+            </div>
+            }
+        } @else {
+            <p class="section-info">Nie masz aktywnej płatnej subskrypcji.</p>
+        }
+
+        @if (actionLoading()) {
+            <mat-progress-bar mode="indeterminate" aria-label="Zapisywanie zmiany" />
+        }
+        @if (actionError(); as error) {
+            <p class="error-message" role="alert">{{ error }}</p>
+        }
+    </mat-card>
+}

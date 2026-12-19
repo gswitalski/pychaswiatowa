@@ -86,3 +86,4 @@ powtórzyć `revoke`.
 | PS-160 | Etykieta okładki książki z chwili ustawienia | zakończone | generator okładki i błąd zapisu nieklikane w przeglądarce |
 | PS-161 | Etykieta wariantu z Opisu AI i dopisek diety wysokiego ryzyka | zakończone | kopia wariantu i widok gościa nieklikane w przeglądarce |
 | PS-166 | Źródła potraw przy pozycji listy zakupów (najechanie, stuknięcie, link do przepisu) | zakończone | niedostępny przepis nie był na liście testowej |
+| PS-67 | Zarządzanie subskrypcją Premium (status, anulowanie, wznowienie, portal, grace, maile) | zaimplementowane, niezweryfikowane | konfiguracja Stripe Customer Portal, webhooków i Resend; scenariusz live anulowania i BLIK |

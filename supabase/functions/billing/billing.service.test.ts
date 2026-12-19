@@ -2,7 +2,12 @@ import { assertEquals } from 'https://deno.land/std@0.224.0/assert/assert_equals
 import { assertRejects } from 'https://deno.land/std@0.224.0/assert/assert_rejects.ts';
 import { ApplicationError } from '../_shared/errors.ts';
 import type { TypedSupabaseClient } from '../_shared/supabase-client.ts';
-import { getBillingPayments } from './billing.service.ts';
+import {
+    cancelSubscription,
+    createCustomerPortalSession,
+    getBillingPayments,
+    resumeSubscription,
+} from './billing.service.ts';
 import { GetBillingPaymentsQuerySchema } from './billing.types.ts';
 
 const USER_ID = '5fb3646f-8980-4afb-aeb1-8a4e5fa58212';
@@ -97,3 +102,72 @@ for (const limit of ['0', '51', 'abc']) {
         assertEquals(GetBillingPaymentsQuerySchema.safeParse({ limit }).success, false);
     });
 }
+
+function createSubscriptionClient(subscription: Record<string, unknown> | null): TypedSupabaseClient {
+    const query = {
+        eq: () => query,
+        maybeSingle: () => Promise.resolve({ data: subscription, error: null }),
+    };
+    return {
+        from: () => ({
+            select: () => query,
+        }),
+    } as unknown as TypedSupabaseClient;
+}
+
+Deno.test('billing service: cancel odrzuca past_due przed Stripe', async () => {
+    const error = await assertRejects(
+        () => cancelSubscription({
+            client: createSubscriptionClient({
+                status: 'past_due',
+                plan_id: 'premium_monthly',
+                payment_method_type: 'card',
+                current_period_start: '2026-01-01T00:00:00.000Z',
+                current_period_end: '2027-01-01T00:00:00.000Z',
+                auto_renew: true,
+                canceled_at: null,
+            }),
+            userId: USER_ID,
+        }),
+        ApplicationError,
+    );
+    assertEquals(error.code, 'INVALID_SUBSCRIPTION_STATE');
+});
+
+Deno.test('billing service: resume odrzuca zakończony okres', async () => {
+    const error = await assertRejects(
+        () => resumeSubscription({
+            client: createSubscriptionClient({
+                status: 'canceled',
+                plan_id: 'premium_monthly',
+                payment_method_type: 'blik',
+                current_period_start: '2025-01-01T00:00:00.000Z',
+                current_period_end: '2025-02-01T00:00:00.000Z',
+                auto_renew: false,
+                canceled_at: '2025-01-01T00:00:00.000Z',
+            }),
+            userId: USER_ID,
+        }),
+        ApplicationError,
+    );
+    assertEquals(error.code, 'INVALID_SUBSCRIPTION_STATE');
+});
+
+Deno.test('billing service: portal odrzuca wygasłą subskrypcję', async () => {
+    const error = await assertRejects(
+        () => createCustomerPortalSession({
+            client: createSubscriptionClient({
+                status: 'expired',
+                plan_id: 'premium_yearly',
+                payment_method_type: 'card',
+                current_period_start: '2025-01-01T00:00:00.000Z',
+                current_period_end: '2025-02-01T00:00:00.000Z',
+                auto_renew: false,
+                canceled_at: null,
+            }),
+            userId: USER_ID,
+        }),
+        ApplicationError,
+    );
+    assertEquals(error.code, 'FORBIDDEN_SUBSCRIPTION');
+});

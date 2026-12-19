@@ -30,6 +30,8 @@ export class SubscriptionStateService {
     readonly currentPeriodEnd = computed(() => this.snapshot()?.currentPeriodEnd ?? null);
     readonly autoRenew = computed(() => this.snapshot()?.autoRenew ?? null);
     readonly trialEndsAt = computed(() => this.snapshot()?.trialEndsAt ?? null);
+    readonly paymentMethodType = computed(() => this.snapshot()?.paymentMethodType ?? null);
+    readonly gracePeriodEnd = computed(() => this.snapshot()?.gracePeriodEnd ?? null);
     readonly isTrialing = computed(() => this.status() === 'trialing');
     readonly hasActiveSubscription = computed(() => this.status() === 'active');
 
@@ -117,6 +119,8 @@ export class SubscriptionStateService {
             currentPeriodEnd: this.parseDate(me.current_period_end),
             autoRenew: me.auto_renew,
             trialEndsAt: this.parseDate(me.trial_ends_at),
+            paymentMethodType: me.payment_method_type,
+            gracePeriodEnd: this.parseDate(me.grace_period_end),
         };
     }
 
