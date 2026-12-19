@@ -579,6 +579,62 @@ describe('ShoppingListService', () => {
             expect(withoutAmountVm?.secondaryText).toBeNull();
         });
 
+        it('powinien scalić ten sam składnik z dwóch przepisów w jedną grupę i zsumować ilość', () => {
+            const fromFirstRecipe: ShoppingListItemRecipeDto = {
+                id: 1,
+                user_id: 'user-123',
+                kind: 'RECIPE',
+                recipe_id: 10,
+                recipe_name: 'Kurczak pieczony',
+                name: 'sól',
+                amount: 2,
+                unit: 'łyżeczka',
+                is_owned: false,
+                created_at: '2024-01-01T00:00:00Z',
+                updated_at: '2024-01-01T00:00:00Z',
+            };
+            const fromSecondRecipe: ShoppingListItemRecipeDto = {
+                id: 2,
+                user_id: 'user-123',
+                kind: 'RECIPE',
+                recipe_id: 11,
+                recipe_name: 'Zupa pomidorowa',
+                name: 'sól',
+                amount: 1,
+                unit: 'łyżeczka',
+                is_owned: false,
+                created_at: '2024-01-01T00:00:00Z',
+                updated_at: '2024-01-01T00:00:00Z',
+            };
+
+            service.state.set({
+                data: [fromFirstRecipe, fromSecondRecipe],
+                meta: { total: 2, recipe_items: 2, manual_items: 0 },
+                isLoading: false,
+                isRefreshing: false,
+                error: null,
+                lastLoadedAt: Date.now(),
+            });
+
+            const groups = service.groupedItems();
+
+            expect(groups).toHaveLength(1);
+            expect(groups[0].kind).toBe('RECIPE');
+            expect(groups[0].primaryText).toBe('sól');
+            expect(groups[0].secondaryText).toBe('3 łyżeczka');
+            expect(groups[0].rowIds).toEqual([1, 2]);
+            if (groups[0].kind !== 'RECIPE') {
+                throw new Error('oczekiwano grupy RECIPE');
+            }
+            expect(groups[0].sumAmount).toBe(3);
+            expect(groups[0].unit).toBe('łyżeczka');
+            expect(service.extractDeleteCommandFromGroup(groups[0])).toEqual({
+                name: 'sól',
+                unit: 'łyżeczka',
+                is_owned: false,
+            });
+        });
+
         it('powinien poprawnie zmapować pozycję MANUAL', () => {
             // Arrange
             const manualItem: ShoppingListItemManualDto = {

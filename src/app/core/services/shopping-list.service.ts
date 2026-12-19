@@ -726,8 +726,7 @@ export class ShoppingListService {
     private buildRecipeGroupKey(item: ShoppingListItemRecipeDto): string {
         const unit = item.unit ?? 'null';
         const ownedFlag = item.is_owned ? '1' : '0';
-        const recipePrefix = item.recipe_id ? `${item.recipe_id}||` : '';
-        return `${recipePrefix}${item.name}||${unit}||${ownedFlag}`;
+        return `${item.name}||${unit}||${ownedFlag}`;
     }
 
     /**
