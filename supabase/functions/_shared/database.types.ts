@@ -724,8 +724,11 @@ isOneToOne: false
 "billing_resume_subscription":
 { Args: { "p_user_id": string }; Returns: Json
                            },
+"billing_sync_payment_method":
+{ Args: { "p_payment_method_type": string,"p_user_id": string }; Returns: Json
+                           },
 "billing_sync_subscription":
-{ Args: { "p_auto_renew": boolean,"p_canceled_at": string,"p_period_end": string,"p_period_start": string,"p_provider_subscription_id": string,"p_status": string }; Returns: Json
+{ Args: { "p_auto_renew": boolean,"p_canceled_at": string,"p_payment_method_type"?: string,"p_period_end": string,"p_period_start": string,"p_provider_subscription_id": string,"p_status": string }; Returns: Json
                            },
 "claim_normalized_ingredients_jobs":
 { Args: { "p_limit"?: number }; Returns: Json

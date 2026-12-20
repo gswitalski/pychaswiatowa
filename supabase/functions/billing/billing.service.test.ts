@@ -171,3 +171,72 @@ Deno.test('billing service: portal odrzuca wygasłą subskrypcję', async () => 
     );
     assertEquals(error.code, 'FORBIDDEN_SUBSCRIPTION');
 });
+
+Deno.test('billing service: portal dopuszcza kartę i BLIK na subskrypcji', async () => {
+    const previousBaseUrl = Deno.env.get('APP_BASE_URL');
+    Deno.env.set('APP_BASE_URL', 'https://pychaswiatowa.pl');
+    let updatedSubscriptionId = '';
+    let updatedMethods: string[] | undefined;
+    const adminClient = {
+        from: (table: string) => {
+            const query = {
+                eq: () => query,
+                maybeSingle: () => Promise.resolve({
+                    data: { provider_customer_id: 'cus_test' },
+                    error: null,
+                }),
+                single: () => Promise.resolve({
+                    data: { provider_subscription_id: 'sub_test' },
+                    error: null,
+                }),
+            };
+            return {
+                select: () => query,
+                table,
+            };
+        },
+    } as unknown as TypedSupabaseClient;
+    const stripe = {
+        subscriptions: {
+            update: (subscriptionId: string, payload: {
+                payment_settings?: { payment_method_types?: string[] };
+            }) => {
+                updatedSubscriptionId = subscriptionId;
+                updatedMethods = payload.payment_settings?.payment_method_types;
+                return Promise.resolve({});
+            },
+        },
+        billingPortal: {
+            sessions: {
+                create: () => Promise.resolve({ url: 'https://billing.example/session' }),
+            },
+        },
+    };
+
+    try {
+        const result = await createCustomerPortalSession({
+            client: createSubscriptionClient({
+                status: 'active',
+                plan_id: 'premium_monthly',
+                payment_method_type: 'card',
+                current_period_start: '2026-01-01T00:00:00.000Z',
+                current_period_end: '2027-01-01T00:00:00.000Z',
+                auto_renew: true,
+                canceled_at: null,
+            }),
+            userId: USER_ID,
+            adminClient,
+            stripe: stripe as never,
+        });
+
+        assertEquals(updatedSubscriptionId, 'sub_test');
+        assertEquals(updatedMethods, ['card', 'blik']);
+        assertEquals(result.url, 'https://billing.example/session');
+    } finally {
+        if (previousBaseUrl === undefined) {
+            Deno.env.delete('APP_BASE_URL');
+        } else {
+            Deno.env.set('APP_BASE_URL', previousBaseUrl);
+        }
+    }
+});

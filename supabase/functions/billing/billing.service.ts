@@ -1,7 +1,7 @@
 import { ApplicationError } from '../_shared/errors.ts';
 import { logger } from '../_shared/logger.ts';
 import { createServiceRoleClient, type TypedSupabaseClient } from '../_shared/supabase-client.ts';
-import { getStripeClient } from '../_shared/billing/stripe-client.ts';
+import { getStripeClient, type Stripe } from '../_shared/billing/stripe-client.ts';
 import {
     BILLING_PAYMENT_SELECT_COLUMNS,
     BILLING_SUBSCRIPTION_SELECT_COLUMNS,
@@ -123,13 +123,28 @@ async function getSubscription(params: {
     return mapSubscription(data as unknown as Record<string, unknown>);
 }
 
-async function getProviderCustomerId(userId: string): Promise<string> {
-    const { data, error } = await createServiceRoleClient().from('billing_customers')
+async function getProviderCustomerId(
+    userId: string,
+    client: TypedSupabaseClient = createServiceRoleClient(),
+): Promise<string> {
+    const { data, error } = await client.from('billing_customers')
         .select('provider_customer_id').eq('user_id', userId).maybeSingle();
     if (error || !data?.provider_customer_id) {
         throw new ApplicationError('SUBSCRIPTION_NOT_FOUND', 'Paid subscription not found');
     }
     return data.provider_customer_id;
+}
+
+async function getProviderSubscriptionId(
+    userId: string,
+    client: TypedSupabaseClient = createServiceRoleClient(),
+): Promise<string> {
+    const { data, error } = await client.from('subscriptions')
+        .select('provider_subscription_id').eq('user_id', userId).single();
+    if (error || !data?.provider_subscription_id) {
+        throw new ApplicationError('SUBSCRIPTION_NOT_FOUND', 'Paid subscription not found');
+    }
+    return data.provider_subscription_id;
 }
 
 async function updateStripeSubscription(userId: string, cancelAtPeriodEnd: boolean): Promise<void> {
@@ -208,18 +223,28 @@ export async function resumeSubscription(params: {
 export async function createCustomerPortalSession(params: {
     client: TypedSupabaseClient;
     userId: string;
+    stripe?: Stripe;
+    adminClient?: TypedSupabaseClient;
 }): Promise<{ url: string }> {
     const current = await getSubscription(params);
     if (!['active', 'canceled', 'past_due'].includes(current.status)) {
         throw new ApplicationError('FORBIDDEN_SUBSCRIPTION', 'Subscription portal is unavailable');
     }
-    const customer = await getProviderCustomerId(params.userId);
+    const adminClient = params.adminClient ?? createServiceRoleClient();
+    const stripe = params.stripe ?? getStripeClient();
+    const customer = await getProviderCustomerId(params.userId, adminClient);
+    const providerSubscriptionId = await getProviderSubscriptionId(params.userId, adminClient);
     const returnUrl = `${Deno.env.get('APP_BASE_URL')?.trim().replace(/\/+$/, '')}/settings`;
     if (!Deno.env.get('APP_BASE_URL')?.trim()) {
         throw new ApplicationError('INTERNAL_ERROR', 'Missing billing configuration: APP_BASE_URL');
     }
     try {
-        const session = await getStripeClient().billingPortal.sessions.create({
+        await stripe.subscriptions.update(providerSubscriptionId, {
+            payment_settings: {
+                payment_method_types: ['card', 'blik'],
+            },
+        });
+        const session = await stripe.billingPortal.sessions.create({
             customer,
             return_url: returnUrl,
             configuration: Deno.env.get('STRIPE_BILLING_PORTAL_CONFIGURATION_ID')?.trim() || undefined,

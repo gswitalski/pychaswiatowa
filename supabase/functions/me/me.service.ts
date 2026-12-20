@@ -9,6 +9,8 @@ import { ApplicationError } from '../_shared/errors.ts';
 import { logger } from '../_shared/logger.ts';
 import { type AppRole } from '../_shared/auth.ts';
 import { getFreeDraftCredits } from '../_shared/ai-credits.ts';
+import { getStripeClient } from '../_shared/billing/stripe-client.ts';
+import { resolveSubscriptionPaymentMethodType } from '../_shared/billing/payment-method.ts';
 
 export interface MeAiCreditsDto {
     draft_remaining: number | null;
@@ -69,7 +71,7 @@ const PROFILE_SELECT_COLUMNS = 'id, username';
 const AI_CREDITS_SELECT_COLUMNS =
     'draft_credits_total, draft_credits_used, image_credits_total, image_credits_used, limit_type, next_reset_at';
 const SUBSCRIPTION_SELECT_COLUMNS =
-    'status, plan_id, current_period_end, auto_renew, trial_ends_at, payment_method_type';
+    'status, plan_id, current_period_end, auto_renew, trial_ends_at, payment_method_type, provider_subscription_id';
 
 function getGracePeriodEnd(status: string | undefined, periodEnd: string | null): string | null {
     if (status !== 'past_due' || !periodEnd) return null;
@@ -221,6 +223,49 @@ export async function getMeProfile(
             }
             : createDefaultAiCredits();
 
+    let paymentMethodType: 'card' | 'blik' | null =
+        subscriptionData?.payment_method_type === 'card'
+            || subscriptionData?.payment_method_type === 'blik'
+            ? subscriptionData.payment_method_type
+            : null;
+
+    if (
+        subscriptionData?.provider_subscription_id
+        && ['active', 'canceled', 'past_due', 'trialing'].includes(String(subscriptionData.status))
+    ) {
+        try {
+            const stripeSubscription = await getStripeClient().subscriptions.retrieve(
+                subscriptionData.provider_subscription_id,
+                { expand: ['default_payment_method'] },
+            );
+            const resolvedMethod = await resolveSubscriptionPaymentMethodType({
+                stripe: getStripeClient(),
+                subscription: stripeSubscription,
+            });
+            if (resolvedMethod && resolvedMethod !== paymentMethodType) {
+                const rpcClient = createServiceRoleClient() as unknown as {
+                    rpc: (fn: string, args: Record<string, unknown>) => Promise<{
+                        data: unknown;
+                        error: { message?: string } | null;
+                    }>;
+                };
+                const { error: syncError } = await rpcClient.rpc('billing_sync_payment_method', {
+                    p_user_id: userId,
+                    p_payment_method_type: resolvedMethod,
+                });
+                if (syncError) {
+                    throw new Error(syncError.message ?? 'Failed to sync payment method');
+                }
+                paymentMethodType = resolvedMethod;
+            }
+        } catch (error) {
+            logger.error('Failed to sync subscription payment method for /me', {
+                userId,
+                error: error instanceof Error ? error.message : 'Unknown error',
+            });
+        }
+    }
+
     logger.info('Profile fetched successfully for /me', {
         userId,
         username: profileData.username,
@@ -241,10 +286,7 @@ export async function getMeProfile(
         current_period_end: subscriptionData?.current_period_end ?? null,
         auto_renew: subscriptionData?.auto_renew ?? null,
         trial_ends_at: subscriptionData?.trial_ends_at ?? null,
-        payment_method_type: subscriptionData?.payment_method_type === 'card'
-            || subscriptionData?.payment_method_type === 'blik'
-            ? subscriptionData.payment_method_type
-            : null,
+        payment_method_type: paymentMethodType,
         grace_period_end: getGracePeriodEnd(
             subscriptionData?.status,
             subscriptionData?.current_period_end ?? null,

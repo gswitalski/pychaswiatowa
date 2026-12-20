@@ -11,6 +11,7 @@ import {
     getStripeClient,
     type Stripe,
 } from '../_shared/billing/stripe-client.ts';
+import { resolveSubscriptionPaymentMethodType } from '../_shared/billing/payment-method.ts';
 import { renderPurchaseConfirmation } from '../_shared/email/templates/purchase-confirmation.ts';
 import { renderPaymentFailedEmail } from '../_shared/email/templates/payment-failed.ts';
 import { renderSubscriptionWinbackEmail } from '../_shared/email/templates/subscription-winback.ts';
@@ -428,6 +429,7 @@ async function handleInvoicePaymentFailed(params: {
 
 async function handleSubscriptionUpdated(params: {
     subscription: Stripe.Subscription;
+    stripe: Stripe;
     client: TypedSupabaseClient;
 }): Promise<WebhookProcessingResult> {
     const subscription = params.subscription as Stripe.Subscription & {
@@ -436,6 +438,20 @@ async function handleSubscriptionUpdated(params: {
     };
     const allowedStatus = ['active', 'past_due', 'canceled', 'trialing', 'expired'];
     const status = allowedStatus.includes(subscription.status) ? subscription.status : 'active';
+    let paymentMethodType: 'card' | 'blik' | null = null;
+    try {
+        const retrieved = await params.stripe.subscriptions.retrieve(subscription.id, {
+            expand: ['default_payment_method'],
+        });
+        paymentMethodType = await resolveSubscriptionPaymentMethodType({
+            stripe: params.stripe,
+            subscription: retrieved,
+        });
+    } catch (error) {
+        logger.error('[payments-webhook] Failed to resolve subscription payment method', {
+            error: error instanceof Error ? error.message : 'Unknown error',
+        });
+    }
     const result = await callLifecycleRpc(params.client, 'billing_sync_subscription', {
         p_provider_subscription_id: subscription.id,
         p_status: status,
@@ -445,6 +461,7 @@ async function handleSubscriptionUpdated(params: {
         p_canceled_at: subscription.canceled_at
             ? new Date(subscription.canceled_at * 1000).toISOString()
             : null,
+        p_payment_method_type: paymentMethodType,
     });
     return result ? 'processed' : 'ignored';
 }
@@ -594,6 +611,7 @@ export async function processStripeEvent(params: {
         case 'customer.subscription.updated':
             return await handleSubscriptionUpdated({
                 subscription: eventObject as Stripe.Subscription,
+                stripe,
                 client,
             });
         case 'customer.subscription.deleted':
