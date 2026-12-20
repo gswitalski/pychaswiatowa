@@ -247,6 +247,7 @@ export async function createCustomerPortalSession(params: {
         const session = await stripe.billingPortal.sessions.create({
             customer,
             return_url: returnUrl,
+            locale: 'pl',
             configuration: Deno.env.get('STRIPE_BILLING_PORTAL_CONFIGURATION_ID')?.trim() || undefined,
         });
         return { url: session.url };

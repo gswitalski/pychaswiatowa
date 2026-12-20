@@ -177,6 +177,7 @@ Deno.test('billing service: portal dopuszcza kartę i BLIK na subskrypcji', asyn
     Deno.env.set('APP_BASE_URL', 'https://pychaswiatowa.pl');
     let updatedSubscriptionId = '';
     let updatedMethods: string[] | undefined;
+    let portalLocale: string | undefined;
     const adminClient = {
         from: (table: string) => {
             const query = {
@@ -208,7 +209,10 @@ Deno.test('billing service: portal dopuszcza kartę i BLIK na subskrypcji', asyn
         },
         billingPortal: {
             sessions: {
-                create: () => Promise.resolve({ url: 'https://billing.example/session' }),
+                create: (payload: { locale?: string }) => {
+                    portalLocale = payload.locale;
+                    return Promise.resolve({ url: 'https://billing.example/session' });
+                },
             },
         },
     };
@@ -231,6 +235,7 @@ Deno.test('billing service: portal dopuszcza kartę i BLIK na subskrypcji', asyn
 
         assertEquals(updatedSubscriptionId, 'sub_test');
         assertEquals(updatedMethods, ['card', 'blik']);
+        assertEquals(portalLocale, 'pl');
         assertEquals(result.url, 'https://billing.example/session');
     } finally {
         if (previousBaseUrl === undefined) {
