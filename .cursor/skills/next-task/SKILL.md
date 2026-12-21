@@ -33,7 +33,8 @@ kończy.
    próbuj go obchodzić. Nigdy `--force` ani `git reset --hard`.
 5. Reviewerzy (`ps-code-reviewer`, `ps-analysis-reviewer`) i retrospektywa nie
    należą do procesu. Testy jednostkowe: Vitest i `deno test`. Nie pisz ani nie
-   uruchamiaj Playwright (`e2e/**`). Zmieniony ekran i tak przechodzisz w
+   uruchamiaj Playwright (`e2e/**`); testy E2E użytkownik zleca osobno
+   (`/ps-e2e PS-{N}`, `/ps-e2e-backlog`). Zmieniony ekran i tak przechodzisz w
    przeglądarce (`ps-feature-conventions`).
 6. Jira służy do **odczytu**; jedyna dozwolona zmiana to przejście zadania na
    „W toku” (etap 2). Pozostałe statusy zmienia użytkownik.

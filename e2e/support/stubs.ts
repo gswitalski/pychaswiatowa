@@ -1,0 +1,167 @@
+import type { BrowserContext, Page, Route } from '@playwright/test';
+
+/**
+ * Stuby usług zewnętrznych (AI, Stripe, Google OAuth, e-mail).
+ *
+ * Zasada: testy E2E nigdy nie wywołują płatnych ani zewnętrznych usług.
+ * Fixture `context` instaluje strażnika (`installExternalGuard`), który blokuje takie
+ * wywołania i oblewa test, jeśli nie zostały jawnie zastubowane. Stub zarejestrowany
+ * w teście na `page` ma pierwszeństwo przed strażnikiem zarejestrowanym na `context`.
+ */
+
+export interface ExternalCallViolation {
+    method: string;
+    url: string;
+}
+
+/** Wywołania Edge Functions, które kończą się u zewnętrznego dostawcy. */
+const GUARDED_FUNCTION_ROUTES: { methods: string[]; pattern: RegExp }[] = [
+    { methods: ['POST', 'PUT'], pattern: /\/functions\/v1\/ai\// },
+    { methods: ['POST'], pattern: /\/functions\/v1\/checkout\/sessions/ },
+    { methods: ['POST'], pattern: /\/functions\/v1\/billing\/subscription\// },
+];
+
+/** Hosty, do których przeglądarka nie może nigdy przejść w teście. */
+const GUARDED_HOSTS = /^https:\/\/(checkout|billing)\.stripe\.com\/|^https:\/\/accounts\.google\.com\//;
+
+/** Przekierowanie OAuth z lokalnego Supabase do Google. */
+const OAUTH_AUTHORIZE = /\/auth\/v1\/authorize\?.*provider=google/;
+
+/**
+ * Skrypty stron trzecich, które nie należą do testowanej logiki i przeszkadzają:
+ * baner zgód (Clickio) przykrywa stronę i przechwytuje kliknięcia, a analityka (GTM/GA)
+ * wysyłałaby zdarzenia z testów. Blokujemy je po cichu (to nie jest naruszenie).
+ */
+const THIRD_PARTY_NOISE = /clickiocmp\.com|googletagmanager\.com|google-analytics\.com|doubleclick\.net/;
+
+export async function installExternalGuard(
+    context: BrowserContext,
+    violations: ExternalCallViolation[],
+): Promise<void> {
+    await context.route(
+        (url) => THIRD_PARTY_NOISE.test(url.href),
+        (route) => route.abort('blockedbyclient'),
+    );
+
+    await context
+        .route(
+            (url) =>
+                GUARDED_HOSTS.test(url.href) ||
+                OAUTH_AUTHORIZE.test(url.href) ||
+                GUARDED_FUNCTION_ROUTES.some((rule) => rule.pattern.test(url.href)),
+            async (route: Route) => {
+                const request = route.request();
+                const url = request.url();
+                const method = request.method();
+
+                const guardedFunction = GUARDED_FUNCTION_ROUTES.some(
+                    (rule) => rule.pattern.test(url) && rule.methods.includes(method),
+                );
+                const guardedExternal = GUARDED_HOSTS.test(url) || OAUTH_AUTHORIZE.test(url);
+
+                // Odczyty i preflight (OPTIONS/GET) tych samych tras nie wychodzą na zewnątrz.
+                if (!guardedFunction && !guardedExternal) {
+                    await route.fallback();
+                    return;
+                }
+
+                violations.push({ method, url });
+                await route.abort('blockedbyclient');
+            },
+        );
+}
+
+export function describeViolations(violations: ExternalCallViolation[]): string {
+    const lines = violations.map((violation) => `  ${violation.method} ${violation.url}`);
+    return [
+        'Niezastubowane wywołanie usługi zewnętrznej w teście E2E:',
+        ...lines,
+        'Dodaj stub (np. stubFunction / stubStripeRedirect) przed akcją, która je wywołuje.',
+    ].join('\n');
+}
+
+export interface StubFunctionOptions {
+    /** Metoda HTTP; domyślnie dowolna. */
+    method?: string;
+    status?: number;
+    json?: unknown;
+}
+
+/**
+ * Podmienia odpowiedź Edge Function (`/functions/v1/{path}`).
+ * `path` bez wiodącego ukośnika, np. `ai/recipes/draft`.
+ * Zwraca tablicę żądań, które trafiły w stub (do asercji o wywołaniu i treści).
+ */
+export async function stubFunction(
+    page: Page,
+    path: string,
+    options: StubFunctionOptions = {},
+): Promise<{ requests: { method: string; body: unknown }[] }> {
+    const calls: { method: string; body: unknown }[] = [];
+    const { method, status = 200, json = {} } = options;
+
+    await page.route(`**/functions/v1/${path}**`, async (route) => {
+        const request = route.request();
+        if (method && request.method() !== method) {
+            await route.fallback();
+            return;
+        }
+        if (request.method() === 'OPTIONS') {
+            await route.fallback();
+            return;
+        }
+        calls.push({ method: request.method(), body: request.postDataJSON?.() ?? null });
+        await route.fulfill({
+            status,
+            contentType: 'application/json',
+            headers: { 'access-control-allow-origin': '*' },
+            body: JSON.stringify(json),
+        });
+    });
+
+    return { requests: calls };
+}
+
+/**
+ * Stub sesji płatności Stripe: funkcja `checkout/sessions` zwraca adres w aplikacji
+ * (`/checkout/success`), więc przeglądarka nie opuszcza testowanej domeny.
+ */
+export async function stubStripeCheckout(
+    page: Page,
+    redirectPath = '/checkout/success',
+): Promise<{ requests: { method: string; body: unknown }[] }> {
+    const base = new URL(page.url() === 'about:blank' ? 'http://localhost:4200' : page.url());
+    return stubFunction(page, 'checkout/sessions', {
+        method: 'POST',
+        json: {
+            checkout_url: new URL(redirectPath, base.origin).toString(),
+            session_id: 'cs_test_e2e_stub',
+            expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+        },
+    });
+}
+
+/** Stub portalu klienta Stripe (`billing/subscription/customer-portal`). */
+export async function stubStripePortal(
+    page: Page,
+    redirectPath = '/settings',
+): Promise<{ requests: { method: string; body: unknown }[] }> {
+    const base = new URL(page.url() === 'about:blank' ? 'http://localhost:4200' : page.url());
+    return stubFunction(page, 'billing/subscription/customer-portal', {
+        method: 'POST',
+        json: { url: new URL(redirectPath, base.origin).toString() },
+    });
+}
+
+/**
+ * Stub rozpoczęcia logowania Google: przekierowanie od razu na adres powrotny
+ * z kodem błędu OAuth (ścieżka „anulowanie/błąd” z PRD). Dla ścieżki sukcesu użyj
+ * konta z hasłem — nie symulujemy tokenów Google.
+ */
+export async function stubGoogleOAuthCancel(page: Page): Promise<void> {
+    await page.route(OAUTH_AUTHORIZE, async (route) => {
+        const target = new URL('/login', page.url() === 'about:blank' ? 'http://localhost:4200' : page.url());
+        target.searchParams.set('error', 'access_denied');
+        await route.fulfill({ status: 302, headers: { location: target.toString() } });
+    });
+}

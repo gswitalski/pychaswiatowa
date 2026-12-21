@@ -23,7 +23,9 @@ po planach, na końcu).
    rekomendowany i zapisuj go jako „Założenie”. Jedyny wyjątek to bezpieczeństwo
    danych: dryf migracji lokalnych i `supabase db reset` (zob. etap 3).
 4. Testy jednostkowe: Vitest i `deno test`. Nie zlecaj ani nie uruchamiaj
-   Playwright (`e2e/**`). Zmieniony ekran sprawdza `ps-view-implementer` w
+   Playwright (`e2e/**`): E2E nie jest etapem procesu. Użytkownik zleca je po
+   zakończeniu historyjki (`/ps-e2e PS-{N}`), a planer zostawia mu w planie
+   widoków sekcję „Scenariusze E2E”. Zmieniony ekran sprawdza `ps-view-implementer` w
    przeglądarce (`ps-feature-conventions`). Gdy etap widoków jest pominięty,
    a historyjka ma ekran, zrób to przejście sam. Sama zmiana API bez ekranu:
    „nie dotyczy”. Gdy subagent zapisze `NIE_WYKONANO` z powodu braku
@@ -60,8 +62,9 @@ po planach, na końcu).
    bramce; w przeciwnym razie przejdź do summary.
 5. **Summary.** Wykonaj `ps-summary-update` sam (bez subagenta). Potem
    **Bramka 3** z krótkim podsumowaniem: artefakty, statusy weryfikacji,
-   założenia, „Czynności ręczne” z planu API. Nie wdrażaj zdalnie; commit
-   wykonuje użytkownik.
+   założenia, „Czynności ręczne” z planu API. Gdy plan widoków ma „Scenariusze
+   E2E”, dodaj jedną linię: „E2E: `/ps-e2e PS-{N}` (opcjonalnie)”. Nie wdrażaj
+   zdalnie; commit wykonuje użytkownik.
 
 Retrospektywa i review nie są częścią procesu. Użytkownik uruchamia je na
 żądanie (`/ps-retrospective PS-{N}`, `ps-code-reviewer`).

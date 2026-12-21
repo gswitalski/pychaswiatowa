@@ -14,7 +14,8 @@ Obowiązują `.cursor/rules/frontend.mdc` i `.cursor/rules/vitest.mdc`.
    zatrzymaj się i zgłoś to w raporcie.
 3. Dodaj **jeden** test regresyjny odtwarzający bug do istniejącego pliku
    `*.spec.ts` (Vitest); bez weryfikacji mutacyjnej. Nie twórz testów Playwright
-   (`e2e/**`).
+   (`e2e/**`); jeśli zmieniasz nazwę dostępną lub trasę, którą odnajduje
+   `e2e/pages/**`, wpisz to w raporcie.
 4. Uruchom celowo: `node ./node_modules/vitest/vitest.mjs run {zmienione pliki spec}`
    oraz `npx tsc -p tsconfig.app.json --noEmit`. Nie uruchamiaj `npm run lint`,
    `npm run test:run` ani `npm run build`. Z wyjścia czytaj tylko błędy i

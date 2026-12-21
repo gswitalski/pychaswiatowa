@@ -1,5 +1,5 @@
 ﻿param(
-    [ValidateSet('api', 'views')]
+    [ValidateSet('api', 'views', 'e2e')]
     [string]$Stage = 'api',
     [switch]$Migrations
 )
@@ -121,6 +121,53 @@ if ($Stage -eq 'api') {
     }
 }
 
+
+if ($Stage -eq 'e2e') {
+    $node = Get-ToolVersion 'node' @('--version')
+    if (-not $node) { $missing.Add('node') }
+    if (-not (Test-Path 'node_modules')) { $missing.Add('node_modules (npm install)') }
+    $lines.Add("Node: $(if ($node) { $node } else { 'BRAK' }); node_modules: $(if (Test-Path 'node_modules') { 'TAK' } else { 'NIE' })")
+
+    # Przeglądarka Playwright (Chromium) musi być pobrana: npm run e2e:install.
+    $browserRoots = @(
+        (Join-Path $env:LOCALAPPDATA 'ms-playwright'),
+        (Join-Path $HOME '.cache/ms-playwright'),
+        $env:PLAYWRIGHT_BROWSERS_PATH
+    ) | Where-Object { $_ -and (Test-Path $_) }
+    $chromium = @($browserRoots | ForEach-Object { Get-ChildItem $_ -Directory -Filter 'chromium*' -ErrorAction SilentlyContinue }).Count -gt 0
+    if (-not $chromium) { $missing.Add('Chromium Playwright (npm run e2e:install)') }
+    $lines.Add("Chromium Playwright: $(if ($chromium) { 'jest' } else { 'BRAK — npm run e2e:install' })")
+
+    $accounts = Add-AccountLine (Read-TestAccounts) 'E2E'
+    if (-not ($accounts.User -and $accounts.Premium -and $accounts.Admin)) {
+        $lines.Add('Testy ról bez kompletu kont zostaną pominięte (NIE_WYKONANO) — uzupełnij .env.local')
+    }
+
+    $apiUp = Test-Port 54331
+    $lines.Add("Lokalny Supabase (54331): $(if ($apiUp) { 'działa' } else { 'nie działa — supabase start' })")
+    if (-not $apiUp) { $missing.Add('lokalny Supabase (supabase start)') }
+
+    if ($apiUp) {
+        # Edge Functions: 503 = brak `supabase functions serve`; każda inna odpowiedź = działają.
+        $functionsUp = $false
+        try {
+            $response = Invoke-WebRequest -Uri 'http://127.0.0.1:54331/functions/v1/categories' -UseBasicParsing -TimeoutSec 8
+            $functionsUp = $true
+        } catch {
+            $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+            $functionsUp = ($status -ne 0 -and $status -ne 503)
+        }
+        $lines.Add("Edge Functions: $(if ($functionsUp) { 'działają' } else { 'nie działają — supabase functions serve' })")
+        if (-not $functionsUp) { $missing.Add('Edge Functions (supabase functions serve)') }
+    }
+
+    $appUp = Test-Port 4200
+    $lines.Add("Aplikacja http://localhost:4200: $(if ($appUp) { 'działa (zostanie użyta)' } else { 'nie działa — Playwright uruchomi npm start sam' })")
+
+    $serviceKey = [bool]($env:E2E_SUPABASE_SERVICE_ROLE_KEY)
+    if (-not $serviceKey) { $serviceKey = [bool](Read-TestAccounts)['E2E_SUPABASE_SERVICE_ROLE_KEY'] }
+    $lines.Add("Klucz service_role (opcjonalny: konta tymczasowe z rolą, sprzątanie): $(if ($serviceKey) { 'ustawiony' } else { 'brak — createUser tylko rola user, bez usuwania kont' })")
+}
 $lines | ForEach-Object { Write-Output $_ }
 if ($missing.Count -gt 0) {
     Write-Output "Status: WYMAGA_WERYFIKACJI (brakuje: $($missing -join '; '))"

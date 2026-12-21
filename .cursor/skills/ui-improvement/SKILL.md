@@ -21,7 +21,8 @@ bez `feature-stage.ps1`; hook weryfikacji dla subagentów tu nie działa).
 3. Zmiany globalne (motyw M3, `styles.scss`, komponenty w `shared/`, układ
    w `layout/`) wolno wprowadzić **tylko za jawną zgodą** użytkownika na bramce
    planu. Bez zgody ogranicz plan do zmian lokalnych.
-4. Tylko testy jednostkowe Vitest; bez E2E. Nie wykonuj commita, wpisu w
+4. Tylko testy jednostkowe Vitest; bez nowych E2E (istniejące E2E mogą zależeć
+   od nazw dostępnych i tras: zmiany takich elementów wymień w planie). Nie wykonuj commita, wpisu w
    `project-summary.md`, retrospektywy ani review.
 5. Koszt: czytaj `rg` + fragmenty plików, nie całe pliki ani dokumenty
    (`project-prd.md`, historyjki, `project-reference.md` tylko przez `rg` po

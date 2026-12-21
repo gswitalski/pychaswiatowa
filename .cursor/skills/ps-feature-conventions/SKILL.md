@@ -16,6 +16,8 @@ description: Jedno źródło prawdy dla numeracji, slugów, ścieżek i etapów 
   - review (tylko ręczne): `…/PS-{N}-{slug}-review-{api|views}-r{R}.md`
 - Epiki: `docs/results/new-features/epics/{obszar}/{obszar}-{analysis|analysis-review|user-stories}.md`.
 - Kontrakty: `shared/contracts/types.ts`.
+- E2E: `docs/results/e2e/e2e-strategy.md`, `docs/results/e2e/e2e-coverage.md`,
+  weryfikacja E2E dopisywana do `…/PS-{N}-{slug}-verification.md`.
 - Dokumentacja projektu (`docs/results/`): `project-summary.md` (rejestr, jeden wiersz
   na historyjkę), `project-brief.md` (skrót dla planerów), `project-reference.md`
   (generowany z kodu przez `.cursor/hooks/generate-reference.ps1`, nie edytuj ręcznie),
@@ -29,10 +31,35 @@ Nie ustalaj etapu ręcznym przeglądem plików.
 ## Statusy i testy
 - Status weryfikacji: `PASS`, `FAIL`, `NIE_WYKONANO`, `WYMAGA_WERYFIKACJI`.
   `NIE_WYKONANO` nie jest równoważne z `PASS`.
-- Testy automatyczne to Vitest (Angular) i `deno test` (Edge Functions).
-  Nie planuj, nie pisz i nie uruchamiaj testów Playwright (`e2e/**`).
+- Testy automatyczne w procesie historyjki to Vitest (Angular) i `deno test`
+  (Edge Functions). Testy E2E (Playwright, `e2e/**`) są osobnym, opcjonalnym
+  artefaktem: piszą je tylko `/ps-e2e` i `/ps-e2e-backlog` (agent `ps-e2e-implementer`),
+  nigdy implementery, bugfixy ani `next-task` (zob. „Testy E2E”).
 - Zmieniony ekran sprawdzasz osobno w przeglądarce (sekcja niżej). To nie jest
   test E2E i nie zastępuje Vitest.
+
+## Testy E2E
+Strategia i plan wdrożenia: `docs/results/e2e/e2e-strategy.md`; rejestr pokrycia:
+`docs/results/e2e/e2e-coverage.md` (stan liczy `.cursor/hooks/e2e-coverage.ps1`);
+przewodnik pisania: `e2e/README.md`.
+- **Gdzie:** `e2e/specs/{obszar}/{slug}.spec.ts` (obszary jak w `src/app/pages`),
+  page objecty w `e2e/pages/`, fixtures w `e2e/fixtures/`, narzędzia w `e2e/support/`.
+- **Tagi w tytule testu:** `@PS-{N}` (obowiązkowy, po nim liczone jest pokrycie),
+  `@smoke` (krytyczna ścieżka, odpalana na każdym PR), `@mobile` (uruchamiany
+  także w projekcie mobilnym) albo `@mobile-only`.
+- **Scenariusze:** z historyjki (GWT) i sekcji „Scenariusze E2E” planu widoków.
+  Test nie powstaje, gdy scenariusz oznaczono „ręcznie”.
+- **Dane:** seedy są tylko do odczytu; test tworzy własne dane przez `testData`
+  i sprząta. Testy zmieniające konto (wylogowanie, hasło) używają
+  `testData.createUser()`, nie wspólnych kont ról.
+- **Usługi zewnętrzne** (AI, Stripe, Google OAuth, e-mail) są zawsze stubowane
+  (`e2e/support/stubs.ts`); niezastubowane wywołanie oblewa test.
+- **Statusy:** `PASS`, `FAIL`, `NIE_WYKONANO` (np. pominięty z powodu braku konta
+  roli lub środowiska). Pominięcie bez `fixme` nigdy nie jest `PASS`.
+- **Środowisko:** `.cursor/hooks/preflight.ps1 -Stage e2e` (lokalny Supabase z
+  `supabase functions serve`, Chromium Playwright, trzy konta w `.env.local`).
+- **Rejestr:** po zapisaniu testu `e2e-coverage.ps1 -Update` ustawia status
+  wiersza; ręcznie zmieniasz tylko `Priorytet`, `ręcznie` i `nie dotyczy`.
 
 ## Weryfikacja w przeglądarce
 Przejście zmienionego ekranu narzędziem `cursor-ide-browser`. Hook

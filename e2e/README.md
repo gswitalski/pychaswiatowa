@@ -1,204 +1,191 @@
-# Testy E2E - PychaŚwiatowa
+# Testy E2E — PychaŚwiatowa
 
-Ten katalog zawiera testy end-to-end (E2E) dla aplikacji PychaŚwiatowa, zaimplementowane przy użyciu Playwright.
+Testy end-to-end w Playwright (Chromium). Strategia, priorytety i plan wdrożenia:
+`docs/results/e2e/e2e-strategy.md`. Rejestr pokrycia: `docs/results/e2e/e2e-coverage.md`.
+Reguły dla agentów: `.cursor/rules/playwright.mdc` i `ps-feature-conventions` (sekcja „Testy E2E”).
+
+## Szybki start (lokalnie)
+
+Wymagania: Docker, Supabase CLI, Node (jak w projekcie).
+
+```powershell
+npm install
+npm run e2e:install                 # raz: pobiera Chromium dla Playwright
+supabase start                      # lokalny Supabase (port 54331), migracje i seedy
+supabase functions serve            # Edge Functions (osobny terminal; bez tego API zwraca 503)
+npm run test:e2e:smoke              # szybki zestaw @smoke (Playwright sam uruchomi `npm start`)
+```
+
+Konta ról czytane są z `.env.local` (szablon kluczy: `.env.example`): `TEST_USER_*`,
+`TEST_PREMIUM_*`, `TEST_ADMIN_*`. Muszą istnieć w lokalnym Supabase (seedy tworzą
+`simple@`, `premium@`, `admin@pychaswiatowa.pl`). Brak konta roli = testy tej roli są
+**pominięte** (to `NIE_WYKONANO`, nie sukces).
+
+Opcjonalnie dopisz do `.env.local` (nie do repozytorium):
+
+```
+# klucz service_role LOKALNEGO Supabase: supabase status -o env (pole SERVICE_ROLE_KEY)
+E2E_SUPABASE_SERVICE_ROLE_KEY=
+```
+
+Z kluczem `testData.createUser()` tworzy konta z dowolną rolą i usuwa je po teście; bez
+klucza rejestruje konto roli `user` (konto zostaje w lokalnej bazie). Narzędzia
+odmawiają pracy na adresie innym niż `localhost`/`127.0.0.1`.
+
+Stan środowiska sprawdzisz: `powershell -NoProfile -File .cursor/hooks/preflight.ps1 -Stage e2e`.
+
+## Komendy
+
+| Komenda | Co robi |
+|---|---|
+| `npm run test:e2e` | Wszystkie testy (desktop + testy `@mobile` na emulacji mobilnej) |
+| `npm run test:e2e:smoke` | Tylko `@smoke` na desktopie (to samo uruchamia CI na PR) |
+| `npm run test:e2e:mobile` | Tylko testy `@mobile` / `@mobile-only` (Pixel 7 w Chromium) |
+| `npm run test:e2e:ui` / `:debug` | Tryb interaktywny / debugger |
+| `npm run test:e2e:report` | Raport HTML ostatniego przebiegu |
+| `npm run test:e2e:typecheck` | Typecheck `e2e/**` i `playwright.config.ts` |
+| `npx playwright test e2e/specs/auth --project=chromium-desktop` | Wybrany katalog lub plik |
+| `npx playwright test --grep @PS-95` | Testy jednej historyjki |
+
+Rejestr pokrycia: `powershell -NoProfile -File .cursor/hooks/e2e-coverage.ps1` (podsumowanie),
+`-Update` (odśwież statusy z tagów), `-Next` (co dalej), `-Id PS-95` (szczegóły wiersza).
 
 ## Struktura
 
 ```
 e2e/
-├── login.spec.ts         # Testy strony logowania
-├── fixtures.ts           # Współdzielone fixtures i helpery
-├── .env.example          # Przykładowy plik środowiskowy
-└── README.md            # Ta dokumentacja
+├── specs/{obszar}/{slug}.spec.ts   # testy (obszary jak w src/app/pages: auth, recipes, admin…)
+├── pages/                          # Page Object Model (lokatory + akcje)
+├── fixtures/index.ts               # test/expect: role, testData, strażnik usług zewnętrznych
+├── support/
+│   ├── env.ts                      # konta ról, adresy, ładowanie .env.local
+│   ├── api.ts                      # ApiClient (JWT roli), AdminClient (lokalny service_role), signUpUser
+│   ├── test-data.ts                # TestData: createRecipe, createUser + sprzątanie
+│   └── stubs.ts                    # stuby AI/Stripe/OAuth i strażnik wywołań zewnętrznych
+├── setup/auth.setup.ts             # loguje user/premium/admin raz → e2e/.auth/*.json (w .gitignore)
+└── tsconfig.json
 ```
 
-## Uruchamianie testów
+Projekty Playwright: `setup` → `chromium-desktop` (wszystko poza `@mobile-only`) i
+`chromium-mobile` (tylko `@mobile` / `@mobile-only`).
 
-### Wszystkie testy
-```bash
-npm run test:e2e
-```
-
-### Testy w trybie UI (interaktywnym)
-```bash
-npm run test:e2e:ui
-```
-
-### Testy w trybie debug
-```bash
-npm run test:e2e:debug
-```
-
-### Wyświetlenie raportu z ostatnich testów
-```bash
-npm run test:e2e:report
-```
-
-## Konfiguracja
-
-### Zmienne środowiskowe
-
-Utwórz plik `.env.local` w katalogu głównym projektu:
-
-```bash
-cp e2e/.env.example .env.local
-```
-
-Następnie wypełnij go danymi użytkownika testowego:
-
-```
-TEST_USER_EMAIL=twoj-email-testowy@example.com
-TEST_USER_PASSWORD=twoje-haslo-testowe
-```
-
-## Konwencje testów
-
-### Page Object Model (POM)
-
-Testy wykorzystują wzorzec Page Object Model dla lepszej organizacji i ponownego wykorzystania kodu:
+## Jak pisać test
 
 ```typescript
-class LoginPage {
-    constructor(private page: Page) {}
+import { expect, test } from '../../fixtures';
 
-    get emailInput() {
-        return this.page.getByRole('textbox', { name: /email/i });
-    }
+test.describe('Flagi przepisu', () => {
+    test('zapisuje ulubiony po odświeżeniu @PS-95 @smoke', async ({ userPage: page, testData }) => {
+        const recipe = await testData.createRecipe('user');   // własne dane, sprzątane po teście
 
-    async login(email: string, password: string) {
-        await this.emailInput.fill(email);
-        await this.passwordInput.fill(password);
-        await this.submitButton.click();
-    }
-}
-```
+        await page.goto(`/recipes/${recipe.id}`);
+        await page.getByRole('button', { name: 'Ulubiony przepis' }).click();
+        await page.reload();
 
-### Fixtures
-
-Wykorzystaj fixtures do współdzielenia konfiguracji między testami:
-
-```typescript
-import { test, expect } from './fixtures';
-
-test('test z zalogowanym użytkownikiem', async ({ authenticatedPage }) => {
-    await authenticatedPage.goto('/dashboard');
-    // ... test z zalogowanym użytkownikiem
-});
-```
-
-### Lokatory
-
-Preferuj lokatory oparte na rolach i dostępności (accessibility):
-
-```typescript
-// ✅ Dobre
-page.getByRole('button', { name: /zaloguj/i })
-page.getByLabel(/hasło/i)
-page.getByText(/witaj/i)
-
-// ❌ Unikaj
-page.locator('#login-button')
-page.locator('.password-input')
-```
-
-## Struktura testów
-
-Każdy plik testowy powinien:
-
-1. **Grupować testy** w describe blocks
-2. **Używać Page Objects** dla powtarzalnych interakcji
-3. **Testować zarówno happy paths jak i edge cases**
-4. **Być niezależnym** od innych testów
-5. **Czyscić po sobie** (teardown)
-
-## Wskazówki
-
-### Oczekiwanie na elementy
-
-Playwright automatycznie czeka na elementy, ale możesz dostosować timeout:
-
-```typescript
-await expect(element).toBeVisible({ timeout: 5000 });
-```
-
-### Screenshots i traces
-
-Screenshots i traces są automatycznie zapisywane przy niepowodzeniu testu w katalogu `test-results/`.
-
-### Testy responsywne
-
-Testuj różne rozmiary ekranów:
-
-```typescript
-test('mobile view', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 667 });
-    // ... test
-});
-```
-
-## Debugowanie
-
-### Visual Debugger
-
-```bash
-npm run test:e2e:debug
-```
-
-### Codegen - nagrywanie testów
-
-```bash
-npx playwright codegen http://localhost:4200
-```
-
-### Trace Viewer
-
-Po niepowodzeniu testu, otwórz trace:
-
-```bash
-npx playwright show-trace test-results/login-spec-test-1/trace.zip
-```
-
-## CI/CD
-
-Testy E2E są automatycznie uruchamiane w pipeline CI/CD. W środowisku CI:
-- Używane jest tylko 1 worker (testy sekwencyjne)
-- 2 próby w przypadku niepowodzenia
-- Automatyczne generowanie raportów HTML
-
-## Dodawanie nowych testów
-
-1. Utwórz nowy plik `nazwa-strony.spec.ts`
-2. Zdefiniuj Page Object dla testowanej strony
-3. Napisz testy używając wzorca Arrange-Act-Assert
-4. Upewnij się, że testy są niezależne i czyszczą po sobie
-
-Przykład:
-
-```typescript
-import { test, expect } from '@playwright/test';
-
-class DashboardPage {
-    constructor(private page: Page) {}
-    
-    async navigate() {
-        await this.page.goto('/dashboard');
-    }
-    
-    // ... więcej metod
-}
-
-test.describe('Dashboard', () => {
-    test('should display user name', async ({ page }) => {
-        const dashboard = new DashboardPage(page);
-        await dashboard.navigate();
-        // ... asercje
+        await expect(page.getByRole('button', { name: 'Ulubiony przepis' }))
+            .toHaveAttribute('aria-pressed', 'true');
     });
 });
 ```
 
-## Przydatne linki
+### Zasady
+1. **Import** `test`/`expect` z `e2e/fixtures` (nie z `@playwright/test`).
+2. **Rola:** `userPage`, `premiumPage`, `adminPage` (zalogowane, osobne konteksty) albo `page` (gość).
+3. **Tagi w tytule:** `@PS-{N}` zawsze (po nim liczone jest pokrycie), `@smoke` dla jednej krytycznej
+   ścieżki, `@mobile` gdy test ma biec także na emulacji mobilnej, `@mobile-only` gdy tylko tam.
+4. **Lokatory:** `getByRole` / `getByLabel` / `getByText`; `getByTestId` tylko w ostateczności.
+   Bez selektorów CSS/XPath zależnych od struktury i bez `waitForTimeout`. Powtarzalne akcje do `pages/`.
+5. **Dane:** seedy są tylko do odczytu. Test tworzy to, co zmienia (`testData`), i nie zakłada kolejności.
+   Test, który wylogowuje, zmienia hasło lub usuwa konto, używa `testData.createUser()`
+   (wylogowanie unieważnia sesje konta globalnie i wywróciłoby inne testy).
+6. **Usługi zewnętrzne** stubuj przed akcją (`stubFunction`, `stubStripeCheckout`, `stubStripePortal`,
+   `stubGoogleOAuthCancel` z `support/stubs.ts`). Niezastubowane wywołanie AI/Stripe/Google oblewa test.
+   Skrypty stron trzecich (baner zgód Clickio, GTM) są blokowane automatycznie.
+7. **Błąd produktu:** nie dopasowuj testu. Zapisz `test.fixme('…')` z objawem (przykład w `auth/login.spec.ts`).
+8. Wcięcie 4 spacje; tytuły testów po polsku; test niezależny od innych.
 
-- [Dokumentacja Playwright](https://playwright.dev/)
-- [Best Practices](https://playwright.dev/docs/best-practices)
-- [Test Generator](https://playwright.dev/docs/codegen)
+### Nowa funkcja lub zaległa historyjka
+- Nowa historyjka: `/ps-new-feature` zostawia w planie widoków sekcję „Scenariusze E2E”, a test
+  zlecasz osobno: `/ps-e2e PS-{N}`.
+- Zaległe: `/ps-e2e-backlog` (kolejna pozycja z rejestru) albo `/ps-e2e-backlog P0` / `recipes` / `PS-96`.
 
+## Skille E2E
+
+Skille wywołujesz ręcznie w czacie; żaden nie włącza się sam. Skille nie zmieniają kodu
+aplikacji i nie commitują (commit robisz sam).
+
+Przed pierwszym użyciem: Docker Desktop, `supabase start`, w osobnym terminalu
+`supabase functions serve`, konta ról w `.env.local`, `npm run e2e:install`. Stan środowiska:
+`powershell -NoProfile -File .cursor/hooks/preflight.ps1 -Stage e2e` (skill robi to sam). Brak
+Supabase lub kont ról nie blokuje pisania testów, ale test dostaje wtedy `NIE_WYKONANO`, nie `PASS`.
+
+### `/ps-e2e PS-N [uwagi]`: testy dla jednej historyjki
+
+Używaj po zaakceptowaniu implementacji albo gdy chcesz pokryć konkretną historyjkę.
+
+```
+/ps-e2e PS-95
+/ps-e2e PS-42 tylko scenariusze admina
+/ps-e2e PS-60 dodaj wariant mobilny
+```
+
+Przebieg:
+1. Skill znajduje historyjkę i plan widoków oraz sprawdza stan w rejestrze pokrycia.
+2. Odpala preflight środowiska.
+3. Uruchamia subagenta `ps-e2e-implementer` w świeżym kontekście; pisze on
+   `e2e/specs/{obszar}/{slug}.spec.ts` i page objecty.
+4. Subagent uruchamia typecheck i test na desktopie (oraz mobile dla `@mobile`), a potem psuje
+   każdą asercję, żeby potwierdzić, że test naprawdę pada.
+5. Hook `subagentStop` (`verify-e2e.ps1`) powtarza typecheck i dotknięte specy, a wynik dopisuje do
+   `…-verification.md` historyjki.
+6. Dostajesz podsumowanie: pliki, scenariusze z testem i bez, stuby, ewentualne `fixme`.
+
+Gdy test ujawni błąd produktu, powstaje `test.fixme` z opisem (objaw, trasa, rola); test nie jest
+dopasowywany do błędu.
+
+### `/ps-e2e-backlog [PS-N | obszar | P0 | P1 | P2] [ile]`: zaległe testy
+
+Używaj do stopniowego uzupełniania pokrycia według rejestru `docs/results/e2e/e2e-coverage.md`.
+
+```
+/ps-e2e-backlog                  # jedna pozycja o najwyższym priorytecie ze statusem „brak”
+/ps-e2e-backlog P0 3             # trzy najważniejsze zaległości
+/ps-e2e-backlog recipes 2        # dwie pozycje z obszaru przepisów
+/ps-e2e-backlog PS-31            # konkretna pozycja
+```
+
+Skill odświeża rejestr (`e2e-coverage.ps1 -Update`), wybiera pozycje (`-Next`; pomija `ręcznie` i
+`nie dotyczy`) i dla każdej wykonuje proces `/ps-e2e`, po kolei, nie równolegle. Po każdej pokazuje
+stan pokrycia. Pyta o kolejną pozycję tylko wtedy, gdy zleciłeś kilka, a poprzednia skończyła się
+`FAIL` albo `NIE_WYKONANO`. Historyjki sprzed wdrożenia E2E nie mają sekcji „Scenariusze E2E”:
+scenariusze są wtedy wybierane z GWT i zapisywane jako założenia w raporcie (plany nie są edytowane).
+
+### Polecane rytmy pracy
+- **Nowa funkcja:** `ps-new-feature` → po bramce 3 podpowie `/ps-e2e PS-N`.
+- **Nadrabianie zaległości:** `/ps-e2e-backlog P0 3`, potem P1, potem P2.
+- **Bugfix:** `ps-bugfix` może sam uruchomić spec pokrywający dany obszar.
+
+### Przydatne komendy
+```powershell
+npm run test:e2e:smoke
+npm run test:e2e:mobile
+npm run test:e2e:typecheck
+powershell -NoProfile -File .cursor/hooks/e2e-coverage.ps1 -Next -Priority P0 -Count 5
+```
+
+Nie dopisuj `--reporter=...` do `npx playwright test`: nadpisuje to konfigurację i hook nie znajdzie
+`test-results/results.json`.
+
+## Diagnostyka
+
+- Błąd testu: trace, zrzut i wideo w `test-results/artifacts/`; `npx playwright show-trace <ścieżka>/trace.zip`.
+- `codegen`: `npx playwright codegen http://localhost:4200` tylko jako szkic do przepisania na page objecty.
+- Edge Functions zwracają `503`: uruchom `supabase functions serve`.
+- Testy ról są pominięte: uzupełnij `TEST_*` w `.env.local` i uruchom ponownie (projekt `setup` zapisuje sesje).
+- Sesja roli wygasła/unieważniona: usuń `e2e/.auth/` i uruchom testy ponownie.
+
+## CI
+
+Workflow `.github/workflows/e2e.yml`: PR do `develop` → `@smoke`; noc (02:00 UTC) i ręcznie →
+pełny zestaw. Stos Supabase działa w runnerze (Docker), Edge Functions z atrapami kluczy; raport
+HTML i `test-results` trafiają do artefaktów. W CI: 2 workery, 2 ponowienia, `forbidOnly`.

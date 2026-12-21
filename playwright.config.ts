@@ -1,58 +1,80 @@
 import { defineConfig, devices } from '@playwright/test';
+import { getBaseUrl, loadLocalEnv } from './e2e/support/env';
 
 /**
- * Konfiguracja Playwright dla testów E2E aplikacji PychaŚwiatowa
- * Zgodnie z wytycznymi - tylko Chromium/Desktop Chrome
+ * Konfiguracja Playwright dla testów E2E aplikacji PychaŚwiatowa.
+ * Dokumentacja i konwencje: e2e/README.md, docs/results/e2e/e2e-strategy.md.
+ *
+ * Układ:
+ * - projekt `setup` loguje role (user/premium/admin) i zapisuje sesje,
+ * - `chromium-desktop` uruchamia wszystkie specy (poza `@mobile-only`),
+ * - `chromium-mobile` uruchamia tylko testy z tagiem `@mobile` / `@mobile-only`.
+ *
+ * Tagi w tytułach testów: `@smoke`, `@mobile`, `@mobile-only`, `@PS-{N}`.
  */
+loadLocalEnv();
+
+const isCI = Boolean(process.env['CI']);
+const baseURL = getBaseUrl();
+
 export default defineConfig({
-    // Katalog z testami E2E
     testDir: './e2e',
+    // Artefakty (trace, wideo) w podkatalogu: raport JSON obok nie jest czyszczony przez Playwright.
+    outputDir: './test-results/artifacts',
 
-    // Maksymalny czas wykonania pojedynczego testu
     timeout: 30 * 1000,
+    expect: { timeout: 10 * 1000 },
 
-    // Liczba prób w przypadku niepowodzenia
-    retries: process.env.CI ? 2 : 0,
+    // Testy w jednym pliku idą po kolei (dzielą konto roli); pliki biegną równolegle.
+    fullyParallel: false,
+    forbidOnly: isCI,
+    retries: isCI ? 2 : 0,
+    workers: isCI ? 2 : undefined,
 
-    // Liczba równoległych workerów
-    workers: process.env.CI ? 1 : undefined,
-
-    // Reporter - format raportów z testów
     reporter: [
-        ['html'],
         ['list'],
+        ['html', { open: 'never' }],
         ['json', { outputFile: 'test-results/results.json' }],
+        ...(isCI ? ([['github']] as const) : []),
     ],
 
-    // Wspólne ustawienia dla wszystkich projektów
     use: {
-        // URL bazowy aplikacji
-        baseURL: 'http://localhost:4200',
-
-        // Zbieranie trace tylko w przypadku niepowodzenia
-        trace: 'on-first-retry',
-
-        // Screenshots tylko przy niepowodzeniu
+        baseURL,
+        locale: 'pl-PL',
+        timezoneId: 'Europe/Warsaw',
+        trace: isCI ? 'on-first-retry' : 'retain-on-failure',
         screenshot: 'only-on-failure',
-
-        // Nagrywanie wideo tylko przy niepowodzeniu
         video: 'retain-on-failure',
     },
 
-    // Projekty testowe - tylko Chromium zgodnie z wytycznymi
     projects: [
         {
-            name: 'chromium',
+            name: 'setup',
+            testDir: './e2e/setup',
+            testMatch: /.*\.setup\.ts/,
             use: { ...devices['Desktop Chrome'] },
+        },
+        {
+            name: 'chromium-desktop',
+            testDir: './e2e/specs',
+            grepInvert: /@mobile-only/,
+            use: { ...devices['Desktop Chrome'] },
+            dependencies: ['setup'],
+        },
+        {
+            // Emulacja urządzenia mobilnego w Chromium (bez dodatkowych przeglądarek).
+            name: 'chromium-mobile',
+            testDir: './e2e/specs',
+            grep: /@mobile/,
+            use: { ...devices['Pixel 7'] },
+            dependencies: ['setup'],
         },
     ],
 
-    // Serwer deweloperski
     webServer: {
         command: 'npm start',
-        url: 'http://localhost:4200',
-        reuseExistingServer: !process.env.CI,
-        timeout: 120 * 1000,
+        url: baseURL,
+        reuseExistingServer: !isCI,
+        timeout: 180 * 1000,
     },
 });
-

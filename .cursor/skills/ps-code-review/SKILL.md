@@ -20,8 +20,10 @@ Zakresy:
 
 Przeczytaj historyjkę (z „Historią zmian”), odpowiedni plan implementacji
 (API lub widoków) i artefakt weryfikacji z hooka. Oceń kryteria Given-When-Then,
-bezpieczeństwo, reguły projektu, testy jednostkowe i odstępstwa od planu. Nie
-wymagaj ani nie uruchamiaj E2E. Możesz uruchomić wyłącznie lekkie,
+bezpieczeństwo, reguły projektu, testy jednostkowe i odstępstwa od planu. E2E
+traktuj jako osobny, opcjonalny artefakt (`/ps-e2e`): nie wymagaj ich ani nie
+uruchamiaj, ale gdy w diffie są pliki `e2e/**`, oceń je według
+`ps-feature-conventions` („Testy E2E”). Możesz uruchomić wyłącznie lekkie,
 deterministyczne sprawdzenia wskazanego zakresu, jeśli środowisko je wspiera.
 
 Testy wyścigów i uprawnień oceniaj po dowodzie weryfikacji mutacyjnej (test pada

@@ -21,6 +21,12 @@
                 "matcher": "ps-api-implementer|ps-view-implementer|ps-bugfix-api|ps-bugfix-view",
                 "timeout": 900,
                 "loop_limit": 2
+            },
+            {
+                "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .cursor/hooks/verify-e2e.ps1",
+                "matcher": "ps-e2e-implementer",
+                "timeout": 900,
+                "loop_limit": 2
             }
         ]
     }

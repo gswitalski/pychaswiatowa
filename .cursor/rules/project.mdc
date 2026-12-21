@@ -59,7 +59,10 @@ Application Structure:
 Testing and Documentation:
 
 - ./src/app/**/*.spec.ts - Unit test files alongside their respective components/services
-- ./e2e/ - End-to-end test files and configuration
+- ./e2e/ - End-to-end tests (Playwright): `specs/{obszar}/` (testy), `pages/` (page objecty),
+  `fixtures/` (role, testData, strażnik usług zewnętrznych), `support/` (env, API, stuby, fabryka danych),
+  `setup/` (logowanie ról), `.auth/` (sesje, w .gitignore)
+- ./playwright.config.ts - Konfiguracja Playwright (projekty setup, chromium-desktop, chromium-mobile)
 - ./docs/ - Project documentation and architectural decisions
 - ./docs/archive/ - Archiwalne przewodniki (nieużywane w nowych funkcjach)
 - ./docs/results/ui-improvements/ - Plany poprawek interfejsu ({slug}/{slug}-ui-plan.md)
@@ -67,6 +70,7 @@ Testing and Documentation:
 - ./docs/results/project-brief.md - Zwięzły skrót projektu dla planerów
 - ./docs/results/project-reference.md - Referencja generowana z kodu (nie edytować ręcznie)
 - ./docs/results/project-prd.md - PRD i stan produktu (stabilny)
+- ./docs/results/e2e/ - Strategia i plan wdrożenia E2E (`e2e-strategy.md`) oraz rejestr pokrycia (`e2e-coverage.md`)
 - ./.cursor/hooks/ - Skrypty hooków i etapów procesu (guard, verify, preflight, feature-stage)
 - ./.github/ - GitHub workflows, issue templates, and CI/CD configurations
 

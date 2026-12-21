@@ -1,23 +1,31 @@
 ---
-description: Standardy testów Playwright dla projektu PychaŚwiatowa
-globs: e2e/**
+description: Standardy testów E2E Playwright dla projektu PychaŚwiatowa
+globs: e2e/**,playwright.config.ts
 alwaysApply: false
 ---
 ## TESTING
 
 ### Guidelines for E2E
 
+Strategia: `docs/results/e2e/e2e-strategy.md`; przewodnik: `e2e/README.md`;
+konwencje procesu (tagi, statusy, rejestr): `ps-feature-conventions`, sekcja „Testy E2E”.
+
 #### PLAYWRIGHT
 
-- Initialize configuration only with Chromium/Desktop Chrome browser
-- Use browser contexts for isolating test environments
-- Implement the Page Object Model for maintainable tests
-- Use locators for resilient element selection
-- Leverage API testing for backend validation
-- Implement visual comparison with expect(page).toHaveScreenshot()
-- Use the codegen tool for test recording
-- Leverage trace viewer for debugging test failures
-- Implement test hooks for setup and teardown
-- Use expect assertions with specific matchers
-- Leverage parallel execution for faster test runs
-
+- Tylko Chromium: projekty `chromium-desktop` i `chromium-mobile` (emulacja Pixel 7); bez Firefox/WebKit.
+- Testy w `e2e/specs/{obszar}/{slug}.spec.ts`, importuj `test` i `expect` z `e2e/fixtures` (nie z `@playwright/test`),
+  bo fixtures dodają role, `testData` i strażnika usług zewnętrznych.
+- Role przez fixtures `userPage` / `premiumPage` / `adminPage` (sesje z projektu `setup`); gość to `page`.
+- Page Object Model w `e2e/pages/`: lokatory jako właściwości, akcje jako metody, asercje w teście.
+- Lokatory: `getByRole`, `getByLabel`, `getByText`; `getByTestId` tylko wtedy, gdy nic innego nie działa.
+  Zakaz selektorów CSS/XPath zależnych od struktury i `waitForTimeout`; czekaj na stan przez asercje web-first.
+- Dane: seedy tylko do odczytu; własne dane przez `testData` (API aplikacji) z automatycznym sprzątaniem.
+  Testy zmieniające konto (wylogowanie, hasło, usunięcie) używają `testData.createUser()`, nie wspólnych kont ról.
+- Usługi zewnętrzne (AI, Stripe, Google OAuth, e-mail) zawsze stubuj przez `e2e/support/stubs.ts`;
+  niezastubowane wywołanie oblewa test. Nie wywołuj płatnych usług.
+- Każdy test ma tag `@PS-{N}` (lub `@PRD-{N}`) w tytule; dodatkowo `@smoke` (krytyczna ścieżka) i `@mobile` / `@mobile-only`.
+- Test niezależny od innych (własne dane, brak zależności od kolejności); testy w pliku idą po kolei, pliki równolegle.
+- Błąd produktu nie jest powodem do dopasowania testu: użyj `test.fixme` z opisem objawu.
+- Bez testów wizualnych `toHaveScreenshot` (różne renderowanie Windows/Linux); wygląd sprawdza przegląd w przeglądarce.
+- Trace Viewer do diagnozy (`npx playwright show-trace`), `codegen` tylko do zgrubnego szkicu, który trzeba przepisać na page objecty.
+- 4 spacje wcięcia, tytuły testów po polsku, wczesne `return`/`test.skip` dla braku konfiguracji.

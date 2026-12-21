@@ -72,5 +72,7 @@ Używaj `rg -n "<fraza>"` i `Read` z `offset`/`limit`. Przy sprzeczności prawd�
   i pustej listy są standardem.
 
 ## Zasady procesu
-- Tylko testy jednostkowe (Vitest, `deno test`), bez E2E.
+- Proces historyjki używa testów jednostkowych (Vitest, `deno test`). Testy E2E
+  (Playwright, `e2e/**`) są osobnym, opcjonalnym artefaktem: `/ps-e2e PS-{N}` i
+  `/ps-e2e-backlog`; strategia i rejestr w `docs/results/e2e/`.
 - Nie wdrażaj zdalnie; commit wykonuje użytkownik.

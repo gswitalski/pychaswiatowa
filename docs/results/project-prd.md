@@ -200,7 +200,9 @@ Piramida testów: solidna baza jednostkowych, uzupełniona integracjami i E2E.
 13. Autor na szczegółach (PS-15): własny i cudzy publiczny przepis na `/recipes/…` i `/explore/recipes/…` — widoczny „Autor: {username}”; brak linku; brak sekcji przy `username` null; wskazówki (`tips`) widoczne na explore po odświeżeniu; regresja nagłówka (porcje, opis, flagi)
 14. Przepisy publiczne w panelu admina (PS-204) — **do wykonania ręcznie, NIE_WYKONANO**: sortowanie sześciu kolumn w obu kierunkach, brak ocen/kategorii/nazwy autora, paginacja i rozmiar 25/50/100, strona poza zakresem, link w nowej karcie, szerokość < 600 px, `user` bez dostępu, gość → logowanie, F5 → stan domyślny; smoke `GET /admin/recipes` `200`/`403`/`401` oraz `GET /admin/users` bez regresji; sprawdzenie ACL trzech funkcji i dostępności `pl-x-icu` na produkcji
 
-Przewodniki: `docs/testing/`.
+Strategia i plan wdrożenia E2E: `docs/results/e2e/e2e-strategy.md`; rejestr pokrycia
+scenariuszy (priorytety P0/P1/P2, status): `docs/results/e2e/e2e-coverage.md`; przewodnik
+pisania testów: `e2e/README.md`.
 
 ### Środowiska
 

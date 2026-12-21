@@ -13,7 +13,9 @@ subagentów → krótki raport**. Priorytet to niskie zużycie tokenów.
 1. Bez reviewera, bez planu w pliku, bez historyjki, retrospektywy, wpisu w
    `project-summary.md`, `feature-stage.ps1` i commita (robi go użytkownik).
    Nie wdrażaj zdalnie. Testy jednostkowe: Vitest i `deno test`. Nie pisz plików
-   Playwright (`e2e/**`).
+   Playwright (`e2e/**`); gdy bug dotyczy ekranu z istniejącym testem E2E
+   (`rg "@PS-" e2e/specs`), uruchom tylko ten spec po naprawie, jeśli środowisko
+   przejdzie `preflight.ps1 -Stage e2e`, i zapisz wynik (inaczej `NIE_WYKONANO`).
 2. Koszt: czytaj przez `rg` i fragmenty plików (`Read` z `offset`/`limit`), nie
    całe pliki ani dokumenty (`project-prd.md`, historyjki, `project-reference.md`
    tylko przez `rg` po trasie lub nazwie funkcji). Diagnoza najpierw z kodu.

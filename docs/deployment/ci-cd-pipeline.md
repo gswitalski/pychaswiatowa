@@ -77,6 +77,15 @@ Komunikacja między frontendem (domena Firebase) a backendem (domena Supabase) w
 
 ---
 
+## Testy E2E (osobny workflow)
+
+`.github/workflows/e2e.yml` nie jest częścią wdrożenia i niczego nie wdraża. Uruchamia się na PR
+do `develop` (tylko `@smoke`), nocą o 02:00 UTC i ręcznie (`workflow_dispatch`, zakres `smoke`
+lub `full`). W runnerze startuje lokalny stos Supabase (`supabase start`, migracje i seedy) oraz
+`supabase functions serve` z atrapami kluczy zewnętrznych; usługi zewnętrzne są w testach
+stubowane, więc workflow nie używa sekretów. Raport HTML i `test-results` trafiają do artefaktu
+`playwright-report`. Strategia: `docs/results/e2e/e2e-strategy.md`.
+
 ## Monitorowanie wdrożenia
 
 ### Przez GitHub

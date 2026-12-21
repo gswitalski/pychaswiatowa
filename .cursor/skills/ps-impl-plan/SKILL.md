@@ -50,12 +50,22 @@ stany loading/error/empty, Angular Material, responsywność i testy Vitest
 (przypadki z numerami scenariuszy). DTO i błędy API tylko przez odwołanie do planu
 API, bez kopiowania.
 
+Na końcu planu widoków dodaj sekcję **„Scenariusze E2E”** (≤ ~1 KB; zasady w
+`ps-feature-conventions`, sekcja „Testy E2E”). To tylko projekt scenariuszy dla
+późniejszego `/ps-e2e PS-{N}`; nie piszesz ani nie planujesz kodu testów. Dla
+każdego scenariusza GWT, który użytkownik przechodzi w przeglądarce, jeden wiersz:
+numer GWT, rola (`gość`/`user`/`premium`/`admin`), tagi (`@smoke` tylko dla
+krytycznej ścieżki, `@mobile` gdy układ mobilny ma znaczenie), dane wejściowe
+(co test tworzy przez API, nie z seedów), usługi do zastubowania (AI, Stripe,
+OAuth, e-mail) oraz „ręcznie”, gdy automatyzacja jest nieopłacalna (z powodem).
+Bez ekranu (sama migracja/API) napisz „Nie dotyczy: brak ekranu”.
+
 ## Warstwa bez zmian
 Gdy historyjka nie dotyka warstwy (np. tylko frontend), zapisz w jej pliku planu
 jedno zdanie „Nie dotyczy: {powód}” (poniżej 1,5 KB). Skrypt etapu pominie wtedy
 implementację tej warstwy.
 
 ## Limity
-Każdy plan ≤ ~10 KB. Bez przepisywania historyjki. Bez planowania testów
-Playwright (`e2e/**`). Przejście ekranu w przeglądarce i tak wykonuje implementer
-widoków; nie opisuj go jako testu E2E.
+Każdy plan ≤ ~10 KB. Bez przepisywania historyjki. Poza sekcją „Scenariusze E2E”
+nie planuj testów Playwright (`e2e/**`). Przejście ekranu w przeglądarce wykonuje
+implementer widoków; nie opisuj go jako testu E2E.

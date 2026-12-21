@@ -1,0 +1,124 @@
+name: E2E (Playwright)
+
+# Testy E2E uruchamiane na lokalnym stosie Supabase (Docker) w runnerze.
+# PR do develop: tylko @smoke. Noc i ręcznie: pełny zestaw (desktop + mobile).
+# Zewnętrzne usługi (AI, Stripe, OAuth, e-mail) są stubowane w testach, więc workflow
+# nie potrzebuje żadnych sekretów; klucze funkcji poniżej to atrapy.
+
+on:
+    pull_request:
+        branches:
+            - develop
+    schedule:
+        - cron: '0 2 * * *'
+    workflow_dispatch:
+        inputs:
+            scope:
+                description: 'Zakres testów'
+                type: choice
+                options:
+                    - smoke
+                    - full
+                default: full
+
+concurrency:
+    group: e2e-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    e2e:
+        name: 🎭 E2E na lokalnym Supabase
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        env:
+            CI: 'true'
+            # Konta z supabase/seeds/01_seed_users.sql (tylko lokalny stos; hasło seedowe).
+            TEST_USER_EMAIL: simple@pychaswiatowa.pl
+            TEST_USER_PASSWORD: '12345678'
+            TEST_PREMIUM_EMAIL: premium@pychaswiatowa.pl
+            TEST_PREMIUM_PASSWORD: '12345678'
+            TEST_ADMIN_EMAIL: admin@pychaswiatowa.pl
+            TEST_ADMIN_PASSWORD: '12345678'
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: '20'
+                  cache: 'npm'
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Setup Supabase CLI
+              uses: supabase/setup-cli@v3
+              with:
+                  version: latest
+
+            - name: Start local Supabase (migracje i seedy)
+              run: supabase start
+
+            - name: Export local service role key (maskowany)
+              run: |
+                  key="$(supabase status -o env | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
+                  echo "::add-mask::$key"
+                  echo "E2E_SUPABASE_SERVICE_ROLE_KEY=$key" >> "$GITHUB_ENV"
+
+            - name: Serve Edge Functions (atrapy kluczy zewnętrznych)
+              run: |
+                  cat > "$RUNNER_TEMP/functions.env" <<'EOF'
+                  APP_BASE_URL=http://localhost:4200
+                  APP_PUBLIC_URL=http://localhost:4200
+                  INTERNAL_WORKER_SECRET=e2e-dummy
+                  OPENAI_API_KEY=e2e-dummy
+                  GEMINI_API_KEY=e2e-dummy
+                  STRIPE_SECRET_KEY=sk_test_e2e_dummy
+                  STRIPE_WEBHOOK_SECRET=whsec_e2e_dummy
+                  STRIPE_PRICE_PREMIUM_MONTHLY_RECURRING=price_e2e_monthly
+                  STRIPE_PRICE_PREMIUM_YEARLY_RECURRING=price_e2e_yearly
+                  RESEND_API_KEY=e2e-dummy
+                  EMAIL_FROM=e2e@example.test
+                  EOF
+                  nohup supabase functions serve --env-file "$RUNNER_TEMP/functions.env" > functions.log 2>&1 &
+                  for attempt in $(seq 1 60); do
+                    status="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:54331/functions/v1/categories || true)"
+                    if [ "$status" != "503" ] && [ "$status" != "000" ]; then
+                      echo "Edge Functions gotowe (HTTP $status)"
+                      exit 0
+                    fi
+                    sleep 2
+                  done
+                  echo "Edge Functions nie wystartowały"
+                  cat functions.log
+                  exit 1
+
+            - name: Install Playwright Chromium
+              run: npx playwright install --with-deps chromium
+
+            - name: Run E2E smoke (pull request)
+              if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'smoke') }}
+              run: npm run test:e2e:smoke
+
+            - name: Run E2E full (noc, ręcznie)
+              if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'full') }}
+              run: npm run test:e2e
+
+            - name: Upload Playwright report
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@v4
+              with:
+                  name: playwright-report
+                  path: |
+                      playwright-report/
+                      test-results/
+                  retention-days: 14
+                  if-no-files-found: ignore
+
+            - name: Dump functions log on failure
+              if: ${{ failure() }}
+              run: tail -n 200 functions.log || true

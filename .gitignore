@@ -57,3 +57,6 @@ src/environments/environment.production.ts
 /.nyc_output
 /coverage
 *.lcov
+
+# E2E: zapisane sesje zalogowanych ról (zawierają tokeny)
+/e2e/.auth

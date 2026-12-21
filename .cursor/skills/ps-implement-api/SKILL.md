@@ -7,8 +7,9 @@ disable-model-invocation: true
 Wykonaj plan API z `docs/results/impl-plans/endpoints/`. Historyjkę czytaj tylko
 we fragmentach wskazanych przez plan (numery scenariuszy GWT). Zmieniaj tylko
 backend, migracje, `shared/contracts/types.ts`, typy bazy i testy jednostkowe
-backendu. Nie twórz testów Playwright (`e2e/**`) i nie otwieraj przeglądarki:
-ekran sprawdza etap widoków. Nie wdrażaj zdalnie.
+backendu. Nie twórz ani nie uruchamiaj testów Playwright (`e2e/**`) i nie
+otwieraj przeglądarki: ekran sprawdza etap widoków, a E2E powstaje na żądanie
+w `/ps-e2e PS-{N}`. Nie wdrażaj zdalnie.
 
 ## Przed edycją
 Orkiestrator uruchamia `.cursor/hooks/preflight.ps1 -Stage api -Migrations`. Gdy

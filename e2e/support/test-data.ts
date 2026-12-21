@@ -1,0 +1,126 @@
+import { randomUUID } from 'node:crypto';
+import { AdminClient, ApiClient, MissingConfigError, signUpUser } from './api';
+import { getSupabaseServiceRoleKey, type Role } from './env';
+
+/**
+ * Fabryka danych testowych z automatycznym sprzątaniem.
+ *
+ * Zasady:
+ * - seedy (`supabase/seeds`) traktujemy jako dane tylko do odczytu,
+ * - dane, które test zmienia lub usuwa, tworzy sam przez tę fabrykę,
+ * - sprzątanie działa w odwrotnej kolejności tworzenia i nie przerywa się na błędzie.
+ */
+
+export interface CreatedRecipe {
+    id: number;
+    name: string;
+}
+
+export interface TemporaryUser {
+    id: string;
+    email: string;
+    password: string;
+}
+
+type Cleanup = () => Promise<void>;
+
+/** Unikalny sufiks dla nazw, żeby równoległe testy się nie zderzały. */
+export function uniqueName(prefix: string): string {
+    return `${prefix} ${randomUUID().slice(0, 8)}`;
+}
+
+export class TestData {
+    private readonly cleanups: Cleanup[] = [];
+    private readonly apiClients = new Map<Role, Promise<ApiClient>>();
+    private admin: AdminClient | null = null;
+
+    /** Klient API zalogowany jako konto roli z `.env.local` (jeden na rolę w teście). */
+    api(role: Role): Promise<ApiClient> {
+        const existing = this.apiClients.get(role);
+        if (existing) return existing;
+        const created = ApiClient.forRole(role);
+        this.apiClients.set(role, created);
+        return created;
+    }
+
+    private adminClient(): AdminClient {
+        this.admin ??= AdminClient.create();
+        return this.admin;
+    }
+
+    /** Tworzy prywatny przepis dla roli i usuwa go po teście. */
+    async createRecipe(
+        role: Role = 'user',
+        overrides: Record<string, unknown> = {},
+    ): Promise<CreatedRecipe> {
+        const api = await this.api(role);
+        const name = uniqueName('E2E przepis');
+
+        const categories = await api.request<{ id: number }[]>('GET', 'categories');
+        const categoryId = Array.isArray(categories.body) ? categories.body[0]?.id : null;
+        if (categories.status !== 200 || !categoryId) {
+            throw new Error(`Nie pobrano kategorii (status ${categories.status}).`);
+        }
+
+        const created = await api.request<{ id: number; name: string }>('POST', 'recipes', {
+            name,
+            description: 'Przepis utworzony przez test E2E.',
+            category_id: categoryId,
+            ingredients_raw: '- 1 szklanka mąki\n- 2 jajka',
+            steps_raw: '1. Wymieszaj składniki.\n2. Piecz 20 minut.',
+            tags: [],
+            visibility: 'PRIVATE',
+            ...overrides,
+        });
+        if (created.status !== 201 && created.status !== 200) {
+            throw new Error(`Nie utworzono przepisu (status ${created.status}).`);
+        }
+
+        const recipe: CreatedRecipe = { id: created.body.id, name: created.body.name ?? name };
+        this.cleanups.push(async () => {
+            const response = await api.request('DELETE', `recipes/${recipe.id}`);
+            if (response.status >= 300) {
+                throw new Error(`DELETE recipes/${recipe.id} zwrócił ${response.status}`);
+            }
+        });
+        return recipe;
+    }
+
+    /**
+     * Tworzy tymczasowe konto (tylko lokalny Supabase).
+     * - Z kluczem `E2E_SUPABASE_SERVICE_ROLE_KEY`: dowolna rola, konto usuwane po teście.
+     * - Bez klucza: rejestracja publiczna (rola `user`); konta nie da się wtedy usunąć.
+     * Użyj tego dla testów, które zmieniają stan konta (wylogowanie globalne, zmiana hasła,
+     * usunięcie konta) — nie wolno ich robić na wspólnych kontach ról z `.env.local`.
+     */
+    async createUser(role: Role = 'user'): Promise<TemporaryUser> {
+        const email = `e2e-${randomUUID().slice(0, 8)}@example.test`;
+        const password = `E2e-${randomUUID()}`;
+
+        if (getSupabaseServiceRoleKey()) {
+            const admin = this.adminClient();
+            const id = await admin.createUser(email, password, role);
+            this.cleanups.push(() => admin.deleteUser(id));
+            return { id, email, password };
+        }
+
+        if (role !== 'user') {
+            throw new MissingConfigError(
+                `Konto roli ${role} wymaga E2E_SUPABASE_SERVICE_ROLE_KEY (lokalnie: supabase status -o env).`,
+            );
+        }
+        const id = await signUpUser(email, password);
+        return { id, email, password };
+    }
+
+    async cleanup(): Promise<void> {
+        for (const cleanup of this.cleanups.reverse()) {
+            try {
+                await cleanup();
+            } catch (error) {
+                console.warn('[e2e] Błąd sprzątania danych testowych:', error);
+            }
+        }
+        this.cleanups.length = 0;
+    }
+}
