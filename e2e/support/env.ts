@@ -21,6 +21,7 @@ const ENV_KEYS: Record<Role, { email: string; password: string }> = {
 
 /** Jawnie lokalne, domyślne wartości Supabase CLI; produkcyjnych kluczy tu nie wpisujemy. */
 const LOCAL_SUPABASE_URL = 'http://127.0.0.1:54331';
+const LOCAL_MAILPIT_URL = 'http://127.0.0.1:54334';
 
 let loaded = false;
 
@@ -106,6 +107,12 @@ export function getSupabaseServiceRoleKey(): string | null {
 export function getBaseUrl(): string {
     loadLocalEnv();
     return process.env['BASE_URL'] || 'http://localhost:4200';
+}
+
+/** Lokalna skrzynka Mailpit; E2E czyta ją tylko z localhost. */
+export function getMailpitUrl(): string {
+    loadLocalEnv();
+    return process.env['E2E_MAILPIT_URL'] || LOCAL_MAILPIT_URL;
 }
 
 /** Ścieżka pliku `storageState` dla roli (katalog jest w `.gitignore`). */

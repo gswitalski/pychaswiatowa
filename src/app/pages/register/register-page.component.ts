@@ -5,6 +5,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ApiError } from '../../../../shared/contracts/types';
 import { MARKETING_CONSENT_TEXT_VERSION } from '../../../../shared/contracts/marketing-consent';
 import { PostAuthRedirectService } from '../../core/services/post-auth-redirect.service';
+import { emailConfirmationCallbackUrl } from '../../core/utils/auth-callback.util';
 
 interface RegisterState {
     isLoading: boolean;
@@ -45,8 +46,8 @@ export class RegisterPageComponent {
         this.state.update((s) => ({ ...s, isLoading: true, error: null }));
 
         try {
-            // Callback URL dla linku weryfikacyjnego
-            const callbackUrl = `${window.location.origin}/auth/callback`;
+            // Callback URL dla linku weryfikacyjnego (`type=email` odróżnia go od OAuth)
+            const callbackUrl = emailConfirmationCallbackUrl();
 
             await this.authService.signUp(
                 {

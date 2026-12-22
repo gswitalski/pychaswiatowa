@@ -7,6 +7,7 @@ import {
     getSupabaseUrl,
     type Role,
 } from './env';
+import { confirmSignupFromMailbox } from './mailpit';
 
 /**
  * Pomocnicy API do przygotowania i sprzątania danych testowych.
@@ -70,9 +71,10 @@ export class ApiClient {
 }
 
 /**
- * Rejestruje konto przez publiczne API Auth (lokalnie `enable_confirmations = false`,
- * więc konto jest od razu aktywne). Nie wymaga klucza `service_role`; rola to zawsze `user`.
- * Sprzątanie konta wymaga `AdminClient` — bez klucza konto zostaje w lokalnej bazie.
+ * Rejestruje konto przez publiczne API Auth. Przy włączonych potwierdzeniach
+ * aktywuje je linkiem z lokalnego Mailpit. Nie wymaga klucza `service_role`;
+ * rola to zawsze `user`. Sprzątanie konta wymaga `AdminClient` — bez klucza
+ * konto zostaje w lokalnej bazie.
  */
 export async function signUpUser(email: string, password: string): Promise<string> {
     const anonKey = getSupabaseAnonKey();
@@ -87,6 +89,9 @@ export async function signUpUser(email: string, password: string): Promise<strin
     });
     if (error || !data.user) {
         throw new Error(`Rejestracja konta testowego nie powiodła się: ${error?.message ?? 'brak użytkownika'}`);
+    }
+    if (!data.session) {
+        await confirmSignupFromMailbox(email);
     }
     return data.user.id;
 }

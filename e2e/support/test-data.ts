@@ -102,7 +102,8 @@ export class TestData {
     /**
      * Tworzy tymczasowe konto (tylko lokalny Supabase).
      * - Z kluczem `E2E_SUPABASE_SERVICE_ROLE_KEY`: dowolna rola, konto usuwane po teście.
-     * - Bez klucza: rejestracja publiczna (rola `user`); konta nie da się wtedy usunąć.
+     * - Bez klucza: rejestracja publiczna (rola `user`) z potwierdzeniem przez Mailpit;
+     *   konta nie da się wtedy usunąć.
      * Użyj tego dla testów, które zmieniają stan konta (wylogowanie globalne, zmiana hasła,
      * usunięcie konta) — nie wolno ich robić na wspólnych kontach ról z `.env.local`.
      */

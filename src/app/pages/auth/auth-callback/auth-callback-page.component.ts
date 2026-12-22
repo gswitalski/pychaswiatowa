@@ -6,6 +6,10 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { PostAuthRedirectService } from '../../../core/services/post-auth-redirect.service';
 import { ProfileSettingsApiService } from '../../../core/services/profile-settings-api.service';
+import {
+    isEmailConfirmationCallback,
+    readAuthCallbackHashParams,
+} from '../../../core/utils/auth-callback.util';
 
 interface AuthCallbackState {
     isLoading: boolean;
@@ -37,27 +41,33 @@ export class AuthCallbackPageComponent implements OnInit {
     }
 
     private async processCallback(): Promise<void> {
-        const type = this.route.snapshot.queryParamMap.get('type');
-        if (type === 'email') {
-            await this.processEmailConfirmationCallback();
+        const queryType = this.route.snapshot.queryParamMap.get('type');
+        const hashParams = readAuthCallbackHashParams();
+        if (isEmailConfirmationCallback(queryType, hashParams)) {
+            await this.processEmailConfirmationCallback(hashParams);
             return;
         }
 
         await this.processOAuthCallback();
     }
 
-    private async processEmailConfirmationCallback(): Promise<void> {
+    private async processEmailConfirmationCallback(
+        hashParams: URLSearchParams,
+    ): Promise<void> {
         try {
-            const errorCode = this.route.snapshot.queryParamMap.get('error_code');
-            const errorDescription = this.route.snapshot.queryParamMap.get('error_description');
+            const query = this.route.snapshot.queryParamMap;
+            const errorCode = query.get('error_code') ?? hashParams.get('error_code');
+            const errorDescription =
+                query.get('error_description') ?? hashParams.get('error_description');
+            const error = query.get('error') ?? hashParams.get('error');
 
-            if (errorCode || errorDescription) {
+            if (errorCode || errorDescription || error) {
                 console.error('Auth callback error:', errorCode, errorDescription);
                 this.redirectToEmailConfirmationError();
                 return;
             }
 
-            const code = this.route.snapshot.queryParamMap.get('code');
+            const code = query.get('code');
             if (code) {
                 const result = await this.authService.exchangeCodeForSession(code);
 

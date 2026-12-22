@@ -29,8 +29,10 @@ E2E_SUPABASE_SERVICE_ROLE_KEY=
 ```
 
 Z kluczem `testData.createUser()` tworzy konta z dowolną rolą i usuwa je po teście; bez
-klucza rejestruje konto roli `user` (konto zostaje w lokalnej bazie). Narzędzia
-odmawiają pracy na adresie innym niż `localhost`/`127.0.0.1`.
+klucza rejestruje konto roli `user` i potwierdza je linkiem z Mailpit (`54334`; konto
+zostaje w lokalnej bazie). Narzędzia odmawiają pracy na adresie innym niż
+`localhost`/`127.0.0.1`. Lokalny Auth wymaga potwierdzenia e-mail
+(`enable_confirmations = true` w `supabase/config.toml`).
 
 Stan środowiska sprawdzisz: `powershell -NoProfile -File .cursor/hooks/preflight.ps1 -Stage e2e`.
 
@@ -60,6 +62,7 @@ e2e/
 ├── support/
 │   ├── env.ts                      # konta ról, adresy, ładowanie .env.local
 │   ├── api.ts                      # ApiClient (JWT roli), AdminClient (lokalny service_role), signUpUser
+│   ├── mailpit.ts                  # odczyt lokalnej skrzynki Mailpit (link aktywacyjny)
 │   ├── test-data.ts                # TestData: createRecipe, createUser + sprzątanie
 │   └── stubs.ts                    # stuby AI/Stripe/OAuth i strażnik wywołań zewnętrznych
 ├── setup/auth.setup.ts             # loguje user/premium/admin raz → e2e/.auth/*.json (w .gitignore)
@@ -101,7 +104,7 @@ test.describe('Flagi przepisu', () => {
 6. **Usługi zewnętrzne** stubuj przed akcją (`stubFunction`, `stubStripeCheckout`, `stubStripePortal`,
    `stubGoogleOAuthCancel` z `support/stubs.ts`). Niezastubowane wywołanie AI/Stripe/Google oblewa test.
    Skrypty stron trzecich (baner zgód Clickio, GTM) są blokowane automatycznie.
-7. **Błąd produktu:** nie dopasowuj testu. Zapisz `test.fixme('…')` z objawem (przykład w `auth/login.spec.ts`).
+7. **Błąd produktu:** nie dopasowuj testu. Zapisz `test.fixme('…')` z objawem.
 8. Wcięcie 4 spacje; tytuły testów po polsku; test niezależny od innych.
 
 ### Nowa funkcja lub zaległa historyjka

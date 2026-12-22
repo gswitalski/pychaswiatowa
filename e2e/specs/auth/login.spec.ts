@@ -83,7 +83,6 @@ test.describe('Dostęp do panelu administratora', () => {
     });
 
     test('rola user nie wchodzi do panelu i nie widzi pozycji Admin @PRD-5', async ({ userPage: page }) => {
-        // Najpierw zwykła strona: sesja jest wtedy już odtworzona (zob. test fixme niżej).
         await page.goto('/dashboard');
         await expect(new AppShell(page).userMenuButton).toBeVisible();
 
@@ -97,18 +96,13 @@ test.describe('Dostęp do panelu administratora', () => {
         await expect(shell.adminItem).toHaveCount(0);
     });
 
-    // Odkryte przez pilota E2E: bezpośrednie wejście zalogowanego `user` na /admin (zimne
-    // załadowanie strony) kończy na /login?returnUrl=%2Fadmin w układzie gościa, zamiast na
-    // /forbidden. Po wcześniejszym wejściu na inną stronę działa poprawnie. Do zbadania jako błąd;
-    // po naprawie zamień `test.fixme` na `test`.
-    test.fixme(
-        'rola user wchodząca bezpośrednio na /admin trafia na /forbidden @PRD-5',
-        async ({ userPage: page }) => {
-            await page.goto('/admin');
+    test('rola user wchodząca bezpośrednio na /admin trafia na /forbidden @PRD-5', async ({
+        userPage: page,
+    }) => {
+        await page.goto('/admin');
 
-            await expect(page).toHaveURL(/\/forbidden/);
-        },
-    );
+        await expect(page).toHaveURL(/\/forbidden/);
+    });
 
     test('rola admin wchodzi do panelu i widzi pozycję Admin @smoke @PRD-5', async ({ adminPage: page }) => {
         await page.goto('/admin');

@@ -16,6 +16,7 @@ import {
     AuthService,
     RESEND_COOLDOWN_SECONDS,
 } from '../../../core/services/auth.service';
+import { emailConfirmationCallbackUrl } from '../../../core/utils/auth-callback.util';
 
 interface VerifySentState {
     email: string | null;
@@ -80,7 +81,7 @@ export class RegisterVerifySentPageComponent implements OnInit {
         this.state.update((s) => ({ ...s, isResending: true, error: null }));
 
         try {
-            const callbackUrl = `${window.location.origin}/auth/callback`;
+            const callbackUrl = emailConfirmationCallbackUrl();
             const result = await this.authService.resendVerificationEmail(
                 email,
                 callbackUrl

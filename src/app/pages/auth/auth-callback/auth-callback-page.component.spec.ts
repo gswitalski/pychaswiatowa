@@ -53,6 +53,7 @@ describe('AuthCallbackPageComponent', () => {
 
     beforeEach(async () => {
         queryParams = {};
+        window.location.hash = '';
         router = { navigate: vi.fn(), navigateByUrl: vi.fn() };
         authService = {
             exchangeCodeForSession: vi.fn(),
@@ -159,5 +160,28 @@ describe('AuthCallbackPageComponent', () => {
 
         expect(authService.signOut).toHaveBeenCalledOnce();
         expect(router.navigate).toHaveBeenCalledWith(['/email-confirmed']);
+    });
+
+    it('powinien uznać hash type=signup za potwierdzenie e-maila', async () => {
+        window.location.hash = '#type=signup';
+        authService.getSession.mockResolvedValue({ data: { session: { access_token: 't' } } });
+        authService.signOut.mockResolvedValue(undefined);
+
+        await (component as unknown as CallbackComponentAccess).processCallback();
+
+        expect(authService.signOut).toHaveBeenCalledOnce();
+        expect(router.navigate).toHaveBeenCalledWith(['/email-confirmed']);
+        expect(profileSettingsApi.getProfileSettings).not.toHaveBeenCalled();
+    });
+
+    it('powinien skierować nieważny link z błędem w hashu na stronę błędu', async () => {
+        queryParams = { type: 'email' };
+        window.location.hash =
+            '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid';
+
+        await (component as unknown as CallbackComponentAccess).processCallback();
+
+        expect(router.navigate).toHaveBeenCalledWith(['/email-confirmation-invalid']);
+        expect(profileSettingsApi.getProfileSettings).not.toHaveBeenCalled();
     });
 });

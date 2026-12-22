@@ -135,7 +135,7 @@ brak `NIE_WYKONANO`; smoke ≤ 3 min; brak niestabilnych (flaky) testów w trzec
 
 | Ryzyko / znalezisko | Postępowanie |
 |---|---|
-| **Błąd produktu odkryty przez pilota:** zalogowany `user` wchodzący zimno (bezpośredni adres) na `/admin` ląduje na `/login?returnUrl=%2Fadmin` w układzie gościa zamiast na `/forbidden`; po wcześniejszym wejściu na inną stronę działa poprawnie | Test `fixme` w `auth/login.spec.ts` (`@PRD-5`); do zbadania jako bug (guard `adminRoleMatchGuard` i route matching) |
+| **Naprawione (PS-168):** zalogowany `user` wchodzący bezpośrednio na `/admin` trafia na `/forbidden` | Aktywny test w `auth/login.spec.ts` (`@PRD-5`) |
 | Niestabilność przy pełnym, równoległym przebiegu (Edge Functions „na zimno”, wiele workerów) | Dwa workery w CI, `retries: 2`; w razie flaków zmniejszyć `workers` lokalnie, rozgrzać funkcje w preflightcie |
 | Wylogowanie globalne unieważnia sesje wspólnych kont | Test wylogowania używa konta tymczasowego |
 | Rejestracja kont tymczasowych bez klucza `service_role` zostawia je w lokalnej bazie | Ustaw `E2E_SUPABASE_SERVICE_ROLE_KEY` w `.env.local` (usuwanie kont) |

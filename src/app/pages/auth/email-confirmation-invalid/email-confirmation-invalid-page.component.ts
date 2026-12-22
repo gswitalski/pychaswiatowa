@@ -22,6 +22,7 @@ import {
     AuthService,
     RESEND_COOLDOWN_SECONDS,
 } from '../../../core/services/auth.service';
+import { emailConfirmationCallbackUrl } from '../../../core/utils/auth-callback.util';
 
 interface EmailConfirmationInvalidState {
     isResending: boolean;
@@ -98,7 +99,7 @@ export class EmailConfirmationInvalidPageComponent {
         }));
 
         try {
-            const callbackUrl = `${window.location.origin}/auth/callback`;
+            const callbackUrl = emailConfirmationCallbackUrl();
             const result = await this.authService.resendVerificationEmail(
                 email,
                 callbackUrl
