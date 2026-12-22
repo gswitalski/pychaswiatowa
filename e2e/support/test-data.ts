@@ -86,6 +86,19 @@ export class TestData {
         return recipe;
     }
 
+    /** Rejestruje przepis utworzony przez interfejs do sprzątania po teście. */
+    async trackRecipe(id: number, role: Role = 'user', name = 'przepis E2E'): Promise<CreatedRecipe> {
+        const api = await this.api(role);
+        const recipe = { id, name };
+        this.cleanups.push(async () => {
+            const response = await api.request('DELETE', `recipes/${id}`);
+            if (response.status >= 300 && response.status !== 404) {
+                throw new Error(`DELETE recipes/${id} zwrócił ${response.status}`);
+            }
+        });
+        return recipe;
+    }
+
     /**
      * Tworzy tymczasowe konto (tylko lokalny Supabase).
      * - Z kluczem `E2E_SUPABASE_SERVICE_ROLE_KEY`: dowolna rola, konto usuwane po teście.

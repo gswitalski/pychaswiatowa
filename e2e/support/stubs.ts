@@ -158,10 +158,13 @@ export async function stubStripePortal(
  * z kodem błędu OAuth (ścieżka „anulowanie/błąd” z PRD). Dla ścieżki sukcesu użyj
  * konta z hasłem — nie symulujemy tokenów Google.
  */
-export async function stubGoogleOAuthCancel(page: Page): Promise<void> {
+export async function stubGoogleOAuthCancel(
+    page: Page,
+    errorCode: 'access_denied' | 'oauth_error' = 'access_denied',
+): Promise<void> {
     await page.route(OAUTH_AUTHORIZE, async (route) => {
         const target = new URL('/login', page.url() === 'about:blank' ? 'http://localhost:4200' : page.url());
-        target.searchParams.set('error', 'access_denied');
+        target.searchParams.set('error', errorCode);
         await route.fulfill({ status: 302, headers: { location: target.toString() } });
     });
 }
