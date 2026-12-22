@@ -14,6 +14,5 @@ export const adminRoleMatchGuard: CanMatchFn = () => {
         return true;
     }
 
-    router.navigate(['/forbidden']);
-    return false;
+    return router.createUrlTree(['/forbidden']);
 };
