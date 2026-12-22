@@ -6,10 +6,11 @@ import { RegisterPage } from '../../pages/register.page';
 
 test.describe('Rejestracja i logowanie użytkownika', () => {
     test.fixme(
-        'potwierdzenie wiadomości e-mail wymaga skrzynki testowej @PRD-1',
+        'potwierdzenie e-mail wymaga włączonych potwierdzeń Auth @PRD-1',
         async () => {
-            // Lokalny Auth ma enable_confirmations=false; brak bezpiecznego przejścia
-            // przez link z wiadomości bez integrowania testu z lokalnym SMTP.
+            // Lokalny SMTP działa, ale przy enable_confirmations=false rejestracja
+            // nie generuje wiadomości (54334/api/v1/messages zwraca 0). Nie wolno
+            // włączać potwierdzeń w supabase/config.toml tylko na potrzeby testu.
         },
     );
 
