@@ -4,7 +4,7 @@
 i na czym się zatrzymuje. Źródłem prawdy pozostają pliki w `.cursor/skills/`,
 `.cursor/agents/` i `.cursor/hooks/`. Ten dokument ich nie zastępuje.
 
-Stan na 2026-12-22: 22 skille, 10 subagentów, 10 skryptów hooków.
+Stan na 2026-12-22: 23 skille, 10 subagentów, 10 skryptów hooków.
 
 ## Jak uruchamiać
 
@@ -29,6 +29,7 @@ ustala `feature-stage.ps1` z artefaktów, nie z pamięci rozmowy.
 | Chcę… | Skill |
 |---|---|
 | Wziąć najwyższe zadanie z Jiry i dowieźć je na staging | `/next-task` |
+| Zdecydować, co budować dalej i czym się wyróżnić | `/feature-discovery [obszar lub cel]` |
 | Rozpisać nowy obszar na epik i historyjki w Jirze | `/ps-new-epic {obszar} [opis]` |
 | Zrealizować konkretną historyjkę `PS-{N}` (bez merge i push) | `/ps-new-feature PS-{N} [opis]` |
 | Naprawić błąd | `/ps-bugfix [opis bugu]` |
@@ -74,6 +75,29 @@ E2E (z wyjątkiem błędu z etykietą `e2e-test`). Review i retrospektywy.
 **Po akceptacji:** commit, merge `--no-ff` do `develop`, `git push` (hook
 pyta o zgodę), obserwacja `staging-deploy.yml`. Przy padniętym pipeline
 z kodu: do 3 napraw na `develop`.
+
+### `/feature-discovery [obszar lub cel]`
+
+**Kiedy:** nie wiadomo jeszcze, co budować: potrzebna lista funkcji na
+najbliższą przyszłość, oparta na problemach użytkowników i porównaniu z innymi
+portalami.
+
+**Parametry:** `[obszar lub cel]`, np. `planowanie posiłków`; bez parametru
+cały portal.
+
+**Przebieg:** rejestr pomysłów → pytania (runda 1) → stan aplikacji → przegląd
+w przeglądarce (lokalnie, bez zapisu danych, AI i płatności) → polskie i
+zagraniczne serwisy → Jira (odczyt) → pytania (runda 2: weryfikacja problemów
+i pomysłów) → ranking → raport.
+
+**Bramki:** dwie sesje pytań (runda 2 może mieć jedno doprecyzowanie). Lista
+nie powstaje przed Twoimi odpowiedziami z rundy 2.
+
+**Wynik:** `docs/results/feature-ideas/{YYYY-MM-DD}-{slug}.md` (8–12 pomysłów,
+1–2 wyróżniki, „czego nie robić”, komendy dla 5 najlepszych) i `register.md`.
+Przerwany raport (`w toku`) wznawiasz tym samym poleceniem.
+
+**Czego nie robi:** kodu, historyjek, zapisu w Jirze, commita, deployu.
 
 ### `/ps-new-epic {obszar} [opis]`
 
@@ -323,8 +347,9 @@ proces — tylko Ty.
 | `ps-code-reviewer` | Claude Sonnet 5.5 | tylko ręcznie | review API albo widoków |
 | `ps-analysis-reviewer` | jak czat | tylko ręcznie | review analizy epiku |
 
-`/ui-improvement`, `/guided-task`, `/clarify-first`, `/skill-builder` i
-`/ps-retrospective` działają w głównym agencie, bez tych subagentów.
+`/ui-improvement`, `/feature-discovery`, `/guided-task`, `/clarify-first`,
+`/skill-builder` i `/ps-retrospective` działają w głównym agencie, bez tych
+subagentów.
 `/skill-builder` może na Twoje życzenie przetestować wynik na ogólnym
 subagencie.
 
@@ -364,7 +389,8 @@ Porty lokalne: aplikacja `4200`, API `54331`, baza `54332`. Konta ról:
 
 ## Typowa kolejność
 
-1. Nowy obszar: `/ps-new-epic {obszar} [opis]` → opcjonalnie `/ps-epic-review {obszar}`.
+1. Nie wiesz, co dalej: `/feature-discovery`. Nowy obszar:
+   `/ps-new-epic {obszar} [opis]` → opcjonalnie `/ps-epic-review {obszar}`.
 2. Historyjka z tablicy: `/next-task`. Historyjka wskazana z palca:
    `/ps-new-feature PS-{N}`.
 3. Opcjonalnie: `/ps-code-review`, `/ps-retrospective PS-{N}`.
