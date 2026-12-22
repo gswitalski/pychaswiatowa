@@ -5,7 +5,7 @@ import {
     BrowserDynamicTestingModule,
     platformBrowserDynamicTesting,
 } from '@angular/platform-browser-dynamic/testing';
-import { Router } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../services/auth.service';
 import { AppRole } from '../../../../shared/contracts/types';
@@ -14,6 +14,8 @@ import { adminRoleMatchGuard } from './admin-role-match.guard';
 describe('adminRoleMatchGuard', () => {
     const appRoleMock = vi.fn<() => AppRole>();
     const navigateMock = vi.fn();
+    const forbiddenUrlTree = { toString: () => '/forbidden' } as UrlTree;
+    const createUrlTreeMock = vi.fn().mockReturnValue(forbiddenUrlTree);
 
     beforeAll(() => {
         TestBed.resetTestEnvironment();
@@ -25,6 +27,7 @@ describe('adminRoleMatchGuard', () => {
 
     beforeEach(async () => {
         vi.clearAllMocks();
+        createUrlTreeMock.mockReturnValue(forbiddenUrlTree);
 
         await TestBed.configureTestingModule({
             providers: [
@@ -38,6 +41,7 @@ describe('adminRoleMatchGuard', () => {
                     provide: Router,
                     useValue: {
                         navigate: navigateMock,
+                        createUrlTree: createUrlTreeMock,
                     } satisfies Partial<Router>,
                 },
             ],
@@ -53,16 +57,19 @@ describe('adminRoleMatchGuard', () => {
 
         expect(result).toBe(true);
         expect(navigateMock).not.toHaveBeenCalled();
+        expect(createUrlTreeMock).not.toHaveBeenCalled();
     });
 
-    it('powinien przekierować na /forbidden dla roli innej niż admin', () => {
+    it('dla roli user zwraca UrlTree /forbidden (nie false)', () => {
         appRoleMock.mockReturnValue('user');
 
         const result = TestBed.runInInjectionContext(() =>
             adminRoleMatchGuard({} as never, [] as never)
         );
 
-        expect(result).toBe(false);
-        expect(navigateMock).toHaveBeenCalledWith(['/forbidden']);
+        expect(result).not.toBe(false);
+        expect(result).toBe(forbiddenUrlTree);
+        expect(createUrlTreeMock).toHaveBeenCalledWith(['/forbidden']);
+        expect(navigateMock).not.toHaveBeenCalled();
     });
 });
