@@ -16,6 +16,11 @@ export interface CreatedRecipe {
     name: string;
 }
 
+export interface CreatedCollection {
+    id: number;
+    name: string;
+}
+
 export interface TemporaryUser {
     id: string;
     email: string;
@@ -97,6 +102,70 @@ export class TestData {
             }
         });
         return recipe;
+    }
+
+    /** Rejestruje kolekcję utworzoną przez interfejs do sprzątania po teście. */
+    async trackCollectionByName(
+        name: string,
+        role: Role = 'user',
+    ): Promise<CreatedCollection> {
+        const api = await this.api(role);
+        const response = await api.request<Array<{ id: number; name: string }>>(
+            'GET',
+            'collections',
+        );
+        const collection = response.body.find((item) => item.name === name);
+        if (response.status !== 200 || !collection) {
+            throw new Error(`Nie znaleziono kolekcji testowej "${name}".`);
+        }
+
+        this.cleanups.push(async () => {
+            const cleanupResponse = await api.request('DELETE', `collections/${collection.id}`);
+            if (cleanupResponse.status >= 300 && cleanupResponse.status !== 404) {
+                throw new Error(`DELETE collections/${collection.id} zwrócił ${cleanupResponse.status}`);
+            }
+        });
+        return collection;
+    }
+
+    /** Rejestruje przepis w planie, aby sprzątanie zadziałało także po nieudanej asercji. */
+    async trackRecipeInPlan(id: number, role: Role = 'user'): Promise<void> {
+        const api = await this.api(role);
+        this.cleanups.push(async () => {
+            const response = await api.request('DELETE', `plan/recipes/${id}`);
+            if (response.status >= 300 && response.status !== 404) {
+                throw new Error(`DELETE plan/recipes/${id} zwrócił ${response.status}`);
+            }
+        });
+    }
+
+    /** Rejestruje ręczną pozycję zakupową utworzoną przez interfejs. */
+    async trackManualShoppingItemByText(
+        text: string,
+        role: Role = 'user',
+    ): Promise<void> {
+        const api = await this.api(role);
+        const response = await api.request<{
+            data: Array<{ id: number; kind: string; text?: string }>;
+        }>('GET', 'shopping-list');
+        const item = response.body.data.find(
+            (entry) => entry.kind === 'MANUAL' && entry.text === text,
+        );
+        if (response.status !== 200 || !item) {
+            throw new Error(`Nie znaleziono ręcznej pozycji zakupowej "${text}".`);
+        }
+
+        this.cleanups.push(async () => {
+            const cleanupResponse = await api.request(
+                'DELETE',
+                `shopping-list/items/${item.id}`,
+            );
+            if (cleanupResponse.status >= 300 && cleanupResponse.status !== 404) {
+                throw new Error(
+                    `DELETE shopping-list/items/${item.id} zwrócił ${cleanupResponse.status}`,
+                );
+            }
+        });
     }
 
     /**

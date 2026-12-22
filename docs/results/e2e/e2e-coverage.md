@@ -22,7 +22,7 @@ nie są jedną historyjką.
 | PRD-1 | auth | Rejestracja, potwierdzenie e-mail, logowanie (zgoda marketingowa) | P0 | pokryte | e2e/specs/auth/register-confirm-login.spec.ts |
 | PRD-2 | auth | Google OAuth: anulowanie i błąd (`/login?error=…`); sukces tylko ręcznie | P0 | pokryte | e2e/specs/auth/google-oauth-cancel-error.spec.ts |
 | PRD-3 | recipes | Cykl życia przepisu: tworzenie, lista, szczegóły, edycja, usuwanie | P0 | pokryte | e2e/specs/recipes/recipe-lifecycle.spec.ts |
-| PRD-4 | collections | Kolekcje, plan i lista zakupów (podstawowe przepływy) | P1 | brak | — |
+| PRD-4 | collections | Kolekcje, plan i lista zakupów (podstawowe przepływy) | P1 | pokryte | e2e/specs/collections/collections-plan-shopping-flows.spec.ts |
 | PRD-5 | admin | Admin: lista użytkowników, zmiana roli, odmowa dostępu dla `user` | P0 | pokryte | e2e/specs/admin/admin-users-roles.spec.ts, e2e/specs/auth/login.spec.ts |
 | PRD-6 | ai | Feature gating AI: `user` w limicie próbnych kredytów, brak zdjęcia AI | P0 | pokryte | e2e/specs/ai/ai-feature-gating.spec.ts |
 | PRD-7 | ai | Kredyty AI: wskaźnik, wyczerpanie puli (dialog, `402`), admin bez limitu | P0 | pokryte | e2e/specs/ai/ai-credits.spec.ts |
