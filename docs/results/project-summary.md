@@ -10,6 +10,7 @@ Szczegóły funkcji są w historyjkach i planach (`docs/results/new-features/use
 | `docs/results/project-reference.md` | Tabele, widoki, RPC, enumy, Edge Functions, trasy, guardy, migracje | **Generowany z kodu** (`.cursor/hooks/generate-reference.ps1`) |
 | `docs/results/project-prd.md` | PRD, historyjki początkowe, dostarczone funkcje, backlog, plan testów | Stabilny, zmieniany świadomie |
 | `docs/results/e2e/e2e-strategy.md`, `docs/results/e2e/e2e-coverage.md` | Strategia i plan wdrożenia testów E2E; rejestr pokrycia z priorytetami | Strategia ręcznie; rejestr przez `.cursor/hooks/e2e-coverage.ps1 -Update` |
+| `docs/skills-guide.md` | Ściąga: skille, subagenci, hooki — wywołanie, parametry, przypadki użycia | Ręcznie, przy zmianie procesu w `.cursor/` |
 | `docs/archive/project-summary-2026-11-13.md` | Pełne summary sprzed rozdzielenia | Archiwum, nie aktualizować |
 
 Status: `zakończone` = brak zgłoszonych braków weryfikacji (statusy przeniesiono z dawnego
