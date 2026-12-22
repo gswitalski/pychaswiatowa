@@ -34,8 +34,9 @@ kończy.
 5. Reviewerzy (`ps-code-reviewer`, `ps-analysis-reviewer`) i retrospektywa nie
    należą do procesu. Testy jednostkowe: Vitest i `deno test`. Nie pisz ani nie
    uruchamiaj Playwright (`e2e/**`); testy E2E użytkownik zleca osobno
-   (`/ps-e2e PS-{N}`, `/ps-e2e-backlog`). Zmieniony ekran i tak przechodzisz w
-   przeglądarce (`ps-feature-conventions`).
+   (`/ps-e2e PS-{N}`, `/ps-e2e-backlog`). Wyjątki: bug z etykietą `e2e-test`
+   (etap 3) i zdejmowanie `test.fixme` z kluczem buga (`ps-bugfix`, zasada 1).
+   Zmieniony ekran i tak przechodzisz w przeglądarce (`ps-feature-conventions`).
 6. Jira służy do **odczytu**; jedyna dozwolona zmiana to przejście zadania na
    „W toku” (etap 2). Pozostałe statusy zmienia użytkownik.
 
@@ -56,7 +57,7 @@ kończy.
      (status „Do zrobienia” po **id**: zapytanie po nazwie zwraca w tym projekcie
      błąd walidacji, zob. „Jira” w `ps-feature-conventions`; kolejność rankingu
      tablicy 35; najwyższe zadanie jest pierwsze). Pobierz
-     pola: klucz, typ, tytuł, opis, komentarze.
+     pola: klucz, typ, tytuł, opis, komentarze, etykiety.
    - Pusta kolumna: napisz to jednym zdaniem i zakończ.
    - Weź pierwsze zadanie, którego typ to **historyjka** (`Story`,
      `Historyjka`, `User Story`) albo **bug** (`Bug`, `Błąd`). Inne typy
@@ -92,6 +93,13 @@ kończy.
      pominięcie przy jednoznacznym buggie), zlecenie `ps-bugfix-api` /
      `ps-bugfix-view`, bez historyjki, planów i `feature-stage.ps1`. Wąska
      weryfikacja z `ps-bugfix` jest zastąpiona pełną z etapu 4.
+   - **Bug z etykietą `e2e-test`** (wadliwy test, z `/ps-e2e-triage`): zamiast
+     `ps-bugfix` uruchom `preflight.ps1 -Stage e2e`, potem `ps-e2e-implementer`
+     (`ps-e2e`, sekcja „Naprawa istniejącego testu”) z kluczem i opisem ticketu.
+     Zmiany tylko w `e2e/**`. Etapy 4 i 5 zastępuje: `npm run test:e2e:typecheck`
+     i padające dotąd specy (`PASS` z hooka `verify-e2e` wystarcza); bez testów
+     jednostkowych i przeglądarki. Gdy subagent uzna, że winna jest aplikacja:
+     zatrzymaj się i zapytaj.
 4. **Pełna weryfikacja (historyjka i bug).** Uruchom, nie powtarzając tego, co
    hook `subagentStop` już zakończył `PASS` dla bieżącego stanu kodu:
    - `npm run test:run` (Vitest, całość),

@@ -61,6 +61,14 @@ Przeczytaj `ps-feature-conventions` (sekcja „Testy E2E”) i `.cursor/rules/pl
 5. `powershell -NoProfile -File .cursor/hooks/e2e-coverage.ps1 -Update` i zakończ
    raportem z `ps-e2e-implementer`.
 
+## Naprawa istniejącego testu
+Zlecenie z ticketu `e2e-test` (`next-task`, `ps-bugfix`). Zamiast kroków 1–2
+powyżej: przeczytaj opis ticketu (linie `E2E-ID:`, przyczyna, oczekiwane
+zachowanie), wskazane specy i page objecty. Popraw przyczynę w `e2e/**` bez
+osłabiania asercji i bez `test.fixme`. Kroki 3–5 obowiązują dla zmienionych
+testów. Gdy aplikacja jednak łamie wymaganie, nic nie dopasowuj i zgłoś to w
+raporcie.
+
 ## Limity
 Jeden spec na historyjkę (kilka `describe` dozwolone), ≤ ~250 linii; większy
 zakres podziel na pliki w tym samym katalogu. Bez przepisywania historyjki w

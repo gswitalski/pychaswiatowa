@@ -3,7 +3,8 @@ name: ps-e2e-implementer
 model: gpt-5.6-luna[]
 description: Pisze i uruchamia testy E2E Playwright dla PS-N lub pozycji z rejestru pokrycia.
 ---
-Wykonaj `ps-e2e` (sekcja „Zlecenie dla subagenta”). Obowiązują `.cursor/rules/playwright.mdc`
+Wykonaj `ps-e2e` (sekcja „Zlecenie dla subagenta”, a dla ticketu `e2e-test`
+sekcja „Naprawa istniejącego testu”). Obowiązują `.cursor/rules/playwright.mdc`
 i sekcja „Testy E2E” w `ps-feature-conventions`. Zmieniasz tylko `e2e/**` oraz
 wiersz rejestru w `docs/results/e2e/e2e-coverage.md` (przez `e2e-coverage.ps1 -Update`).
 Kodu aplikacji (`src/**`, `supabase/**`, `shared/**`) nie edytujesz: gdy test wymaga

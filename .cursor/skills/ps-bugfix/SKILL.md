@@ -16,6 +16,12 @@ subagentów → krótki raport**. Priorytet to niskie zużycie tokenów.
    Playwright (`e2e/**`); gdy bug dotyczy ekranu z istniejącym testem E2E
    (`rg "@PS-" e2e/specs`), uruchom tylko ten spec po naprawie, jeśli środowisko
    przejdzie `preflight.ps1 -Stage e2e`, i zapisz wynik (inaczej `NIE_WYKONANO`).
+   **Wyjątek — bug z `/ps-e2e-triage`:** gdy `rg "PS-{N}" e2e/specs` znajdzie
+   `e2e-bug:` z kluczem naprawianego buga, po naprawie sam przywróć `test(`
+   (usuń marker i `test.fixme`), uruchom ten spec, potem
+   `e2e-coverage.ps1 -Update`. Środowisko niegotowe: marker zostaw i zapisz
+   `WYMAGA_WERYFIKACJI`. Bug z etykietą `e2e-test` to błąd testu: zamiast etapów
+   niżej zleć go `ps-e2e-implementer` (`ps-e2e`, „Naprawa istniejącego testu”).
 2. Koszt: czytaj przez `rg` i fragmenty plików (`Read` z `offset`/`limit`), nie
    całe pliki ani dokumenty (`project-prd.md`, historyjki, `project-reference.md`
    tylko przez `rg` po trasie lub nazwie funkcji). Diagnoza najpierw z kodu.

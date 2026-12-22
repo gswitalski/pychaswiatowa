@@ -75,6 +75,11 @@ pozycji z rejestru.
 **Bugfix.** `ps-bugfix` nie pisze E2E, ale gdy bug dotyczy ekranu z istniejącym testem (`@PS-N`),
 uruchamia ten spec po naprawie (jeśli środowisko przechodzi preflight).
 
+**Triaż błędów.** `/ps-e2e-triage [zakres | raport | ci]` → lista błędów (`e2e-failures.ps1`) →
+`ps-e2e-analyst` (test czy kod) → akceptacja → `Błąd` w Jirze lub komentarz; `test.fixme` z
+`e2e-bug: PS-N` dla błędów kodu. Błędy testów (`e2e-test`) `next-task` kieruje do
+`ps-e2e-implementer`.
+
 **Review.** `ps-code-review` ocenia pliki `e2e/**` w diffie według tych zasad; nie wymaga E2E.
 
 **CI.** PR do `develop` → `@smoke`; noc i ręcznie → pełny zestaw. Raport HTML i `test-results`

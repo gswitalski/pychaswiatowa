@@ -34,7 +34,8 @@ Nie ustalaj etapu ręcznym przeglądem plików.
 - Testy automatyczne w procesie historyjki to Vitest (Angular) i `deno test`
   (Edge Functions). Testy E2E (Playwright, `e2e/**`) są osobnym, opcjonalnym
   artefaktem: piszą je tylko `/ps-e2e` i `/ps-e2e-backlog` (agent `ps-e2e-implementer`),
-  nigdy implementery, bugfixy ani `next-task` (zob. „Testy E2E”).
+  nigdy implementery, bugfixy ani `next-task` (zob. „Testy E2E”). Wyjątki wynikają z
+  `/ps-e2e-triage`: naprawa testu z ticketu `e2e-test` i zdejmowanie `test.fixme`.
 - Zmieniony ekran sprawdzasz osobno w przeglądarce (sekcja niżej). To nie jest
   test E2E i nie zastępuje Vitest.
 
@@ -60,6 +61,10 @@ przewodnik pisania: `e2e/README.md`.
   `supabase functions serve`, Chromium Playwright, trzy konta w `.env.local`).
 - **Rejestr:** po zapisaniu testu `e2e-coverage.ps1 -Update` ustawia status
   wiersza; ręcznie zmieniasz tylko `Priorytet`, `ręcznie` i `nie dotyczy`.
+- **Triaż błędów:** `/ps-e2e-triage` (agent `ps-e2e-analyst`) rozstrzyga, czy winny
+  jest test, czy kod. Tickety mają typ `Błąd` i etykietę `e2e-triage`, błędy testów
+  dodatkowo `e2e-test`. Test z błędem kodu dostaje `test.fixme` z komentarzem
+  `// e2e-bug: PS-{N} — …`, usuwanym przy naprawie tego buga.
 
 ## Weryfikacja w przeglądarce
 Przejście zmienionego ekranu narzędziem `cursor-ide-browser`. Hook
@@ -147,7 +152,7 @@ rund pytań) albo `Zatrzymaj się` (nic nie zapisuj w Jirze).
 - Klucz `PS-{N}` nadaje Jira przy tworzeniu zadania. Historyjka z epiku dostaje
   go dopiero po zapisie w Jirze.
 - Zapis w Jirze wolno wykonać tylko po akceptacji użytkownika (bramka epiku,
-  zmiana statusu na „W toku” w `next-task`).
+  bramka `ps-e2e-triage`, zmiana statusu na „W toku” w `next-task`).
 
 ## Poprawki UI
 Skill `ui-improvement` (tylko frontend) zapisuje plan w

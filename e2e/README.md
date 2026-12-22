@@ -160,10 +160,32 @@ stan pokrycia. Pyta o kolejną pozycję tylko wtedy, gdy zleciłeś kilka, a pop
 `FAIL` albo `NIE_WYKONANO`. Historyjki sprzed wdrożenia E2E nie mają sekcji „Scenariusze E2E”:
 scenariusze są wtedy wybierane z GWT i zapisywane jako założenia w raporcie (plany nie są edytowane).
 
+### `/ps-e2e-triage`: błędy testów → tickety w Jirze
+
+```
+/ps-e2e-triage                  # uruchom pełny zestaw i przeanalizuj
+/ps-e2e-triage smoke            # także: auth, recipes, PS-95
+/ps-e2e-triage raport           # gotowy test-results/results.json
+/ps-e2e-triage ci               # ostatni nieudany przebieg e2e.yml (albo: ci 50854480865)
+```
+
+1. Skill pobiera raport i wyciąga błędy (`.cursor/hooks/e2e-failures.ps1`; kopia raportu i
+   artefaktów trafia do `test-results/triage/`).
+2. Subagent `ps-e2e-analyst` uruchamia padające testy ponownie i ustala, czy winny jest test,
+   czy kod (także: flaky, środowisko, nieaktualne, niepewne).
+3. Skill szuka otwartych ticketów i pokazuje listę do akceptacji. Bez niej nic nie zapisuje.
+4. Powstaje jeden `Błąd` na przyczynę (etykieta `e2e-triage`, dla błędu testu także `e2e-test`)
+   albo komentarz w istniejącym. Flaky i błędy środowiska zostają tylko w raporcie.
+5. Test z błędem kodu dostaje `test.fixme` z komentarzem `// e2e-bug: PS-N`; `ps-bugfix` i
+   `next-task` zdejmują go przy naprawie. Zmiany commitujesz sam.
+
+Raport z CI wymaga zalogowanego `gh`; artefakty są przechowywane 14 dni.
+
 ### Polecane rytmy pracy
 - **Nowa funkcja:** `ps-new-feature` → po bramce 3 podpowie `/ps-e2e PS-N`.
 - **Nadrabianie zaległości:** `/ps-e2e-backlog P0 3`, potem P1, potem P2.
 - **Bugfix:** `ps-bugfix` może sam uruchomić spec pokrywający dany obszar.
+- **Czerwony przebieg w CI:** `/ps-e2e-triage ci`.
 
 ### Przydatne komendy
 ```powershell
