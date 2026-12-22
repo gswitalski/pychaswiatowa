@@ -1,0 +1,71 @@
+<main class="cooking-mode" aria-labelledby="cooking-title">
+    @if (isLoading()) {
+        <div class="state" role="status">
+            <mat-spinner diameter="48"></mat-spinner>
+            <p>Ładowanie przepisu...</p>
+        </div>
+    } @else if (error()) {
+        <div class="state error-state" role="alert">
+            <mat-icon aria-hidden="true">error_outline</mat-icon>
+            <h1>Nie można uruchomić trybu „Gotuj”</h1>
+            <p>{{ error()!.message }}</p>
+            @if (isExplore() && !isAuthenticated() && error()!.status === 404) {
+                <div class="error-actions">
+                    <button mat-flat-button type="button" (click)="onLogin()">Zaloguj się</button>
+                    <button mat-stroked-button type="button" (click)="onRegister()">Zarejestruj się</button>
+                </div>
+            } @else {
+                <button mat-stroked-button type="button" (click)="exit()">Wróć do przepisu</button>
+            }
+        </div>
+    } @else if (!hasItems()) {
+        <div class="state" role="status">
+            <mat-icon aria-hidden="true">restaurant</mat-icon>
+            <h1>Brak kroków do gotowania</h1>
+            <button mat-flat-button type="button" (click)="exit()">Wróć do przepisu</button>
+        </div>
+    } @else {
+        <header class="cooking-header">
+            <div>
+                <p class="eyebrow">Gotuj</p>
+                <h1 id="cooking-title">{{ recipe()!.name }}</h1>
+                @if (recipe()!.active_variant_count >= 2 && recipe()!.variant_name) {
+                    <p class="variant">{{ recipe()!.variant_name }}</p>
+                }
+            </div>
+            <button mat-stroked-button type="button" (click)="exit()">Wyjdź do przepisu</button>
+        </header>
+
+        <section class="step" aria-live="polite">
+            @if (currentSection()) {
+                <p class="section-name">{{ currentSection() }}</p>
+            }
+            <p class="step-count" aria-current="step">{{ currentNumber() }} / {{ totalItems() }}</p>
+            <p class="step-text" tabindex="-1">{{ currentItem() }}</p>
+        </section>
+
+        @if (hasTips()) {
+            <details class="tips" [open]="tipsExpanded()" (toggle)="onTipsToggle($event)">
+                <summary>Wskazówki</summary>
+                <ul>
+                    @for (tip of recipe()!.tips; track $index) {
+                        @if (tip.type === 'item') {
+                            <li>{{ tip.content }}</li>
+                        }
+                    }
+                </ul>
+            </details>
+        }
+
+        <nav class="step-actions" aria-label="Nawigacja kroków">
+            <button mat-stroked-button type="button" [disabled]="isFirst()" (click)="goBack()">
+                <mat-icon>arrow_back</mat-icon>
+                Wstecz
+            </button>
+            <button mat-flat-button type="button" [disabled]="isLast()" (click)="goNext()">
+                Dalej
+                <mat-icon>arrow_forward</mat-icon>
+            </button>
+        </nav>
+    }
+</main>

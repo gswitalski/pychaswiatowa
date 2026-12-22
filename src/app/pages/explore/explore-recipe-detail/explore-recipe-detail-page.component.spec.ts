@@ -111,4 +111,46 @@ describe('ExploreRecipeDetailPageComponent — tytuł karty', () => {
         expect(test.setRecipeTitle).toHaveBeenCalledWith('   ');
         expect(test.setBrandTitle).toHaveBeenCalled();
     });
+
+    it('onCook przechodzi do trybu explore z bieżącym wariantem', () => {
+        const navigateByUrl = vi.fn();
+        TestBed.configureTestingModule({
+            imports: [ExploreRecipeDetailPageComponent],
+            providers: [
+                {
+                    provide: ActivatedRoute,
+                    useValue: {
+                        snapshot: {
+                            queryParams: { variant: '9' },
+                            queryParamMap: { get: () => '9' },
+                            paramMap: { get: () => null },
+                        },
+                        paramMap: new Subject(),
+                        queryParamMap: new Subject(),
+                    },
+                },
+                { provide: Router, useValue: { createUrlTree: vi.fn(), navigateByUrl } },
+                { provide: ExploreRecipesService, useValue: { getExploreRecipeById: vi.fn() } },
+                { provide: RecipesService, useValue: { deleteRecipe: vi.fn() } },
+                { provide: SupabaseService, useValue: { auth: { getSession: vi.fn() } } },
+                { provide: MyPlanService, useValue: { planChanges: new Subject() } },
+                { provide: SlugService, useValue: { slugify: () => 'zurek' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
+            ],
+        });
+        const component = TestBed.createComponent(ExploreRecipeDetailPageComponent).componentInstance;
+        component.state.set({
+            recipe: { ...recipe('Żurek'), steps: [{ type: 'item', content: 'Wymieszaj' }] },
+            isLoading: false,
+            error: null,
+        });
+
+        component.onCook();
+
+        expect(navigateByUrl).toHaveBeenCalledWith('/explore/recipes/1-zurek/cooking?variant=9', {
+            state: { cookingOrigin: true },
+        });
+    });
 });

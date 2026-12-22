@@ -12,7 +12,14 @@ import { sanitizeNextUrl } from './core/utils/post-auth-redirect.util';
 import {
     exploreRecipeIdSlugMatcher,
     exploreRecipeIdOnlyMatcher,
+    exploreRecipeCookingMatcher,
+    recipeCookingMatcher,
 } from './core/routing/recipe-url.matchers';
+
+const cookingComponent = () =>
+    import('./pages/recipes/cooking-mode/cooking-mode-page.component').then(
+        (m) => m.CookingModePageComponent,
+    );
 
 function checkoutLoginRedirect(queryParams: Record<string, unknown>): string {
     const checkoutQuery = new URLSearchParams();
@@ -34,6 +41,25 @@ function checkoutLoginRedirect(queryParams: Record<string, unknown>): string {
 }
 
 export const routes: Routes = [
+    {
+        matcher: recipeCookingMatcher,
+        canMatch: [authenticatedMatchGuard],
+        loadComponent: cookingComponent,
+        data: { cookingContext: 'private' },
+    },
+    {
+        matcher: recipeCookingMatcher,
+        canMatch: [guestOnlyMatchGuard],
+        loadComponent: () =>
+            import('./pages/recipes/cooking-mode/cooking-guest-redirect-page.component').then(
+                (m) => m.CookingGuestRedirectPageComponent,
+            ),
+    },
+    {
+        matcher: exploreRecipeCookingMatcher,
+        loadComponent: cookingComponent,
+        data: { cookingContext: 'explore' },
+    },
     // Grupa tras dla zalogowanych użytkowników - publiczne widoki w MainLayout (App Shell)
     {
         path: '',

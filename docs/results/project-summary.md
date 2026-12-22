@@ -89,3 +89,4 @@ powtórzyć `revoke`.
 | PS-161 | Etykieta wariantu z Opisu AI i dopisek diety wysokiego ryzyka | zakończone | kopia wariantu i widok gościa nieklikane w przeglądarce |
 | PS-166 | Źródła potraw przy pozycji listy zakupów (najechanie, stuknięcie, link do przepisu) | zakończone | niedostępny przepis nie był na liście testowej |
 | PS-67 | Zarządzanie subskrypcją Premium (status, anulowanie, wznowienie, portal, grace, maile) | zaimplementowane, niezweryfikowane | konfiguracja Stripe Customer Portal, webhooków i Resend; scenariusz live anulowania i BLIK |
+| PS-171 | Wejście „Gotuj” i nawigacja kroków | zakończone | konto administratora i wyłączenie zgody Clickio nieklikane osobno w przeglądarce |
