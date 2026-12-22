@@ -454,6 +454,17 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
         this.router.navigate(['/explore']);
     }
 
+    onCook(): void {
+        const recipe = this.recipe();
+        if (!recipe?.id || !recipe.steps.some((step) => step.type === 'item')) return;
+        const slug = this.slugService.slugify(recipe.name ?? 'przepis');
+        const variant = this.route.snapshot.queryParamMap.get('variant');
+        void this.router.navigateByUrl(
+            `/explore/recipes/${recipe.id}-${slug}/cooking${variant ? `?variant=${variant}` : ''}`,
+            { state: { cookingOrigin: true } },
+        );
+    }
+
     onFlagsChange(flags: RecipeFlagsDto): void {
         this.state.update((state) => ({
             ...state,

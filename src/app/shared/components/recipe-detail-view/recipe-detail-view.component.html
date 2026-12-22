@@ -312,6 +312,23 @@
                             </span>
                         </section>
                     }
+                    <div class="cooking-actions">
+                        <button
+                            mat-flat-button
+                            color="primary"
+                            type="button"
+                            [disabled]="!hasCookingSteps()"
+                            (click)="cook.emit()"
+                        >
+                            <mat-icon>restaurant</mat-icon>
+                            Gotuj
+                        </button>
+                        @if (!hasCookingSteps()) {
+                            <p class="cooking-unavailable" role="status">
+                                Brak kroków do gotowania.
+                            </p>
+                        }
+                    </div>
                 </div>
 
                 <pych-recipe-image

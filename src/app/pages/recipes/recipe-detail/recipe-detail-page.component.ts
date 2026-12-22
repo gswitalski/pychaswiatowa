@@ -454,6 +454,16 @@ export class RecipeDetailPageComponent implements OnInit {
         }
     }
 
+    onCook(): void {
+        const recipe = this.recipe();
+        if (!recipe?.id || !recipe.steps.some((step) => step.type === 'item')) return;
+        const slug = this.slugService.slugify(recipe.name ?? 'przepis');
+        this.router.navigateByUrl(
+            `/recipes/${recipe.id}-${slug}/cooking${this.route.snapshot.queryParamMap.get('variant') ? `?variant=${this.route.snapshot.queryParamMap.get('variant')}` : ''}`,
+            { state: { cookingOrigin: true } },
+        );
+    }
+
     onFlagsChange(flags: RecipeFlagsDto): void {
         this.state.update((state) => ({
             ...state,

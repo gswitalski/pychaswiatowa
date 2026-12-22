@@ -284,4 +284,46 @@ describe('RecipeDetailViewComponent — przełącznik wariantów', () => {
         expect(container.querySelector('.recipe-title')?.textContent).toContain(current.name);
         expect(container.querySelector('pych-page-header')).toBeTruthy();
     });
+
+    it('pokazuje aktywny przycisk Gotuj dla przepisu z krokami', async () => {
+        const { container } = await setup(recipe({
+            steps: [{ type: 'item', content: 'Wymieszaj' }],
+        }));
+        const button = Array.from(container.querySelectorAll('button')).find(
+            (element) => element.textContent?.includes('Gotuj'),
+        );
+
+        expect(button).toBeTruthy();
+        expect(button?.hasAttribute('disabled')).toBe(false);
+    });
+
+    it('pokazuje komunikat i wyłącza Gotuj bez kroków item', async () => {
+        const { container } = await setup(recipe({
+            steps: [{ type: 'header', content: 'Sekcja' }],
+        }));
+        const button = Array.from(container.querySelectorAll('button')).find(
+            (element) => element.textContent?.includes('Gotuj'),
+        );
+
+        expect(button?.hasAttribute('disabled')).toBe(true);
+        expect(container.textContent).toContain('Brak kroków do gotowania');
+    });
+
+    it('umieszcza Gotuj w nagłówku, nie nad Składnikami, i wyłącza bez kroków item', async () => {
+        const { container } = await setup(recipe({
+            steps: [{ type: 'header', content: 'Sekcja' }],
+            ingredients: [{ type: 'item', content: 'Ziemniaki' }],
+        }));
+        const button = Array.from(container.querySelectorAll('button')).find(
+            (element) => element.textContent?.includes('Gotuj'),
+        );
+        const header = container.querySelector('.recipe-header-section');
+        const detailsColumn = container.querySelector('.recipe-details__column');
+
+        expect(button).toBeTruthy();
+        expect(header?.contains(button!)).toBe(true);
+        expect(detailsColumn?.contains(button!)).toBe(false);
+        expect(detailsColumn?.textContent).toContain('Składniki');
+        expect(button?.hasAttribute('disabled')).toBe(true);
+    });
 });

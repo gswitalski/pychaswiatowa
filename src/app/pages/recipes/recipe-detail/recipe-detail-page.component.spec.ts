@@ -170,4 +170,45 @@ describe('RecipeDetailPageComponent — ochrona przed spóźnioną odpowiedzią'
         expect(setBrandTitle).toHaveBeenCalled();
         expect(BRAND_TITLE).toBe('PychaŚwiatowa');
     });
+
+    it('onCook przechodzi do trybu z bieżącym wariantem', () => {
+        const navigateByUrl = vi.fn();
+        TestBed.configureTestingModule({
+            imports: [RecipeDetailPageComponent],
+            providers: [
+                {
+                    provide: ActivatedRoute,
+                    useValue: {
+                        snapshot: {
+                            queryParams: { variant: '9' },
+                            queryParamMap: { get: () => '9' },
+                            paramMap: { get: () => null },
+                        },
+                        paramMap: new Subject(),
+                        queryParamMap: new Subject(),
+                    },
+                },
+                { provide: Router, useValue: { createUrlTree: vi.fn(), navigateByUrl } },
+                { provide: RecipesService, useValue: { getRecipeById: vi.fn() } },
+                { provide: SupabaseService, useValue: { auth: { getSession: vi.fn() } } },
+                { provide: MyPlanService, useValue: { planChanges: new Subject() } },
+                { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
+            ],
+        });
+        const component = TestBed.createComponent(RecipeDetailPageComponent).componentInstance;
+        component.state.set({
+            recipe: { ...recipe(1), steps: [{ type: 'item', content: 'Wymieszaj' }] },
+            isLoading: false,
+            error: null,
+        });
+
+        component.onCook();
+
+        expect(navigateByUrl).toHaveBeenCalledWith('/recipes/1-zupa/cooking?variant=9', {
+            state: { cookingOrigin: true },
+        });
+    });
 });

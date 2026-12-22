@@ -1,5 +1,46 @@
 import { UrlSegment, UrlMatchResult } from '@angular/router';
 
+function cookingMatcher(
+    segments: UrlSegment[],
+    prefix: string,
+): UrlMatchResult | null {
+    const expectedLength = prefix === 'recipes' ? 3 : 4;
+    if (segments.length !== expectedLength || segments[0].path !== prefix) {
+        return null;
+    }
+
+    const recipeSegmentIndex = prefix === 'recipes' ? 1 : 2;
+    const cookingSegmentIndex = prefix === 'recipes' ? 2 : 3;
+    if (
+        prefix === 'explore' &&
+        segments[1].path !== 'recipes'
+    ) {
+        return null;
+    }
+
+    const recipeSegment = segments[recipeSegmentIndex].path;
+    const match = recipeSegment.match(/^(\d+)(?:-(.+))?$/);
+    if (!match || Number(match[1]) <= 0 || segments[cookingSegmentIndex].path !== 'cooking') {
+        return null;
+    }
+
+    return {
+        consumed: segments,
+        posParams: {
+            id: new UrlSegment(match[1], {}),
+            ...(match[2] ? { slug: new UrlSegment(match[2], {}) } : {}),
+        },
+    };
+}
+
+export function recipeCookingMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+    return cookingMatcher(segments, 'recipes');
+}
+
+export function exploreRecipeCookingMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+    return cookingMatcher(segments, 'explore');
+}
+
 /**
  * UrlMatcher dla kanonicznych URL-i przepisów explore w formacie explore/recipes/:id-:slug
  *

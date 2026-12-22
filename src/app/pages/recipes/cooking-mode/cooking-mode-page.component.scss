@@ -1,0 +1,124 @@
+:host {
+    display: block;
+}
+
+.cooking-mode {
+    position: fixed;
+    inset: 0;
+    overflow: auto;
+    display: grid;
+    grid-template-rows: auto 1fr auto auto;
+    gap: 2rem;
+    padding: 2rem max(1.25rem, env(safe-area-inset-left)) max(2rem, env(safe-area-inset-bottom));
+    background: var(--mat-sys-background);
+    color: var(--mat-sys-on-background);
+}
+
+.cooking-header,
+.step,
+.tips,
+.step-actions,
+.state {
+    width: min(100%, 52rem);
+    margin-inline: auto;
+}
+
+.cooking-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+h1 {
+    margin: 0;
+    font-size: clamp(1.4rem, 3vw, 2rem);
+}
+
+.eyebrow,
+.section-name,
+.step-count,
+.variant {
+    margin: 0 0 0.4rem;
+    color: var(--mat-sys-on-surface-variant);
+}
+
+.eyebrow {
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.step {
+    align-self: center;
+}
+
+.step-count {
+    font-weight: 600;
+}
+
+.step-text {
+    max-width: 46rem;
+    margin: 1rem 0;
+    font-size: clamp(2rem, 6vw, 4.5rem);
+    line-height: 1.12;
+}
+
+.tips {
+    border-block: 1px solid var(--mat-sys-outline-variant);
+    padding: 1rem 0;
+}
+
+.tips summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.tips li + li {
+    margin-top: 0.5rem;
+}
+
+.step-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+
+.step-actions button {
+    min-height: 3.25rem;
+}
+
+.state {
+    align-self: center;
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    text-align: center;
+}
+
+.state h1,
+.state p {
+    margin: 0;
+}
+
+.error-state mat-icon {
+    font-size: 3rem;
+    width: 3rem;
+    height: 3rem;
+}
+
+@media (max-width: 600px) {
+    .cooking-mode {
+        gap: 1.25rem;
+        padding: 1rem max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-bottom));
+    }
+
+    .cooking-header {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .cooking-header button {
+        align-self: flex-start;
+    }
+}

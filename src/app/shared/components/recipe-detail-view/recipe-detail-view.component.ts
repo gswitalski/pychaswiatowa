@@ -95,6 +95,7 @@ export class RecipeDetailViewComponent {
     readonly ratingSessionExpired = output<void>();
     readonly noteChange = output<RecipeNoteResponseDto>();
     readonly noteSessionExpired = output<void>();
+    readonly cook = output<void>();
 
     protected readonly canAddToCookbook = computed(() => {
         const recipe = this.recipe();
@@ -102,6 +103,9 @@ export class RecipeDetailViewComponent {
     });
 
     readonly hasRecipe = computed(() => this.recipe() !== null);
+    readonly hasCookingSteps = computed(
+        () => this.recipe()?.steps.some((step) => step.type === 'item') ?? false,
+    );
     protected readonly showRating = computed(() => {
         const recipe = this.recipe();
 
