@@ -25,14 +25,14 @@ nie są jedną historyjką.
 | PRD-4 | collections | Kolekcje, plan i lista zakupów (podstawowe przepływy) | P1 | brak | — |
 | PRD-5 | admin | Admin: lista użytkowników, zmiana roli, odmowa dostępu dla `user` | P0 | częściowo | e2e/specs/auth/login.spec.ts |
 | PRD-6 | ai | Feature gating AI: `user` w limicie próbnych kredytów, brak zdjęcia AI | P0 | pokryte | e2e/specs/ai/ai-feature-gating.spec.ts |
-| PRD-7 | ai | Kredyty AI: wskaźnik, wyczerpanie puli (dialog, `402`), admin bez limitu | P0 | brak | — |
-| PRD-8 | checkout | Cennik `/pricing` i `/checkout` do przekierowania Stripe (stub) | P0 | brak | — |
+| PRD-7 | ai | Kredyty AI: wskaźnik, wyczerpanie puli (dialog, `402`), admin bez limitu | P0 | pokryte | e2e/specs/ai/ai-credits.spec.ts |
+| PRD-8 | checkout | Cennik `/pricing` i `/checkout` do przekierowania Stripe (stub) | P0 | pokryte | e2e/specs/checkout/pricing-checkout.spec.ts |
 | PS-15 | recipes | Autor przepisu na widoku szczegółowym | P2 | brak | — |
 | PS-31 | recipes | Prywatna notatka użytkownika przy przepisie | P1 | częściowo | e2e/specs/recipes/recipe-note.spec.ts |
 | PS-34 | ai | ai-recipe-description-improvement | P2 | brak | — |
 | PS-37 | layout | Nazwa użytkownika w topbarze | P2 | brak | — |
 | PS-59 | ai | Przeciąganie zdjęć do asysty AI (tryb Obraz, przepis i wariant) | P2 | brak | — |
-| PS-67 | checkout | Zarządzanie subskrypcją Premium (status, anulowanie, wznowienie, portal, grace, maile) | P0 | brak | — |
+| PS-67 | checkout | Zarządzanie subskrypcją Premium (status, anulowanie, wznowienie, portal, grace, maile) | P0 | pokryte | e2e/specs/checkout/manage-premium-subscription-lifecycle.spec.ts |
 | PS-91 | ai | Metadane draftu AI (`POST /ai/recipes/draft`) | P1 | brak | — |
 | PS-92 | recipes | Przycisk „Wklej ze schowka” | P1 | brak | — |
 | PS-93 | recipes | mobile-camera-capture | P2 | brak | — |

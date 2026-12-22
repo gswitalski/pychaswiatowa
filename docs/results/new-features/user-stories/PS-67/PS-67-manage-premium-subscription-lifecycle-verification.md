@@ -51,3 +51,12 @@ Premium: `/settings` bez wiersza subskrypcji pokazuje komunikat o ręcznym Premi
 | Przeglądarka | PASS |
 
 Poprawka pustego stanu: zwykły użytkownik bez subskrypcji widzi komunikat, bez domyślnego planu i metody. Przeglądarkę po poprawce wykonał orkiestrator.
+
+## 2026-12-22 12:21 ps-e2e-implementer
+
+| Weryfikacja | Wynik |
+|---|---|
+| npm run test:e2e:typecheck | PASS |
+| playwright test e2e/specs/checkout/manage-premium-subscription-lifecycle.spec.ts (chromium-desktop) | PASS |
+
+5 testów desktopowych przeszło (setup ról + 5 scenariuszy). Mobile: nie dotyczy (brak `@mobile`). Stuby: `GET /me`, `GET /billing/payments`, `POST /billing/subscription/cancel`, `POST /billing/subscription/resume`, portal Stripe. Webhooki, job wygaszania, grace period i maile Resend poza testem przeglądarkowym. Brak `fixme`.

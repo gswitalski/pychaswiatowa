@@ -123,18 +123,28 @@ export async function stubFunction(
 }
 
 /**
- * Stub sesji płatności Stripe: funkcja `checkout/sessions` zwraca adres w aplikacji
- * (`/checkout/success`), więc przeglądarka nie opuszcza testowanej domeny.
+ * Stub sesji płatności Stripe: funkcja zwraca dozwolony adres operatora, ale
+ * przejście do hosta Stripe jest przekierowane z powrotem do lokalnej aplikacji.
+ * Test sprawdza więc rzeczywisty redirect bez otwierania zewnętrznego checkoutu.
  */
 export async function stubStripeCheckout(
     page: Page,
     redirectPath = '/checkout/success',
 ): Promise<{ requests: { method: string; body: unknown }[] }> {
     const base = new URL(page.url() === 'about:blank' ? 'http://localhost:4200' : page.url());
+    await page.route('https://checkout.stripe.com/**', async (route) => {
+        await route.fulfill({
+            status: 302,
+            headers: {
+                location: new URL(redirectPath, base.origin).toString(),
+            },
+        });
+    });
+
     return stubFunction(page, 'checkout/sessions', {
         method: 'POST',
         json: {
-            checkout_url: new URL(redirectPath, base.origin).toString(),
+            checkout_url: 'https://checkout.stripe.com/c/pay/cs_test_e2e_stub',
             session_id: 'cs_test_e2e_stub',
             expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
         },
