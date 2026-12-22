@@ -4,7 +4,7 @@
 i na czym się zatrzymuje. Źródłem prawdy pozostają pliki w `.cursor/skills/`,
 `.cursor/agents/` i `.cursor/hooks/`. Ten dokument ich nie zastępuje.
 
-Stan na 2026-12-22: 21 skilli, 10 subagentów, 10 skryptów hooków.
+Stan na 2026-12-22: 22 skille, 10 subagentów, 10 skryptów hooków.
 
 ## Jak uruchamiać
 
@@ -41,6 +41,7 @@ ustala `feature-stage.ps1` z artefaktów, nie z pamięci rozmowy.
 | Retrospektywa procesu historyjki | `/ps-retrospective PS-{N}` |
 | Zadanie z krokami ręcznymi (sekrety, panele, deploy) | `/guided-task [opis]` |
 | Najpierw doprecyzować dowolne zadanie | `/clarify-first [opis]` |
+| Stworzyć nowy skill albo zmienić istniejący | `/skill-builder [efekt lub proces]` |
 
 Review i retrospektywa **nie** wchodzą w `/ps-new-feature` ani `/next-task`.
 Uruchamiasz je osobno, gdy chcesz.
@@ -261,6 +262,30 @@ potem jedna sesja pytań z rekomendacjami, potem praca według odpowiedzi.
 Nie włącza się sam przy innych skillach. Możesz łączyć z opisem, np.
 `/clarify-first popraw filtr na Explore`.
 
+### `/skill-builder [efekt lub proces]`
+
+**Kiedy:** chcesz zautomatyzować proces albo zmienić działanie istniejącego
+skilla.
+
+**Parametry:** oczekiwany efekt lub opis procesu; bez opisu bierze ostatnią
+prośbę w rozmowie.
+
+**Przebieg:** przegląd skilli, subagentów, hooków i reguł → krytyczna analiza
+procesu z listą usprawnień → pytania jak w `/clarify-first` → projekt →
+bramka → zapis → kontrola → aktualizacja tego przewodnika.
+
+**Wynik:** nowy albo zaktualizowany skill w `.cursor/skills/`; po akceptacji
+także subagent, hook lub reguła. Analiza może też wykazać, że skill nie jest
+potrzebny.
+
+**Bramki:** wybór usprawnień (w sesji pytań; wdraża tylko zaznaczone) i jedna
+akceptacja projektu: `Zatwierdź i zapisz` /
+`Zatwierdź, zapisz i przetestuj na subagencie` / `Popraw projekt` /
+`Zatrzymaj się`.
+
+**Czego nie robi:** commita, zmian w `~/.cursor/`, pełnego audytu przewodnika
+(inne rozbieżności tylko zgłasza).
+
 ## Skille wewnętrzne
 
 Tych skilli zwykle **nie wywołujesz**. Orkiestrator albo subagent czyta je
@@ -298,8 +323,10 @@ proces — tylko Ty.
 | `ps-code-reviewer` | Claude Sonnet 5.5 | tylko ręcznie | review API albo widoków |
 | `ps-analysis-reviewer` | jak czat | tylko ręcznie | review analizy epiku |
 
-`/ui-improvement`, `/guided-task`, `/clarify-first` i `/ps-retrospective`
-działają w głównym agencie, bez tych subagentów.
+`/ui-improvement`, `/guided-task`, `/clarify-first`, `/skill-builder` i
+`/ps-retrospective` działają w głównym agencie, bez tych subagentów.
+`/skill-builder` może na Twoje życzenie przetestować wynik na ogólnym
+subagencie.
 
 Po `ps-api-implementer`, `ps-view-implementer`, `ps-bugfix-api` i
 `ps-bugfix-view` hook weryfikuje wynik. Po `ps-e2e-implementer` — typecheck
@@ -346,6 +373,7 @@ Porty lokalne: aplikacja `4200`, API `54331`, baza `54332`. Konta ról:
 5. Błąd poza tablicą: `/ps-bugfix [opis]`. Poprawka samego UI:
    `/ui-improvement [opis]`.
 6. Konfiguracja, sekrety, wdrożenie ręczne: `/guided-task [opis]`.
+7. Nowa automatyzacja albo zmiana procesu: `/skill-builder [efekt lub proces]`.
 
 ## Powiązane dokumenty
 
