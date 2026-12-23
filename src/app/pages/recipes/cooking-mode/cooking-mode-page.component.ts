@@ -5,6 +5,7 @@ import {
     Component,
     DestroyRef,
     OnInit,
+    WritableSignal,
     computed,
     inject,
     signal,
@@ -21,6 +22,7 @@ import { RecipesService } from '../services/recipes.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { SlugService } from '../../../shared/services/slug.service';
 import { ApiError, RecipeDetailDto } from '../../../../../shared/contracts/types';
+import { parseStepTimes } from './cooking-mode-time-parser';
 
 const MOBILE_VIEWPORT_QUERY = '(max-width: 768px)';
 const INGREDIENTS_HIDDEN_STORAGE_KEY = 'pycha:cooking-mode:ingredients-hidden';
@@ -33,6 +35,15 @@ const TIMER_SOUND_SRC =
     'data:audio/wav;base64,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';
 
 export type CookingTimerStatus = 'running' | 'paused' | 'finished';
+
+interface TimerSuggestion {
+    id: string;
+    fragment: string;
+    timeLabel: string;
+    name: WritableSignal<string>;
+    duration: WritableSignal<string>;
+    error: WritableSignal<string | null>;
+}
 
 export interface CookingTimer {
     id: string;
@@ -158,6 +169,18 @@ export class CookingModePageComponent implements OnInit {
         return sections;
     });
     readonly currentItem = computed(() => this.items()[this.currentItemIndex()]?.content ?? '');
+    readonly timerSuggestions = computed<TimerSuggestion[]>(() => {
+        // Dwa kolejne kroki mogą mieć identyczną treść, ale osobne edycje.
+        const step = this.currentItemIndex();
+        return parseStepTimes(this.currentItem()).map(({ offset, fragment, seconds }) => ({
+            id: `suggestion-${step}-${offset}`,
+            fragment,
+            timeLabel: this.formatRemaining(seconds * 1000),
+            name: signal(fragment),
+            duration: signal(String(seconds)),
+            error: signal<string | null>(null),
+        }));
+    });
     readonly totalItems = computed(() => this.items().length);
     readonly currentNumber = computed(() => this.currentItemIndex() + 1);
     readonly isFirst = computed(() => this.currentItemIndex() === 0);
@@ -346,25 +369,34 @@ export class CookingModePageComponent implements OnInit {
     }
 
     addTimer(): void {
+        if (!this.startTimer(this.timerName(), this.timerDuration(), this.timerDurationError)) return;
+        this.timerName.set('');
+        this.timerDuration.set('');
+    }
+
+    startSuggestedTimer(card: TimerSuggestion): void {
+        this.startTimer(card.name(), card.duration(), card.error);
+    }
+
+    private startTimer(name: string, duration: string, error: WritableSignal<string | null>): boolean {
         this.retryWakeLockAfterInteraction();
         this.unlockTimerAudio();
-        if (this.timers().length >= TIMER_LIMIT) {
+        if (this.timerLimitReached()) {
             this.timerLimitMessage.set(TIMER_LIMIT_MESSAGE);
-            return;
+            return false;
         }
-        const durationSeconds = this.parseDurationSeconds(this.timerDuration());
-        if (durationSeconds === null) {
-            this.timerDurationError.set(TIMER_DURATION_ERROR);
-            return;
+        const remainingMs = Math.round(Number(duration) * 1000);
+        if (!Number.isSafeInteger(remainingMs) || remainingMs <= 0) {
+            error.set(TIMER_DURATION_ERROR);
+            return false;
         }
-        this.timerDurationError.set(null);
+        error.set(null);
         this.timerLimitMessage.set(null);
         const now = Date.now();
-        const trimmedName = this.timerName().trim();
         const timer: CookingTimer = {
             id: `timer-${++this.timerSeq}`,
-            name: trimmedName || `Krok ${this.currentNumber()}`,
-            remainingMs: Math.round(durationSeconds * 1000),
+            name: name.trim() || `Krok ${this.currentNumber()}`,
+            remainingMs,
             status: 'running',
             startedAt: now,
             finishedSignalPlayed: false,
@@ -372,10 +404,9 @@ export class CookingModePageComponent implements OnInit {
             vibrationFailed: false,
         };
         this.timers.update((list) => [...list, timer]);
-        this.timerName.set('');
-        this.timerDuration.set('');
         this.clockMs.set(now);
         this.ensureTimerTick();
+        return true;
     }
 
     pauseTimer(id: string): void {
@@ -852,14 +883,6 @@ export class CookingModePageComponent implements OnInit {
         } catch {
             // Gest dodania tylko odblokowuje późniejszy sygnał.
         }
-    }
-
-    private parseDurationSeconds(raw: string): number | null {
-        const trimmed = raw.trim();
-        if (!trimmed) return null;
-        const value = Number(trimmed);
-        if (!Number.isFinite(value) || value <= 0) return null;
-        return value;
     }
 
     private formatRemaining(ms: number): string {

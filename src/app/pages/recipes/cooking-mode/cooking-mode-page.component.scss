@@ -7,6 +7,7 @@
     inset: 0;
     overflow: auto;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto 1fr auto auto auto;
     gap: 2rem;
     padding: max(2rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
@@ -239,6 +240,19 @@ h1 {
     margin-top: 0.35rem;
 }
 
+.suggestion {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 1rem;
+    border-radius: 1rem;
+    background: var(--mat-sys-surface-container);
+}
+
+.suggestion .timer-remaining {
+    color: var(--mat-sys-primary);
+}
+
 .timer-error,
 .timer-limit,
 .timer-signal-note {
@@ -275,6 +289,7 @@ h1 {
 
 .timer-name {
     font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .timer-remaining {
@@ -318,7 +333,7 @@ h1 {
 
     .timer-form,
     .timer-item {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .timer-form button,
