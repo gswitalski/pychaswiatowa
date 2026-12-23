@@ -211,6 +211,6 @@ Nie dopisuj `--reporter=...` do `npx playwright test`: nadpisuje to konfiguracj�
 
 ## CI
 
-Workflow `.github/workflows/e2e.yml`: PR do `develop` → `@smoke`; noc (02:00 UTC) i ręcznie →
-pełny zestaw. Stos Supabase działa w runnerze (Docker), Edge Functions z atrapami kluczy; raport
+Workflow `.github/workflows/e2e.yml`: push i PR do `develop` → `@smoke`; noc (02:00 UTC, kod z
+`develop`) i ręcznie (wybrana gałąź) → pełny zestaw. Stos Supabase działa w runnerze (Docker), Edge Functions z atrapami kluczy; raport
 HTML i `test-results` trafiają do artefaktów. W CI: 2 workery, 2 ponowienia, `forbidOnly`.

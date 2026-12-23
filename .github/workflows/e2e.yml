@@ -1,11 +1,16 @@
 name: E2E (Playwright)
 
 # Testy E2E uruchamiane na lokalnym stosie Supabase (Docker) w runnerze.
-# PR do develop: tylko @smoke. Noc i ręcznie: pełny zestaw (desktop + mobile).
+# Push i PR do develop: tylko @smoke. Noc i ręcznie: pełny zestaw (desktop + mobile).
+# Harmonogram GitHub uruchamia workflow z gałęzi domyślnej (main), dlatego nocny
+# przebieg jawnie pobiera develop.
 # Zewnętrzne usługi (AI, Stripe, OAuth, e-mail) są stubowane w testach, więc workflow
 # nie potrzebuje żadnych sekretów; klucze funkcji poniżej to atrapy.
 
 on:
+    push:
+        branches:
+            - develop
     pull_request:
         branches:
             - develop
@@ -46,6 +51,12 @@ jobs:
         steps:
             - name: Checkout code
               uses: actions/checkout@v7
+              with:
+                  # Pusty ref = domyślny commit zdarzenia.
+                  ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
+
+            - name: Show tested commit
+              run: echo "Testowany commit $(git rev-parse HEAD)"
 
             - name: Setup Node.js
               uses: actions/setup-node@v7
@@ -101,8 +112,8 @@ jobs:
             - name: Install Playwright Chromium
               run: npx playwright install --with-deps chromium
 
-            - name: Run E2E smoke (pull request)
-              if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'smoke') }}
+            - name: Run E2E smoke (push, pull request)
+              if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'smoke') }}
               run: npm run test:e2e:smoke
 
             - name: Run E2E full (noc, ręcznie)

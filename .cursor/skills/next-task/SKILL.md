@@ -143,8 +143,15 @@ kończy.
      z `git rev-parse HEAD`; gdy jeszcze nie ma, odczekaj i ponów
      kilkukrotnie). Obserwuj: `gh run watch <id> --exit-status` (przy braku
      wyniku w jednym wywołaniu ponawiaj krótkimi interwałami).
-   - Sukces (wszystkie joby: lint/testy/build, Deno, deploy backendu i
-     frontendu): przejdź do etapu 9.
+   - Ten sam push uruchamia E2E smoke: znajdź i obserwuj go tak samo
+     (`--workflow e2e.yml`, ten sam `headSha`). Nie blokuje wdrożenia, ale
+     zadanie kończy się dopiero po wyniku obu przebiegów.
+   - Sukces (oba przebiegi; w `staging-deploy.yml` wszystkie joby:
+     lint/testy/build, Deno, deploy backendu i frontendu): przejdź do etapu 9.
+   - Porażka E2E: `gh run view <id> --log-failed`. Błąd aplikacji napraw jak
+     błąd kodu niżej (wspólny limit 3 prób). Gdy winny jest test albo
+     przyczyna jest niejasna: nie zmieniaj `e2e/**`, zatrzymaj się z raportem
+     i wskaż `/ps-e2e-triage ci <id>`.
    - Porażka: `gh run view <id> --log-failed`, ustal przyczynę. Jeśli to błąd
      kodu lub testu, napraw go (subagent właściwej warstwy, lokalna
      weryfikacja jak w etapie 4), zrób commit `fix: …` **bezpośrednio na
@@ -154,7 +161,7 @@ kończy.
    - Porażka nie z kodu (sekrety, uprawnienia, niedostępność usług, deploy):
      nie naprawiaj; zatrzymaj się z raportem i wskazaniem, co zrobić ręcznie.
 9. **Raport końcowy i koniec.** Maks. ~10 linii: zadanie i typ, gałąź i commit
-   merge, wynik pipeline (z linkiem do przebiegu), wykonane naprawy, pominięte
+   merge, wyniki wdrożenia i E2E smoke (z linkami do przebiegów), wykonane naprawy, pominięte
    zadania, „Czynności ręczne” (historyjka), założenia. Poinformuj, że zmiany
    są na stagingu i że praca agenta na tym się kończy.
    - Gdy użytkownik w tej samej rozmowie zgłosi błąd po weryfikacji na

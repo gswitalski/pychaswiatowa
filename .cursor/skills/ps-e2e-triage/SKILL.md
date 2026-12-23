@@ -35,7 +35,9 @@ Przeczytaj `ps-feature-conventions` (sekcje „Testy E2E” i „Jira”).
    - **CI:** `gh run list --workflow e2e.yml --status failure --limit 5 --json databaseId,headSha,headBranch,event,createdAt,url`,
      potem `gh run view {id} --json headSha,headBranch,url` i
      `gh run download {id} -n playwright-report -D test-results/triage/ci-{id}`
-     (usuń ten katalog, jeśli już istnieje). Raport:
+     (usuń ten katalog, jeśli już istnieje). Przebieg `schedule` testuje
+     `develop`, choć `headBranch` i `headSha` wskazują `main`: SHA weź z kroku
+     „Show tested commit” w logu. Raport:
      `test-results/triage/ci-{id}/test-results/results.json`. Brak artefaktu lub
      pliku (padł krok przed testami albo minęło 14 dni): pokaż końcówkę
      `gh run view {id} --log-failed` i zakończ bez ticketów.

@@ -73,8 +73,8 @@ ani bramki końcowej z `ps-new-feature`.
 E2E (z wyjątkiem błędu z etykietą `e2e-test`). Review i retrospektywy.
 
 **Po akceptacji:** commit, merge `--no-ff` do `develop`, `git push` (hook
-pyta o zgodę), obserwacja `staging-deploy.yml`. Przy padniętym pipeline
-z kodu: do 3 napraw na `develop`.
+pyta o zgodę), obserwacja `staging-deploy.yml` i E2E smoke (`e2e.yml`).
+Przy padniętym pipeline z kodu: do 3 napraw na `develop`.
 
 ### `/feature-discovery [obszar lub cel]`
 

@@ -23,7 +23,7 @@ Rejestr pokrycia: `docs/results/e2e/e2e-coverage.md`.
 | Obszar | Decyzja |
 |---|---|
 | Środowisko | Lokalny Supabase + `ng serve`; staging jako opcjonalny smoke w przyszłości |
-| CI | Osobny workflow `e2e.yml`: `@smoke` na PR do `develop`, pełny zestaw nocą i ręcznie |
+| CI | Osobny workflow `e2e.yml`: `@smoke` po pushu i na PR do `develop`, pełny zestaw nocą (na `develop`) i ręcznie |
 | Proces nowej historyjki | Planer zapisuje sekcję „Scenariusze E2E” w planie widoków; test powstaje na żądanie: `/ps-e2e PS-{N}` |
 | Zaległe | Rejestr pokrycia z priorytetami P0/P1/P2; `/ps-e2e-backlog` bierze kolejną pozycję |
 | Dane | Seedy tylko do odczytu; własne dane przez API aplikacji i sprzątanie; osobne konta per rola |
@@ -82,7 +82,7 @@ uruchamia ten spec po naprawie (jeśli środowisko przechodzi preflight).
 
 **Review.** `ps-code-review` ocenia pliki `e2e/**` w diffie według tych zasad; nie wymaga E2E.
 
-**CI.** PR do `develop` → `@smoke`; noc i ręcznie → pełny zestaw. Raport HTML i `test-results`
+**CI.** Push i PR do `develop` → `@smoke`; noc (na `develop`) i ręcznie → pełny zestaw. Raport HTML i `test-results`
 jako artefakty. Wdrożenia (`main-deploy`, `staging-deploy`) nie zależą od E2E, dopóki zestaw nie
 jest stabilny (zob. faza 5).
 

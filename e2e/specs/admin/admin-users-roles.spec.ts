@@ -56,7 +56,7 @@ test.describe('Użytkownicy w panelu administratora', () => {
 
         const usersPage = new AdminUsersPage(page);
         await usersPage.goto();
-        await usersPage.goToLastPage();
+        await usersPage.showUserRow(admin.email);
 
         const ownRow = usersPage.userRow(admin.email);
         await expect(ownRow).toBeVisible();
