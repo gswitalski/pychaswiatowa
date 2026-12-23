@@ -169,11 +169,13 @@ async function flushWakeLock(): Promise<void> {
 
 function cookingProviders(options: {
     context?: 'private' | 'explore';
+    role?: 'user' | 'premium' | 'admin' | 'guest';
     variant?: string | null;
     getRecipeById?: ReturnType<typeof vi.fn>;
     getExploreRecipeById?: ReturnType<typeof vi.fn>;
     navigateByUrl?: ReturnType<typeof vi.fn>;
 }) {
+    const session = options.role && options.role !== 'guest' ? { user: { role: options.role } } : null;
     return [
         {
             provide: ActivatedRoute,
@@ -193,7 +195,7 @@ function cookingProviders(options: {
         },
         {
             provide: SupabaseService,
-            useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) } },
+            useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session } }) } },
         },
         { provide: SlugService, useValue: { slugify: () => 'zupa' } },
     ];
@@ -1353,7 +1355,7 @@ describe('CookingModePageComponent', () => {
         expect(fixture.componentInstance.wakeLockUnavailable()).toBe(false);
     });
 
-    describe('ręczne timery', () => {
+    describe('timery', () => {
         let now = 1_000_000;
         let tick: (() => void) | undefined;
         let audioPlay: ReturnType<typeof vi.fn>;
@@ -1426,6 +1428,163 @@ describe('CookingModePageComponent', () => {
             clearIntervalSpy.mockRestore();
             document.querySelectorAll('.cdk-overlay-container').forEach((node) => {
                 node.replaceChildren();
+            });
+        });
+
+        describe('propozycje z kroku', () => {
+            function setupSuggestions(
+                steps: string[],
+                context: 'private' | 'explore' = 'private',
+                role: 'user' | 'premium' | 'admin' | 'guest' = 'user',
+            ) {
+                const recipe = {
+                    id: 7,
+                    name: 'Zupa',
+                    steps: [
+                        { type: 'header', content: 'Przygotowanie: 2 godziny' },
+                        ...steps.map((content) => ({ type: 'item', content })),
+                    ],
+                    ingredients: [{ type: 'item', content: 'Ryż gotowany 2 minuty' }],
+                    tips: [{ type: 'item', content: 'Odczekaj minutę' }],
+                };
+                const getRecipeById = vi.fn(() => of(recipe));
+                const getExploreRecipeById = vi.fn(() => of(recipe));
+                TestBed.configureTestingModule({
+                    imports: [CookingModePageComponent, NoopAnimationsModule],
+                    providers: cookingProviders({ context, role, getRecipeById, getExploreRecipeById }),
+                });
+                const fixture = TestBed.createComponent(CookingModePageComponent);
+                fixture.detectChanges();
+                const root = fixture.nativeElement as HTMLElement;
+                const cards = () => root.querySelectorAll<HTMLFormElement>('form[aria-labelledby^="suggestion-"]');
+                const start = (index = 0) => {
+                    cards()[index].querySelector('button')!.click();
+                    fixture.detectChanges();
+                };
+                const edit = (input: HTMLInputElement, value: string) => {
+                    input.value = value;
+                    input.dispatchEvent(new Event('input'));
+                    fixture.detectChanges();
+                };
+                return {
+                    fixture, root, component: fixture.componentInstance, cards, start, edit,
+                    getRecipeById, getExploreRecipeById,
+                };
+            }
+
+            it.each([
+                ['explore', 'guest'], ['explore', 'user'], ['private', 'user'],
+                ['private', 'premium'], ['private', 'admin'],
+            ] as const)('%s / %s: pokazuje kartę bez automatycznego startu', async (context, role) => {
+                const { component, cards, start, getRecipeById, getExploreRecipeById } =
+                    setupSuggestions(['Gotuj 10 minut.'], context, role);
+                await Promise.resolve();
+                expect(component.isAuthenticated()).toBe(role !== 'guest');
+                expect(cards()).toHaveLength(1);
+                const form = cards()[0];
+                expect(form.parentElement!.textContent).toContain('10:00');
+                expect(form.querySelector('button')?.getAttribute('aria-label')).toBe('Uruchom timer: 10 minut');
+                expect(component.timers()).toEqual([]);
+                expect(intervalSpy).not.toHaveBeenCalled();
+                start();
+                expect(component.timers()).toMatchObject([{ name: '10 minut', remainingMs: 600000, status: 'running' }]);
+                now += 1000;
+                tick?.();
+                expect(component.remainingLabel(component.timers()[0])).toBe('09:59');
+                expect(getRecipeById).toHaveBeenCalledTimes(context === 'private' ? 1 : 0);
+                expect(getExploreRecipeById).toHaveBeenCalledTimes(context === 'explore' ? 1 : 0);
+            });
+
+            it('edytuje i uruchamia karty osobno, nie zmieniając ręcznego formularza', () => {
+                const { component, cards, root, start, edit } = setupSuggestions(['Gotuj 10 minut, potem 5 minut.']);
+                expect(cards()).toHaveLength(2);
+                const name = root.querySelector<HTMLInputElement>('[name="timerName"]')!;
+                const duration = root.querySelector<HTMLInputElement>('[name="timerDuration"]')!;
+                edit(name, 'Ryż');
+                edit(duration, '43');
+                edit(cards()[1].querySelector('input')!, '  Sos ');
+                edit(cards()[1].querySelector('input[type=number]')!, '75');
+                start(1);
+                expect(component.timers()).toMatchObject([{ name: 'Sos', remainingMs: 75000 }]);
+                expect(name.value).toBe('Ryż');
+                expect(duration.value).toBe('43');
+                start(0);
+                component.addTimer();
+                expect(component.timers().slice(1)).toMatchObject([
+                    { name: '10 minut', remainingMs: 600000 },
+                    { name: 'Ryż', remainingMs: 43000 },
+                ]);
+            });
+
+            it('odrzuca niepoprawne czasy, wiąże błędy z polami i bierze numer bieżącego kroku', () => {
+                const { component, fixture, cards, root, edit, start } =
+                    setupSuggestions(['180°C przez kilka sekund', 'Smaż minutę, odstaw na godzinę.']);
+                expect(cards()).toHaveLength(0);
+                expect(root.querySelector('form[aria-label="Dodaj timer"]')).not.toBeNull();
+                component.goNext();
+                fixture.detectChanges();
+                const [first, second] = Array.from(cards(), (card) => card.querySelector<HTMLInputElement>('input[type=number]')!);
+                for (const value of ['', '0', '-2', 'abc', '1e20']) {
+                    edit(first, value);
+                    start();
+                    expect(component.timers()).toEqual([]);
+                    expect(first.getAttribute('aria-invalid')).toBe('true');
+                    expect(root.querySelector(`#${first.getAttribute('aria-describedby')}`)?.textContent)
+                        .toContain('Podaj czas większy od zera.');
+                }
+                edit(second, '');
+                start(1);
+                expect(second.getAttribute('aria-describedby')).not.toBe(first.getAttribute('aria-describedby'));
+                expect(root.querySelectorAll('[role=alert]')).toHaveLength(2);
+                edit(first, '61');
+                edit(cards()[0].querySelector('input')!, '   ');
+                expect(first.hasAttribute('aria-describedby')).toBe(false);
+                start();
+                expect(component.timers()).toMatchObject([{ name: 'Krok 2', remainingMs: 61000 }]);
+                expect(root.querySelectorAll('[role=alert]')).toHaveLength(1);
+            });
+
+            it('stosuje wspólny limit pięciu, nie usuwa karty i pozwala ponowić po zwolnieniu miejsca', () => {
+                const { component, cards, root, start } = setupSuggestions(['Smaż minutę.']);
+                addTimer(component, 'Ryż', '30');
+                for (let i = 0; i < 5; i++) start();
+                expect(component.timers()).toHaveLength(5);
+                expect(component.timerLimitMessage()).toBe('Możesz mieć maksymalnie 5 timerów.');
+                expect(root.querySelector('#timer-limit-message')?.textContent).toContain('maksymalnie 5');
+                expect(cards()).toHaveLength(1);
+                component.stopTimer(component.timers()[0].id);
+                start();
+                expect(component.timers().map((timer) => timer.name)).toEqual(Array(5).fill('minutę'));
+            });
+
+            it('odtwarza karty po powrocie i zostawia oba uruchomione timery', () => {
+                const { component, cards, fixture, start, edit } = setupSuggestions(['Po 15 minutach dodaj wodę.', 'Wymieszaj.']);
+                const initialState = history.state;
+                start();
+                edit(cards()[0].querySelector('input')!, 'Zmiana');
+                edit(cards()[0].querySelector('input[type=number]')!, '45');
+                component.goNext();
+                fixture.detectChanges();
+                expect(cards()).toHaveLength(0);
+                expect(component.timers()).toHaveLength(1);
+                window.dispatchEvent(new PopStateEvent('popstate', { state: initialState }));
+                fixture.detectChanges();
+                expect(cards()[0].querySelector('input')?.value).toBe('Po 15 minutach');
+                expect(cards()[0].querySelector<HTMLInputElement>('input[type=number]')?.value).toBe('900');
+                start();
+                expect(component.timers()).toMatchObject([
+                    { name: 'Po 15 minutach', remainingMs: 900000, status: 'running' },
+                    { name: 'Po 15 minutach', remainingMs: 900000, status: 'running' },
+                ]);
+                expect(component.timers()[0].id).not.toBe(component.timers()[1].id);
+            });
+
+            it('nie przenosi edycji między identycznymi krokami', () => {
+                const { component, cards, fixture, edit } = setupSuggestions(['25–30 minut', '25–30 minut']);
+                edit(cards()[0].querySelector('input[type=number]')!, '15');
+                component.goNext();
+                fixture.detectChanges();
+                expect(cards()[0].querySelector<HTMLInputElement>('input[type=number]')?.value).toBe('1800');
             });
         });
 

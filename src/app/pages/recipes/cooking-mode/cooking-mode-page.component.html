@@ -96,6 +96,66 @@
             }
         </div>
 
+        @if (timerSuggestions().length) {
+            <section class="timers-panel" aria-labelledby="suggestions-title">
+                <h2 id="suggestions-title">Propozycje timerów z kroku</h2>
+                <ul class="timer-list" role="list" aria-labelledby="suggestions-title">
+                    @for (card of timerSuggestions(); track card.id) {
+                        <li class="suggestion">
+                            <p class="timer-name" [id]="card.id">
+                                {{ card.fragment }} · <strong class="timer-remaining">{{ card.timeLabel }}</strong>
+                            </p>
+                            <form
+                                class="timer-form"
+                                novalidate
+                                [attr.aria-labelledby]="card.id"
+                                (submit)="$event.preventDefault(); startSuggestedTimer(card)"
+                            >
+                                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                                    <mat-label>Nazwa propozycji</mat-label>
+                                    <input
+                                        matInput
+                                        #suggestionName
+                                        autocomplete="off"
+                                        [value]="card.name()"
+                                        (input)="card.name.set(suggestionName.value)"
+                                    />
+                                </mat-form-field>
+                                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                                    <mat-label>Czas propozycji (s)</mat-label>
+                                    <input
+                                        matInput
+                                        #suggestionDuration
+                                        type="number"
+                                        inputmode="decimal"
+                                        min="0"
+                                        step="any"
+                                        [value]="card.duration()"
+                                        (input)="card.duration.set(suggestionDuration.value); card.error.set(null)"
+                                        [attr.aria-invalid]="card.error() ? true : null"
+                                        [attr.aria-describedby]="card.error() ? card.id + '-error' : null"
+                                    />
+                                </mat-form-field>
+                                <button
+                                    mat-flat-button
+                                    type="submit"
+                                    [attr.aria-label]="'Uruchom timer: ' + (card.name().trim() || 'Krok ' + currentNumber())"
+                                    [attr.aria-describedby]="timerLimitReached() ? 'timer-limit-message' : null"
+                                >
+                                    Uruchom timer
+                                </button>
+                            </form>
+                            @if (card.error()) {
+                                <p [id]="card.id + '-error'" class="timer-error" role="alert">
+                                    {{ card.error() }}
+                                </p>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
         <section class="timers-panel" aria-labelledby="cooking-timers-title">
             <h2 id="cooking-timers-title">Timery</h2>
             <form class="timer-form" aria-label="Dodaj timer" (submit)="$event.preventDefault(); addTimer()">
