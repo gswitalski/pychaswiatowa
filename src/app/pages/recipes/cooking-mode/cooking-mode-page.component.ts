@@ -7,9 +7,11 @@ import {
     OnInit,
     WritableSignal,
     computed,
+    effect,
     inject,
     signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -18,6 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ExploreRecipesService } from '../../../core/services/explore-recipes.service';
+import { CookingProgressService, CookingTimer, TIMER_LIMIT } from '../../../core/services/cooking-progress.service';
 import { RecipesService } from '../services/recipes.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { SlugService } from '../../../shared/services/slug.service';
@@ -26,15 +29,10 @@ import { parseStepTimes } from './cooking-mode-time-parser';
 
 const MOBILE_VIEWPORT_QUERY = '(max-width: 768px)';
 const INGREDIENTS_HIDDEN_STORAGE_KEY = 'pycha:cooking-mode:ingredients-hidden';
-const TIMER_LIMIT = 5;
-const TIMER_TICK_MS = 250;
 const TIMER_LIMIT_MESSAGE = 'Możesz mieć maksymalnie 5 timerów.';
 const TIMER_DURATION_ERROR = 'Podaj czas większy od zera.';
-const TIMER_VIBRATE_PATTERN = [180, 80, 180];
-const TIMER_SOUND_SRC =
-    'data:audio/wav;base64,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';
-
-export type CookingTimerStatus = 'running' | 'paused' | 'finished';
+// Ograniczenie liczby pushState przy bardzo długich przepisach.
+const HISTORY_BATCH_SIZE = 20;
 
 interface TimerSuggestion {
     id: string;
@@ -45,17 +43,6 @@ interface TimerSuggestion {
     error: WritableSignal<string | null>;
 }
 
-export interface CookingTimer {
-    id: string;
-    name: string;
-    remainingMs: number;
-    status: CookingTimerStatus;
-    startedAt: number | null;
-    finishedSignalPlayed: boolean;
-    soundFailed: boolean;
-    vibrationFailed: boolean;
-}
-
 declare global {
     interface Window {
         gtag?: (...args: unknown[]) => void;
@@ -63,23 +50,23 @@ declare global {
 }
 
 @Component({
-    selector: 'pych-cooking-exit-dialog',
+    selector: 'pych-cooking-reset-dialog',
     standalone: true,
     imports: [MatButtonModule, MatDialogModule],
     template: `
-        <h2 mat-dialog-title id="cooking-exit-title">Wyjść z trybu gotowania?</h2>
-        <mat-dialog-content>
-            Na liście są timery. Po wyjściu zostaną usunięte.
+        <h2 mat-dialog-title id="cooking-reset-title">Zacząć od nowa?</h2>
+        <mat-dialog-content id="cooking-reset-description">
+            Wrócisz do pierwszego kroku i usuniesz wszystkie timery tego wariantu przepisu.
         </mat-dialog-content>
         <mat-dialog-actions align="end">
             <button mat-stroked-button type="button" (click)="dialogRef.close(false)">Anuluj</button>
-            <button mat-flat-button type="button" (click)="dialogRef.close(true)">Wyjdź</button>
+            <button mat-flat-button type="button" (click)="dialogRef.close(true)">Zacznij od nowa</button>
         </mat-dialog-actions>
     `,
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CookingExitDialogComponent {
-    readonly dialogRef = inject(MatDialogRef<CookingExitDialogComponent, boolean>);
+export class CookingResetDialogComponent {
+    readonly dialogRef = inject(MatDialogRef<CookingResetDialogComponent, boolean>);
 }
 
 @Component({
@@ -106,41 +93,38 @@ export class CookingModePageComponent implements OnInit {
     private readonly slugService = inject(SlugService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly dialog = inject(MatDialog);
+    private readonly progress = inject(CookingProgressService);
     private requestId = 0;
     private recipePath = '';
     private variant: number | undefined;
     private sessionId = '';
     private readonly hasDetailOrigin = history.state?.cookingOrigin === true;
-    private historyInitialized = false;
+    private historyIndex: number | null = null;
     private wakeLockSentinel: WakeLockSentinel | null = null;
     private wakeLockRequestInFlight = false;
     private wakeLockRequestId = 0;
     private wakeLockSessionActive = false;
     private wakeLockDestroyed = false;
-    private timerSeq = 0;
-    private timerTickHandle: ReturnType<typeof setInterval> | null = null;
-    private timerDestroyed = false;
-    private exitDialogRef: MatDialogRef<CookingExitDialogComponent, boolean> | null = null;
-    private suppressFinishSignals = false;
+    private resetDialog: MatDialogRef<CookingResetDialogComponent, boolean> | null = null;
     readonly isExplore = signal(false);
     readonly isAuthenticated = signal(false);
     readonly wakeLockUnavailable = signal(false);
 
-    readonly recipe = signal<RecipeDetailDto | null>(null);
+    readonly recipe = signal<(RecipeDetailDto & { id: number }) | null>(null);
     readonly isLoading = signal(true);
     readonly error = signal<ApiError | null>(null);
-    readonly currentItemIndex = signal(0);
+    private readonly saved = computed(() => this.progress.state(this.recipe()?.id ?? 0, this.totalItems()));
+    readonly currentItemIndex = computed(() => this.saved().item - 1);
     readonly tipsExpanded = signal(false);
     readonly ingredientsExpanded = signal(false);
     readonly ingredientsHidden = signal(this.readIngredientsHidden());
     readonly isMobileViewport = signal(this.readMobileViewport());
-    readonly timers = signal<CookingTimer[]>([]);
+    readonly timers = computed(() => this.saved().timers);
     readonly timerName = signal('');
     readonly timerDuration = signal('');
     readonly timerDurationError = signal<string | null>(null);
-    readonly timerLimitMessage = signal<string | null>(null);
-    readonly clockMs = signal(Date.now());
     readonly timerLimitReached = computed(() => this.timers().length >= TIMER_LIMIT);
+    readonly timerLimitMessage = computed(() => this.timerLimitReached() ? TIMER_LIMIT_MESSAGE : null);
 
     readonly items = computed(() =>
         (this.recipe()?.steps ?? []).filter((step) => step.type === 'item'),
@@ -202,13 +186,27 @@ export class CookingModePageComponent implements OnInit {
         return section;
     });
 
+    constructor() {
+        effect(() => {
+            const index = this.currentItemIndex();
+            // Zmiana lub reset w innej karcie unieważnia poprzednią historię kroków.
+            if (this.historyIndex === null || index === this.historyIndex) return;
+            this.tipsExpanded.set(false);
+            if (index === this.historyIndex + 1) {
+                this.historyIndex = index;
+                this.pushStep(index);
+                return;
+            }
+            this.initializeHistory();
+        });
+    }
+
     ngOnInit(): void {
         const id = Number(this.route.snapshot.paramMap.get('id'));
         const slug = this.route.snapshot.paramMap.get('slug');
         this.variant = this.parseVariant(this.route.snapshot.queryParamMap.get('variant'));
         const isExplore = this.route.snapshot.data['cookingContext'] === 'explore';
         this.isExplore.set(isExplore);
-        this.sessionId = `${Date.now()}-${Math.random()}`;
         this.recipePath = `${isExplore ? '/explore/recipes' : '/recipes'}/${id}-${slug ?? 'przepis'}`;
         if (!Number.isInteger(id) || id <= 0) {
             this.setError({ status: 400, message: 'Nieprawidłowy adres' });
@@ -219,9 +217,11 @@ export class CookingModePageComponent implements OnInit {
         this.bindViewport();
         this.bindIngredientsStorage();
         this.bindWakeLock();
-        this.bindTimers();
         this.loadRecipe(id, isExplore, slug);
-        this.destroyRef.onDestroy(() => window.removeEventListener('popstate', this.onPopState));
+        this.destroyRef.onDestroy(() => {
+            this.resetDialog?.close(false);
+            window.removeEventListener('popstate', this.onPopState);
+        });
         window.addEventListener('popstate', this.onPopState);
     }
 
@@ -230,9 +230,13 @@ export class CookingModePageComponent implements OnInit {
         const request = isExplore
             ? this.exploreRecipesService.getExploreRecipeById(id, this.variant, { recordVisit: false })
             : this.recipesService.getRecipeById(id, this.variant, { recordVisit: false });
-        request.subscribe({
+        request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: (recipe) => {
                 if (requestId !== this.requestId) return;
+                if (!recipe.id || !Number.isSafeInteger(recipe.id) || recipe.id < 1) {
+                    this.setError({ status: 500, message: 'Nie udało się ustalić wariantu przepisu.' });
+                    return;
+                }
                 const resolvedId =
                     recipe.variant_resolution?.reason === 'VARIANT_DELETED' && recipe.id !== id
                         ? recipe.id
@@ -247,14 +251,14 @@ export class CookingModePageComponent implements OnInit {
                     )}`, { replaceUrl: true });
                     return;
                 }
-                this.recipe.set(recipe);
+                this.recipe.set({ ...recipe, id: recipe.id });
                 this.isLoading.set(false);
-                this.initializeHistory();
                 if (!this.hasItems()) {
-                    this.releaseWakeLock();
                     this.exit();
                     return;
                 }
+                this.progress.load(recipe.id, this.totalItems());
+                this.initializeHistory();
                 this.wakeLockSessionActive = true;
                 void this.requestWakeLock();
                 this.sendAnalytics(recipe);
@@ -267,7 +271,13 @@ export class CookingModePageComponent implements OnInit {
     }
 
     private readonly onPopState = (event: PopStateEvent): void => {
+        if (!this.hasItems()) return;
         const index = event.state?.cookingIndex;
+        if (event.state?.cookingSession === this.sessionId && event.state.cookingSentinel && !this.isFirst()) {
+            this.setStep(this.currentItemIndex() - 1, false);
+            this.initializeHistory();
+            return;
+        }
         if (
             event.state?.cookingSession !== this.sessionId ||
             event.state?.cookingSentinel === true ||
@@ -275,37 +285,47 @@ export class CookingModePageComponent implements OnInit {
             index < 0 ||
             index >= this.totalItems()
         ) {
-            if (this.timers().length > 0) {
-                this.restoreCookingHistory();
-                this.openExitConfirm();
-                return;
-            }
             window.setTimeout(() => this.exit(), 0);
             return;
         }
-        this.currentItemIndex.set(index);
-        this.tipsExpanded.set(false);
+        this.setStep(index, false);
     };
 
     private initializeHistory(): void {
-        if (this.historyInitialized) return;
-        this.historyInitialized = true;
-        const initialState = {
-            ...history.state,
-            cookingSession: this.sessionId,
-            cookingIndex: 0,
-            cookingSentinel: false,
-        };
-        if (this.hasDetailOrigin) {
-            history.replaceState(initialState, '', window.location.href);
+        // Po odświeżeniu zachowaj wpisy utworzone gestami użytkownika. Chromium
+        // może pominąć syntetyczne wpisy dodane przed pierwszą interakcją.
+        const entry = history.state;
+        if (this.historyIndex === null && entry?.cookingSession && entry.cookingIndex === this.currentItemIndex()) {
+            this.sessionId = entry.cookingSession;
+            this.historyIndex = entry.cookingIndex;
             return;
         }
-        history.replaceState(
-            { cookingSession: this.sessionId, cookingIndex: -1, cookingSentinel: true },
+        const fromDetail = this.historyIndex === null && this.hasDetailOrigin;
+        this.sessionId = `${Date.now()}-${Math.random()}`;
+        this.historyIndex = this.currentItemIndex();
+        let start = Math.max(0, this.historyIndex - HISTORY_BATCH_SIZE + 1);
+        if (fromDetail && start === 0) {
+            history.replaceState({ ...entry, cookingSession: this.sessionId, cookingIndex: 0 }, '', window.location.href);
+            start = 1;
+        } else {
+            history.replaceState(
+                { cookingSession: this.sessionId, cookingIndex: -1, cookingSentinel: true },
+                '',
+                window.location.href,
+            );
+        }
+        // Kolejne Wstecz muszą trafiać w gotowe wpisy, bez pushState podczas popstate.
+        for (let index = start; index <= this.historyIndex; index++) {
+            this.pushStep(index);
+        }
+    }
+
+    private pushStep(index: number): void {
+        history.pushState(
+            { cookingSession: this.sessionId, cookingIndex: index, cookingSentinel: false },
             '',
             window.location.href,
         );
-        history.pushState(initialState, '', window.location.href);
     }
 
     goBack(): void {
@@ -343,17 +363,33 @@ export class CookingModePageComponent implements OnInit {
     }
 
     requestExit(): void {
+        this.exit();
+    }
+
+    requestReset(): void {
+        const recipe = this.recipe();
+        if (!recipe || !this.hasItems() || this.resetDialog) return;
         this.retryWakeLockAfterInteraction();
-        if (this.timers().length === 0) {
-            this.exit();
-            return;
-        }
-        this.openExitConfirm();
+        this.resetDialog = this.dialog.open(CookingResetDialogComponent, {
+            disableClose: true,
+            autoFocus: 'first-tabbable',
+            ariaLabelledBy: 'cooking-reset-title',
+            ariaDescribedBy: 'cooking-reset-description',
+        });
+        this.resetDialog.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+            this.resetDialog = null;
+            if (!confirmed || this.recipe()?.id !== recipe.id) return;
+            this.progress.reset(recipe.id);
+            this.tipsExpanded.set(false);
+            this.timerName.set('');
+            this.timerDuration.set('');
+            this.timerDurationError.set(null);
+            this.initializeHistory();
+        });
     }
 
     exit(): void {
-        this.closeExitConfirm(false);
-        this.clearTimers();
+        this.resetDialog?.close(false);
         this.releaseWakeLock();
         const queryParams = this.variant ? { variant: this.variant } : {};
         void this.router.navigateByUrl(`${this.recipePath}${this.toQuery(queryParams)}`);
@@ -380,77 +416,34 @@ export class CookingModePageComponent implements OnInit {
 
     private startTimer(name: string, duration: string, error: WritableSignal<string | null>): boolean {
         this.retryWakeLockAfterInteraction();
-        this.unlockTimerAudio();
-        if (this.timerLimitReached()) {
-            this.timerLimitMessage.set(TIMER_LIMIT_MESSAGE);
-            return false;
-        }
+        const recipe = this.recipe();
+        if (!recipe || this.timerLimitReached()) return false;
         const remainingMs = Math.round(Number(duration) * 1000);
         if (!Number.isSafeInteger(remainingMs) || remainingMs <= 0) {
             error.set(TIMER_DURATION_ERROR);
             return false;
         }
         error.set(null);
-        this.timerLimitMessage.set(null);
-        const now = Date.now();
-        const timer: CookingTimer = {
-            id: `timer-${++this.timerSeq}`,
-            name: name.trim() || `Krok ${this.currentNumber()}`,
-            remainingMs,
-            status: 'running',
-            startedAt: now,
-            finishedSignalPlayed: false,
-            soundFailed: false,
-            vibrationFailed: false,
-        };
-        this.timers.update((list) => [...list, timer]);
-        this.clockMs.set(now);
-        this.ensureTimerTick();
-        return true;
+        return this.progress.addTimer(recipe.id, name.trim() || `Krok ${this.currentNumber()}`, remainingMs);
     }
 
     pauseTimer(id: string): void {
         this.retryWakeLockAfterInteraction();
-        const now = Date.now();
-        this.timers.update((list) =>
-            list.map((timer) => {
-                if (timer.id !== id || timer.status !== 'running') return timer;
-                return {
-                    ...timer,
-                    status: 'paused',
-                    remainingMs: this.remainingOf(timer, now),
-                    startedAt: null,
-                };
-            }),
-        );
-        this.clockMs.set(now);
-        this.ensureTimerTick();
+        this.progress.pauseTimer(this.recipe()!.id, id);
     }
 
     resumeTimer(id: string): void {
         this.retryWakeLockAfterInteraction();
-        const now = Date.now();
-        this.timers.update((list) =>
-            list.map((timer) => {
-                if (timer.id !== id || timer.status !== 'paused') return timer;
-                return { ...timer, status: 'running', startedAt: now };
-            }),
-        );
-        this.clockMs.set(now);
-        this.ensureTimerTick();
+        this.progress.resumeTimer(this.recipe()!.id, id);
     }
 
     stopTimer(id: string): void {
         this.retryWakeLockAfterInteraction();
-        this.timers.update((list) => list.filter((timer) => timer.id !== id));
-        if (this.timers().length < TIMER_LIMIT) {
-            this.timerLimitMessage.set(null);
-        }
-        this.ensureTimerTick();
+        this.progress.removeTimer(this.recipe()!.id, id);
     }
 
     remainingLabel(timer: CookingTimer): string {
-        return this.formatRemaining(this.remainingOf(timer, this.clockMs()));
+        return this.formatRemaining(this.progress.remaining(timer));
     }
 
     statusLabel(timer: CookingTimer): string {
@@ -459,10 +452,11 @@ export class CookingModePageComponent implements OnInit {
         return 'Działa';
     }
 
-    private setStep(index: number): void {
-        this.currentItemIndex.set(index);
+    private setStep(index: number, push = true): void {
+        this.historyIndex = index;
+        this.progress.setItem(this.recipe()!.id, index + 1);
         this.tipsExpanded.set(false);
-        history.pushState({ cookingSession: this.sessionId, cookingIndex: index }, '', window.location.href);
+        if (push) this.pushStep(index);
     }
 
     private setError(error: ApiError): void {
@@ -731,208 +725,10 @@ export class CookingModePageComponent implements OnInit {
         return encoded ? `?${encoded}` : '';
     }
 
-    private bindTimers(): void {
-        if (typeof document !== 'undefined') {
-            document.addEventListener('visibilitychange', this.onTimerVisibilityChange);
-        }
-        this.destroyRef.onDestroy(() => {
-            this.timerDestroyed = true;
-            this.stopTimerTick();
-            this.closeExitConfirm(false);
-            if (typeof document !== 'undefined') {
-                document.removeEventListener('visibilitychange', this.onTimerVisibilityChange);
-            }
-        });
-    }
-
-    private readonly onTimerVisibilityChange = (): void => {
-        if (this.timerDestroyed) return;
-        if (typeof document === 'undefined') return;
-        if (document.visibilityState !== 'visible') {
-            this.syncRunningTimers();
-            return;
-        }
-        this.suppressFinishSignals = true;
-        this.syncRunningTimers();
-        this.suppressFinishSignals = false;
-        this.clockMs.set(Date.now());
-        this.ensureTimerTick();
-    };
-
-    private readonly onTimerTick = (): void => {
-        if (this.timerDestroyed) return;
-        this.clockMs.set(Date.now());
-        this.syncRunningTimers();
-    };
-
-    private ensureTimerTick(): void {
-        const hasRunning = this.timers().some((timer) => timer.status === 'running');
-        if (!hasRunning || this.timerDestroyed) {
-            this.stopTimerTick();
-            return;
-        }
-        if (this.timerTickHandle !== null) return;
-        this.timerTickHandle = setInterval(this.onTimerTick, TIMER_TICK_MS);
-    }
-
-    private stopTimerTick(): void {
-        if (this.timerTickHandle === null) return;
-        clearInterval(this.timerTickHandle);
-        this.timerTickHandle = null;
-    }
-
-    private remainingOf(timer: CookingTimer, now: number): number {
-        if (timer.status !== 'running' || timer.startedAt === null) {
-            return Math.max(0, timer.remainingMs);
-        }
-        return Math.max(0, timer.remainingMs - (now - timer.startedAt));
-    }
-
-    private syncRunningTimers(): void {
-        const now = Date.now();
-        const allowSignals = this.canPlayFinishSignals();
-        let changed = false;
-        const finishedIds: string[] = [];
-        const next = this.timers().map((timer) => {
-            if (timer.status !== 'running') return timer;
-            if (this.remainingOf(timer, now) > 0) return timer;
-            changed = true;
-            if (allowSignals && !timer.finishedSignalPlayed) {
-                finishedIds.push(timer.id);
-            }
-            return {
-                ...timer,
-                remainingMs: 0,
-                status: 'finished' as const,
-                startedAt: null,
-                finishedSignalPlayed: true,
-            };
-        });
-        this.clockMs.set(now);
-        if (!changed) return;
-        this.timers.set(next);
-        for (const id of finishedIds) {
-            this.playFinishSignals(id);
-        }
-        this.ensureTimerTick();
-    }
-
-    private canPlayFinishSignals(): boolean {
-        if (this.suppressFinishSignals) return false;
-        if (typeof document === 'undefined') return true;
-        return document.visibilityState === 'visible';
-    }
-
-    private playFinishSignals(timerId: string): void {
-        if (!this.tryStartFinishSound(timerId)) {
-            this.markSignalFailure(timerId, 'sound');
-        }
-        if (!this.tryVibrate()) {
-            this.markSignalFailure(timerId, 'vibration');
-        }
-    }
-
-    private tryStartFinishSound(timerId: string): boolean {
-        try {
-            if (typeof Audio !== 'function') return false;
-            const audio = new Audio(TIMER_SOUND_SRC);
-            const playResult = audio.play();
-            if (playResult && typeof playResult.then === 'function') {
-                void playResult.catch(() => this.markSignalFailure(timerId, 'sound'));
-            }
-            return true;
-        } catch {
-            return false;
-        }
-    }
-
-    private tryVibrate(): boolean {
-        try {
-            if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
-                return false;
-            }
-            return navigator.vibrate(TIMER_VIBRATE_PATTERN) === true;
-        } catch {
-            return false;
-        }
-    }
-
-    private markSignalFailure(timerId: string, kind: 'sound' | 'vibration'): void {
-        this.timers.update((list) =>
-            list.map((timer) => {
-                if (timer.id !== timerId || timer.status !== 'finished') return timer;
-                if (kind === 'sound') return { ...timer, soundFailed: true };
-                return { ...timer, vibrationFailed: true };
-            }),
-        );
-    }
-
-    private unlockTimerAudio(): void {
-        try {
-            if (typeof Audio !== 'function') return;
-            const audio = new Audio(TIMER_SOUND_SRC);
-            audio.muted = true;
-            const playResult = audio.play();
-            if (playResult && typeof playResult.then === 'function') {
-                void playResult
-                    .then(() => {
-                        audio.pause();
-                    })
-                    .catch(() => undefined);
-            }
-        } catch {
-            // Gest dodania tylko odblokowuje późniejszy sygnał.
-        }
-    }
-
     private formatRemaining(ms: number): string {
         const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
         const minutes = Math.floor(totalSeconds / 60);
         const seconds = totalSeconds % 60;
         return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    }
-
-    private openExitConfirm(): void {
-        if (this.exitDialogRef) return;
-        this.exitDialogRef = this.dialog.open(CookingExitDialogComponent, {
-            disableClose: true,
-            autoFocus: 'dialog',
-            ariaLabelledBy: 'cooking-exit-title',
-        });
-        this.exitDialogRef.afterClosed().subscribe((confirmed) => {
-            this.exitDialogRef = null;
-            if (confirmed === true) {
-                this.exit();
-                return;
-            }
-        });
-    }
-
-    private closeExitConfirm(confirmed: boolean): void {
-        if (!this.exitDialogRef) return;
-        const dialogRef = this.exitDialogRef;
-        this.exitDialogRef = null;
-        dialogRef.close(confirmed);
-    }
-
-    private restoreCookingHistory(): void {
-        history.pushState(
-            {
-                cookingSession: this.sessionId,
-                cookingIndex: this.currentItemIndex(),
-                cookingSentinel: false,
-            },
-            '',
-            window.location.href,
-        );
-    }
-
-    private clearTimers(): void {
-        this.timers.set([]);
-        this.timerName.set('');
-        this.timerDuration.set('');
-        this.timerDurationError.set(null);
-        this.timerLimitMessage.set(null);
-        this.stopTimerTick();
     }
 }

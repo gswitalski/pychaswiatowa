@@ -33,7 +33,12 @@
                     <p class="variant">{{ recipe()!.variant_name }}</p>
                 }
             </div>
-            <button mat-stroked-button type="button" (click)="requestExit()">Wyjdź do przepisu</button>
+            <div class="cooking-actions">
+                <button mat-stroked-button type="button" (click)="requestExit()">Wyjdź do przepisu</button>
+                <button mat-button type="button" aria-label="Zacznij od nowa" (click)="requestReset()">
+                    Zacznij od nowa
+                </button>
+            </div>
         </header>
 
         @if (wakeLockUnavailable()) {
@@ -191,9 +196,9 @@
                     {{ timerDurationError() }}
                 </p>
             }
-            @if (timerLimitMessage() || timerLimitReached()) {
+            @if (timerLimitMessage()) {
                 <p id="timer-limit-message" class="timer-limit" role="status" aria-live="polite">
-                    {{ timerLimitMessage() || 'Możesz mieć maksymalnie 5 timerów.' }}
+                    {{ timerLimitMessage() }}
                 </p>
             }
             @if (timers().length > 0) {
@@ -205,10 +210,10 @@
                                 <p class="timer-remaining" aria-live="polite">{{ remainingLabel(timer) }}</p>
                                 <p class="timer-status" aria-live="polite">{{ statusLabel(timer) }}</p>
                                 @if (timer.status === 'finished' && timer.soundFailed) {
-                                    <p class="timer-signal-note">Nie udało się odtworzyć dźwięku.</p>
+                                    <p class="timer-signal-note" aria-live="polite">Nie udało się odtworzyć dźwięku.</p>
                                 }
                                 @if (timer.status === 'finished' && timer.vibrationFailed) {
-                                    <p class="timer-signal-note">Nie udało się zawibrować.</p>
+                                    <p class="timer-signal-note" aria-live="polite">Nie udało się zawibrować.</p>
                                 }
                             </div>
                             <div class="timer-actions">

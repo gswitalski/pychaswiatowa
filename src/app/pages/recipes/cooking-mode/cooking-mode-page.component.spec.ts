@@ -7,6 +7,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CookingModePageComponent } from './cooking-mode-page.component';
+import { COOKING_PROGRESS_KEY, CookingProgressService } from '../../../core/services/cooking-progress.service';
 import { RecipesService } from '../services/recipes.service';
 import { ExploreRecipesService } from '../../../core/services/explore-recipes.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
@@ -30,7 +31,7 @@ const dto = {
         { type: 'item' as const, content: '2 marchewki' },
         { type: 'item' as const, content: '1 cebula' },
     ],
-} as never;
+};
 
 interface MatchMediaController {
     setMobile: (matches: boolean) => void;
@@ -212,12 +213,15 @@ describe('CookingModePageComponent', () => {
 
     beforeEach(() => {
         history.replaceState(null, '', window.location.href);
+        localStorage.removeItem(COOKING_PROGRESS_KEY);
         localStorage.removeItem(INGREDIENTS_HIDDEN_STORAGE_KEY);
         matchMedia = installMatchMedia(false);
         wakeLock = installWakeLock();
     });
 
     afterEach(() => {
+        TestBed.resetTestingModule();
+        localStorage.removeItem(COOKING_PROGRESS_KEY);
         localStorage.removeItem(INGREDIENTS_HIDDEN_STORAGE_KEY);
         wakeLock.restore();
         vi.unstubAllGlobals();
@@ -1364,15 +1368,12 @@ describe('CookingModePageComponent', () => {
         let intervalSpy: ReturnType<typeof vi.spyOn>;
         let clearIntervalSpy: ReturnType<typeof vi.spyOn>;
 
-        function setupCooking(options?: {
-            context?: 'private' | 'explore';
-            navigateByUrl?: ReturnType<typeof vi.fn>;
-        }) {
+        function setupCooking(options?: Parameters<typeof cookingProviders>[0]) {
             const navigateByUrl = options?.navigateByUrl ?? vi.fn();
             TestBed.configureTestingModule({
                 imports: [CookingModePageComponent, NoopAnimationsModule],
                 providers: cookingProviders({
-                    context: options?.context,
+                    ...options,
                     navigateByUrl,
                 }),
             });
@@ -1676,7 +1677,7 @@ describe('CookingModePageComponent', () => {
             component.stopTimer(component.timers()[0]!.id);
             fixture.detectChanges();
             expect(component.timers()).toHaveLength(0);
-            expect(document.querySelector('pych-cooking-exit-dialog')).toBeNull();
+            expect(document.querySelector('[role=dialog]')).toBeNull();
         });
 
         it('blokuje szósty timer łącznie z zakończonymi i zwalnia miejsce po usunięciu', () => {
@@ -1769,18 +1770,26 @@ describe('CookingModePageComponent', () => {
             expect(component.remainingLabel(component.timers()[0]!)).toBe('00:06');
         });
 
-        it('pyta o wyjście, anulowanie zostawia krok i timery, a potwierdzenie czyści sesję', async () => {
+        it('pyta o reset, odlicza w dialogu i po potwierdzeniu czyści tylko aktywny wariant', async () => {
             const navigateByUrl = vi.fn();
             const { fixture, component } = setupCooking({ navigateByUrl });
-            addTimer(component, 'Sos', '30');
+            const progress = TestBed.inject(CookingProgressService);
+            progress.setItem(8, 2);
+            progress.addTimer(8, 'Ryż', 30000);
+            addTimer(component, 'Sos', '1');
             component.goNext();
-            component.requestExit();
+            fixture.detectChanges();
+            const reset = fixture.nativeElement.querySelector('button[aria-label="Zacznij od nowa"]');
+            reset.click();
             fixture.detectChanges();
             await flushDialog();
+            now += 1000;
+            tick?.();
             fixture.detectChanges();
 
-            const dialog = document.querySelector('pych-cooking-exit-dialog');
-            expect(dialog).toBeTruthy();
+            expect(vibrate).toHaveBeenCalledTimes(1);
+            const dialog = document.querySelector('pych-cooking-reset-dialog');
+            expect(dialog?.textContent).toContain('tego wariantu');
             expect(dialog?.textContent).toContain('Anuluj');
             (Array.from(dialog!.querySelectorAll('button')).find((button) =>
                 button.textContent?.includes('Anuluj'),
@@ -1790,29 +1799,36 @@ describe('CookingModePageComponent', () => {
 
             expect(navigateByUrl).not.toHaveBeenCalled();
             expect(component.currentNumber()).toBe(2);
-            expect(component.timers()).toHaveLength(1);
+            expect(component.timers()[0].status).toBe('finished');
 
-            component.requestExit();
+            reset.click();
             fixture.detectChanges();
             await flushDialog();
-            const confirmDialog = document.querySelector('pych-cooking-exit-dialog');
+            const confirmDialog = document.querySelector('pych-cooking-reset-dialog');
             (Array.from(confirmDialog!.querySelectorAll('button')).find((button) =>
-                button.textContent?.includes('Wyjdź'),
+                button.textContent?.includes('Zacznij od nowa'),
             ) as HTMLButtonElement).click();
             await flushDialog();
             fixture.detectChanges();
 
-            expect(navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
+            expect(navigateByUrl).not.toHaveBeenCalled();
+            expect(component.currentNumber()).toBe(1);
             expect(component.timers()).toHaveLength(0);
+            expect(progress.state(8)).toMatchObject({ item: 2, timers: [{ name: 'Ryż' }] });
+            expect(history.state.cookingIndex).toBe(0);
+            reset.click();
+            fixture.detectChanges();
+            await flushDialog();
+            expect(document.querySelector('pych-cooking-reset-dialog')).toBeTruthy();
         });
 
-        it('systemowy Wstecz z kroku 1 przy timerze pyta o wyjście, a przycisk Wstecz nic nie robi', async () => {
+        it('systemowy Wstecz z kroku 1 wychodzi bez pytania, a przycisk Wstecz nic nie robi', async () => {
             const navigateByUrl = vi.fn();
             const { fixture, component } = setupCooking({ navigateByUrl });
             addTimer(component, 'Sos', '30');
             component.goBack();
             expect(component.currentNumber()).toBe(1);
-            expect(document.querySelector('pych-cooking-exit-dialog')).toBeNull();
+            expect(navigateByUrl).not.toHaveBeenCalled();
 
             window.dispatchEvent(
                 new PopStateEvent('popstate', {
@@ -1824,9 +1840,9 @@ describe('CookingModePageComponent', () => {
                 }),
             );
             fixture.detectChanges();
-            await flushDialog();
-            expect(document.querySelector('pych-cooking-exit-dialog')).toBeTruthy();
-            expect(navigateByUrl).not.toHaveBeenCalled();
+            await new Promise(resolve => window.setTimeout(resolve, 0));
+            expect(document.querySelector('[role=dialog]')).toBeNull();
+            expect(navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
             expect(component.currentNumber()).toBe(1);
             expect(component.timers()).toHaveLength(1);
         });
@@ -1869,18 +1885,159 @@ describe('CookingModePageComponent', () => {
             expect(fixture.nativeElement.textContent).toContain('Podaj czas większy od zera.');
         });
 
-        it('po ponownym utworzeniu zaczyna bez timerów i od pierwszego kroku', () => {
+        it('wychodzi bez pytania, wraca po czasie i odtwarza krok, pauzę oraz zegar po zamknięciu', () => {
             const first = setupCooking();
             addTimer(first.component, 'Sos', '30');
+            addTimer(first.component, 'Ryż', '45');
+            first.component.pauseTimer(first.component.timers()[1].id);
             first.component.goNext();
-            expect(first.component.timers()).toHaveLength(1);
+            first.fixture.detectChanges();
+            first.component.requestExit();
+            first.fixture.detectChanges();
+            expect(first.navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
+            expect(document.querySelector('[role=dialog]')).toBeNull();
             first.fixture.destroy();
+            now += 5000;
+            const reopened = TestBed.createComponent(CookingModePageComponent);
+            reopened.detectChanges();
+            expect(reopened.nativeElement.textContent).toContain('00:25');
+            expect(reopened.componentInstance.currentNumber()).toBe(2);
 
             TestBed.resetTestingModule();
-            const second = setupCooking();
-            expect(second.component.timers()).toHaveLength(0);
-            expect(second.component.currentNumber()).toBe(1);
-            expect(second.fixture.nativeElement.textContent).not.toContain('Wyjść z trybu gotowania?');
+            now += 8000;
+            const gtag = vi.fn();
+            vi.stubGlobal('gtag', gtag);
+            const { fixture, component } = setupCooking();
+            expect(component.currentNumber()).toBe(2);
+            expect(fixture.nativeElement.textContent).toContain('00:17');
+            expect(component.timers()[1]).toMatchObject({ status: 'paused', remainingMs: 45000 });
+            expect(gtag).toHaveBeenCalledTimes(1);
+            expect(history.state.cookingIndex).toBe(1);
+            window.dispatchEvent(new PopStateEvent('popstate', {
+                state: { cookingSession: history.state.cookingSession, cookingSentinel: true, cookingIndex: -1 },
+            }));
+            fixture.detectChanges();
+            expect(component.currentNumber()).toBe(1);
+            expect(JSON.parse(localStorage.getItem(COOKING_PROGRESS_KEY)!)['7'].item).toBe(1);
+
+            TestBed.resetTestingModule();
+            now += 20000;
+            const expired = setupCooking();
+            expect(expired.component.timers()[0].status).toBe('finished');
+            expect(expired.component.timers()[1]).toMatchObject({ status: 'paused', remainingMs: 45000 });
+            expect(vibrate).not.toHaveBeenCalled();
+        });
+
+        it('odtwarza wpisy do kolejnych Wstecz bez dodawania wpisów w trakcie cofania', async () => {
+            localStorage.setItem(COOKING_PROGRESS_KEY, JSON.stringify({ 7: { item: 2, timers: [] } }));
+            const push = vi.spyOn(history, 'pushState');
+            const { fixture, component, navigateByUrl } = setupCooking();
+            const entries = push.mock.calls.map(([entry]) => entry);
+            expect(entries.map(entry => entry.cookingIndex)).toEqual([0, 1]);
+            addTimer(component, 'Sos', '60');
+            window.dispatchEvent(new PopStateEvent('popstate', { state: entries[0] }));
+            fixture.detectChanges();
+            expect(component.currentNumber()).toBe(1);
+            expect(push).toHaveBeenCalledTimes(2);
+            window.dispatchEvent(new PopStateEvent('popstate', {
+                state: { cookingSession: entries[0].cookingSession, cookingSentinel: true, cookingIndex: -1 },
+            }));
+            await new Promise(resolve => window.setTimeout(resolve, 0));
+            expect(navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
+            expect(component.timers()).toHaveLength(1);
+        });
+
+        it('po przeładowaniu nie dokłada wpisu historii i respektuje poprzednią sesję kroków', () => {
+            const first = setupCooking();
+            const previous = history.state;
+            first.component.goNext();
+            first.fixture.detectChanges();
+            TestBed.resetTestingModule();
+            const push = vi.spyOn(history, 'pushState');
+            const { fixture, component } = setupCooking();
+            expect(component.currentNumber()).toBe(2);
+            expect(push).not.toHaveBeenCalled();
+            window.dispatchEvent(new PopStateEvent('popstate', { state: previous }));
+            fixture.detectChanges();
+            expect(component.currentNumber()).toBe(1);
+        });
+
+        it('dzieli postęp obu tras po loginie i wylogowaniu, bez flagi składników i ponownych GET', async () => {
+            const first = setupCooking({ context: 'explore', role: 'guest' });
+            first.component.goNext();
+            first.component.hideIngredients();
+            addTimer(first.component, 'Sos', '30');
+            first.fixture.detectChanges();
+            expect(localStorage.getItem(COOKING_PROGRESS_KEY)).not.toContain('ingredients');
+
+            for (const role of ['user', 'premium', 'admin', 'guest'] as const) {
+                TestBed.resetTestingModule();
+                const context = role === 'guest' ? 'explore' : 'private';
+                const getRecipeById = vi.fn(() => of(dto));
+                const getExploreRecipeById = vi.fn(() => of(dto));
+                const { component, fixture } = setupCooking({ role, context, getRecipeById, getExploreRecipeById });
+                await Promise.resolve();
+                fixture.detectChanges();
+                expect(component.isAuthenticated()).toBe(role !== 'guest');
+                expect(component.timers()[0].name).toBe('Sos');
+                expect(component.currentNumber()).toBe(2);
+                expect(component.ingredientsHidden()).toBe(true);
+                expect(getRecipeById).toHaveBeenCalledTimes(context === 'private' ? 1 : 0);
+                expect(getExploreRecipeById).toHaveBeenCalledTimes(context === 'explore' ? 1 : 0);
+                expect(context === 'private' ? getRecipeById : getExploreRecipeById)
+                    .toHaveBeenCalledWith(7, undefined, { recordVisit: false });
+            }
+        });
+
+        it('rozdziela warianty po ID odpowiedzi i przy usuniętym kroku zachowuje timery', () => {
+            const getRecipeById = vi.fn()
+                .mockReturnValueOnce(of(dto))
+                .mockReturnValueOnce(of({ ...dto, id: 9 }))
+                .mockReturnValueOnce(of({ ...dto, steps: dto.steps.slice(0, 2) }));
+            const first = setupCooking({ getRecipeById, variant: '9' });
+            first.component.goNext();
+            addTimer(first.component, 'Sos', '2');
+            first.fixture.detectChanges();
+            first.fixture.destroy();
+            const other = TestBed.createComponent(CookingModePageComponent);
+            other.detectChanges();
+            expect(other.componentInstance.currentNumber()).toBe(1);
+            expect(other.componentInstance.timers()).toEqual([]);
+            now += 2100;
+            tick?.();
+            other.detectChanges();
+            expect(vibrate).toHaveBeenCalledTimes(1);
+            other.destroy();
+            const edited = TestBed.createComponent(CookingModePageComponent);
+            edited.detectChanges();
+            expect(edited.componentInstance.currentNumber()).toBe(1);
+            expect(edited.componentInstance.timers()[0]).toMatchObject({ name: 'Sos', status: 'finished' });
+            expect(getRecipeById).toHaveBeenCalledTimes(3);
+        });
+
+        it('odświeża krok, timer i reset z innej instancji przez storage bez nowego GET', () => {
+            const getRecipeById = vi.fn(() => of(dto));
+            const { fixture, component } = setupCooking({ getRecipeById });
+            const other = TestBed.runInInjectionContext(() => new CookingProgressService());
+            const sync = () => {
+                window.dispatchEvent(new StorageEvent('storage', {
+                    key: COOKING_PROGRESS_KEY, newValue: localStorage.getItem(COOKING_PROGRESS_KEY),
+                }));
+                fixture.detectChanges();
+            };
+            other.setItem(7, 2);
+            other.addTimer(7, 'Sos', 20000);
+            expect(component.currentNumber()).toBe(1);
+            sync();
+            expect(fixture.nativeElement.querySelector('.step-count').textContent).toContain('2 / 2');
+            expect(fixture.nativeElement.textContent).toContain('Sos');
+            expect(history.state.cookingIndex).toBe(1);
+            other.reset(7);
+            sync();
+            expect(history.state.cookingIndex).toBe(0);
+            expect(component.currentNumber()).toBe(1);
+            expect(component.timers()).toEqual([]);
+            expect(getRecipeById).toHaveBeenCalledTimes(1);
         });
 
         it('udostępnia te same timery w kontekście explore', () => {

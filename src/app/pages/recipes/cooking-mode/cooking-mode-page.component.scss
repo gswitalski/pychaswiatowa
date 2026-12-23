@@ -66,6 +66,19 @@
     gap: 1rem;
 }
 
+.cooking-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+}
+
+.cooking-header,
+.step-text,
+.ingredients-panel {
+    overflow-wrap: anywhere;
+}
+
 h1 {
     margin: 0;
     font-size: clamp(1.4rem, 3vw, 2rem);
@@ -327,8 +340,8 @@ h1 {
         flex-direction: column;
     }
 
-    .cooking-header button {
-        align-self: flex-start;
+    .cooking-actions {
+        justify-content: flex-start;
     }
 
     .timer-form,
