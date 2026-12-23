@@ -96,3 +96,4 @@ powtórzyć `revoke`.
 | PS-178 | Ukrycie listy składników w trybie gotowania | zakończone | pusty stan i wskazówki pokryte Vitest (brak takich seedów); premium i admin nieklikane osobno |
 | PS-175 | Propozycja czasu z tekstu kroku w trybie gotowania | zakończone | premium i admin nieklikane osobno; limit 5 pokryty Vitest |
 | PS-176 | Lokalny zapis kroku i timerów w trybie gotowania | zakończone | dźwięk, wibracja i zgaszony ekran nie sprawdzone w automatycznej przeglądarce |
+| PS-177 | Pasek timerów na szczegółach przepisu | zakończone | dźwięk, wibracja i zgaszony ekran nie sprawdzone w automatycznej przeglądarce |

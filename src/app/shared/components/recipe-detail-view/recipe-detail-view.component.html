@@ -184,6 +184,15 @@
         }
 
         <div class="recipe-content">
+            @if (timerRecipeId(); as id) {
+                <pych-recipe-detail-timer-bar
+                    [recipeId]="id"
+                    [hasCookingSteps]="hasCookingSteps()"
+                    [style.top.px]="headerHeight()"
+                    (cook)="cook.emit()"
+                />
+            }
+
             <div class="recipe-header-section">
                 <div class="recipe-info">
                     <pych-recipe-header

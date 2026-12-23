@@ -1,0 +1,22 @@
+@if (timers().length) {
+    <section aria-label="Aktywne timery gotowania">
+        <ul>
+            @for (timer of timers(); track timer.id) {
+                <li>
+                    <strong>{{ timer.name }}</strong>
+                    <span class="time">{{ remaining(timer) }}</span>
+                    <span class="status" aria-live="polite">{{ labels[timer.status] }}</span>
+                </li>
+            }
+        </ul>
+        <button
+            mat-flat-button
+            type="button"
+            aria-label="Otwórz tryb Gotuj"
+            [disabled]="!hasCookingSteps()"
+            (click)="cook.emit()"
+        >
+            Gotuj
+        </button>
+    </section>
+}

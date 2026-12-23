@@ -3,10 +3,20 @@ import 'zone.js/testing';
 import { BrowserDynamicTestingModule, platformBrowserDynamicTesting } from '@angular/platform-browser-dynamic/testing';
 import { TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { describe, expect, it, beforeAll, vi } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll, vi } from 'vitest';
 import { render } from '@testing-library/angular';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { NEVER, of } from 'rxjs';
 import { RecipeDetailViewComponent } from './recipe-detail-view.component';
 import type { RecipeDetailDto } from '../../../../../shared/contracts/types';
+import { AuthService } from '../../../core/services/auth.service';
+import { COOKING_PROGRESS_KEY, CookingProgressService } from '../../../core/services/cooking-progress.service';
+import { ExploreRecipesService } from '../../../core/services/explore-recipes.service';
+import { MyPlanService } from '../../../core/services/my-plan.service';
+import { SupabaseService } from '../../../core/services/supabase.service';
+import { ExploreRecipeDetailPageComponent } from '../../../pages/explore/explore-recipe-detail/explore-recipe-detail-page.component';
+import { RecipeDetailPageComponent } from '../../../pages/recipes/recipe-detail/recipe-detail-page.component';
+import { RecipesService } from '../../../pages/recipes/services/recipes.service';
 import { RecipeNoteService } from '../../../core/services/recipe-note.service';
 import { UnsavedChangesService } from '../../../core/services/unsaved-changes.service';
 import { MatDialog } from '@angular/material/dialog';
@@ -76,10 +86,161 @@ async function setup(
     return rendered;
 }
 
-describe('RecipeDetailViewComponent — przełącznik wariantów', () => {
+describe('RecipeDetailViewComponent', () => {
     beforeAll(() => {
         TestBed.resetTestEnvironment();
         TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
+    });
+
+    describe('pasek timerów szczegółów', () => {
+        const bar = 'pych-recipe-detail-timer-bar';
+        const saved = JSON.stringify({
+            1: { item: 1, timers: [{
+                id: 'a', name: 'Makaron', status: 'paused', remainingMs: 30_000, startedAt: null,
+                finishedSignalPlayed: false, soundFailed: false, vibrationFailed: false,
+            }] },
+        });
+        const steps: RecipeDetailDto['steps'] = [{ type: 'item', content: 'Wymieszaj' }];
+
+        afterEach(() => {
+            vi.restoreAllMocks();
+            vi.unstubAllGlobals();
+            localStorage.removeItem(COOKING_PROGRESS_KEY);
+        });
+
+        it('pod nagłówkiem otwiera Gotuj tym samym zdarzeniem, bez zmian notatki i flag', async () => {
+            localStorage.setItem(COOKING_PROGRESS_KEY, saved);
+            const { fixture, container } = await setup(recipe({ steps, my_note: null }), true, true);
+            const cook = vi.fn();
+            const flags = vi.fn();
+            fixture.componentInstance.cook.subscribe(cook);
+            fixture.componentInstance.flagsChange.subscribe(flags);
+            const sticky = container.querySelector(`pych-page-header + .recipe-content > ${bar}:first-child`);
+            expect(sticky?.nextElementSibling?.classList.contains('recipe-header-section')).toBe(true);
+            expect(container.querySelector('pych-recipe-flag-toggles')).toBeTruthy();
+            container.querySelector<HTMLButtonElement>('pych-recipe-note button')!.click();
+            fixture.detectChanges();
+            const note = container.querySelector<HTMLTextAreaElement>('textarea')!;
+            note.value = 'Szkic';
+            note.dispatchEvent(new Event('input'));
+            fixture.detectChanges();
+            sticky!.querySelector('button')!.click();
+            fixture.detectChanges();
+            expect(cook).toHaveBeenCalledTimes(1);
+            expect(TestBed.inject(UnsavedChangesService).setDirty).toHaveBeenLastCalledWith(expect.any(String), true);
+            expect(note.value).toBe('Szkic');
+            expect(flags).not.toHaveBeenCalled();
+            container.querySelector<HTMLButtonElement>('.cooking-actions button')!.click();
+            fixture.detectChanges();
+            expect(cook).toHaveBeenCalledTimes(2);
+        });
+
+        it('blokuje oba wejścia bez item', async () => {
+            localStorage.setItem(COOKING_PROGRESS_KEY, saved);
+            const { container } = await setup(recipe({ steps: [{ type: 'header', content: 'Sos' }] }));
+            expect(container.querySelector<HTMLButtonElement>(`${bar} button`)?.disabled).toBe(true);
+            expect(container.querySelector<HTMLButtonElement>('.cooking-actions button')?.disabled).toBe(true);
+        });
+
+        it('chowa poprzedni timer już w trakcie ładowania i zachowuje zapis', async () => {
+            localStorage.setItem(COOKING_PROGRESS_KEY, saved);
+            const { fixture, container } = await setup(recipe({ steps }));
+            expect(container.querySelector(bar)).toBeTruthy();
+            fixture.componentRef.setInput('isLoading', true);
+            fixture.detectChanges();
+            expect(container.querySelector(bar)).toBeNull();
+            fixture.componentRef.setInput('recipe', recipe({ id: 2 }));
+            fixture.componentRef.setInput('isLoading', false);
+            fixture.detectChanges();
+            expect(container.querySelector(bar)).toBeNull();
+            fixture.componentRef.setInput('recipe', recipe());
+            fixture.detectChanges();
+            expect(container.querySelector(bar)?.textContent).toContain('Makaron');
+            TestBed.inject(CookingProgressService).reset(1);
+            fixture.detectChanges();
+            expect(container.querySelector(bar)).toBeNull();
+        });
+
+        it.each([403, 404, 500])('po błędzie %i ukrywa pasek aż do odzyskania dostępu', async status => {
+            localStorage.setItem(COOKING_PROGRESS_KEY, saved);
+            const { fixture, container } = await setup(recipe());
+            expect(container.querySelector(bar)).toBeTruthy();
+            fixture.componentRef.setInput('error', { status, message: 'Błąd' });
+            fixture.detectChanges();
+            expect(container.querySelector(bar)).toBeNull();
+            fixture.componentRef.setInput('error', null);
+            fixture.detectChanges();
+            expect(container.querySelector(bar)?.textContent).toContain('Makaron');
+            fixture.componentRef.setInput('recipe', null);
+            fixture.detectChanges();
+            expect(container.querySelector(bar)).toBeNull();
+        });
+
+        for (const page of [RecipeDetailPageComponent, ExploreRecipeDetailPageComponent]) {
+            const explore = page === ExploreRecipeDetailPageComponent;
+            const prefix = explore ? '/explore/recipes' : '/recipes';
+            const defaultRole = explore ? 'guest' : 'user';
+            it.each([
+                ['poprawny', defaultRole],
+                ['poprawny', 'premium'],
+                ['poprawny', 'admin'],
+                ['uszkodzony', defaultRole],
+                ['niedostępny', defaultRole],
+                ['brak', defaultRole],
+            ])(
+                `${prefix}: jeden GET i nawigacja według wczytanego wariantu (zapis: %s, rola: %s)`,
+                async (storage, role) => {
+                    const gtag = vi.fn();
+                    vi.stubGlobal('gtag', gtag);
+                    if (storage === 'poprawny') localStorage.setItem(COOKING_PROGRESS_KEY, saved);
+                    if (storage === 'uszkodzony') localStorage.setItem(COOKING_PROGRESS_KEY, '{');
+                    if (storage === 'niedostępny') {
+                        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw Error('blocked'); });
+                    }
+                    const getRecipeById = vi.fn(() => of(recipe({ steps })));
+                    const getExploreRecipeById = vi.fn(() => of(recipe({ steps })));
+                    const navigateByUrl = vi.fn();
+                    const queryParamMap = convertToParamMap({ variant: '1' });
+                    const session = role === 'guest' ? null : { user: { id: explore ? 'user-2' : 'user-1' } };
+                    await TestBed.configureTestingModule({
+                        imports: [page, NoopAnimationsModule],
+                        providers: [
+                            { provide: ActivatedRoute, useValue: {
+                                snapshot: { queryParamMap },
+                                paramMap: of(convertToParamMap({ id: '9', slug: 'zupa' })),
+                                queryParamMap: of(queryParamMap),
+                            } },
+                            { provide: Router, useValue: { navigateByUrl, events: NEVER } },
+                            { provide: AuthService, useValue: { appRole: () => role } },
+                            { provide: RecipesService, useValue: { getRecipeById } },
+                            { provide: ExploreRecipesService, useValue: { getExploreRecipeById } },
+                            { provide: SupabaseService, useValue: {
+                                auth: { getSession: async () => ({ data: { session } }) },
+                            } },
+                            { provide: MyPlanService, useValue: { planChanges: NEVER } },
+                        ],
+                    }).compileComponents();
+                    const fixture = TestBed.createComponent<unknown>(page);
+                    fixture.detectChanges();
+                    await fixture.whenStable();
+                    fixture.detectChanges();
+                    const root: HTMLElement = fixture.nativeElement;
+                    expect(root.querySelector('.recipe-title')?.textContent).toContain('Zupa');
+                    if (storage === 'poprawny') {
+                        root.querySelector<HTMLButtonElement>(`${bar} button`)!.click();
+                        fixture.detectChanges();
+                        expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith(`${prefix}/1-zupa/cooking?variant=1`, {
+                            state: { cookingOrigin: true },
+                        });
+                    } else {
+                        expect(root.querySelector(bar)).toBeNull();
+                    }
+                    expect(explore ? getExploreRecipeById : getRecipeById).toHaveBeenCalledExactlyOnceWith(9, 1);
+                    expect(explore ? getRecipeById : getExploreRecipeById).not.toHaveBeenCalled();
+                    expect(gtag).not.toHaveBeenCalled();
+                },
+            );
+        }
     });
 
     it('ukrywa przełącznik dla jednego wariantu', async () => {

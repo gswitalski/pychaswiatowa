@@ -89,6 +89,25 @@
     padding-top: 2rem;
 }
 
+pych-page-header {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+pych-recipe-detail-timer-bar {
+    --public-header-height: 64px;
+    position: sticky;
+    top: var(--public-header-height);
+    z-index: 90;
+    background: var(--mat-sys-background);
+
+    @media (max-width: 959px) {
+        --public-header-height: 56px;
+    }
+}
+
 .recipe-detail-container.is-loading {
     opacity: 0.5;
     pointer-events: none;
