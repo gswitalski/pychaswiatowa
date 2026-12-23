@@ -70,6 +70,101 @@ function installMatchMedia(initialMobile: boolean): MatchMediaController {
     };
 }
 
+interface WakeLockSentinelMock {
+    released: boolean;
+    type: WakeLockType;
+    onrelease: ((this: WakeLockSentinel, ev: Event) => unknown) | null;
+    release: ReturnType<typeof vi.fn>;
+    addEventListener: ReturnType<typeof vi.fn>;
+    removeEventListener: ReturnType<typeof vi.fn>;
+    dispatchRelease: () => void;
+}
+
+interface WakeLockController {
+    request: ReturnType<typeof vi.fn>;
+    sentinel: WakeLockSentinelMock;
+    setVisibility: (state: DocumentVisibilityState) => void;
+    restore: () => void;
+}
+
+function createWakeLockSentinel(): WakeLockSentinelMock {
+    const listeners = new Set<EventListener>();
+    const sentinel: WakeLockSentinelMock = {
+        released: false,
+        type: 'screen',
+        onrelease: null,
+        release: vi.fn(async () => {
+            sentinel.dispatchRelease();
+        }),
+        addEventListener: vi.fn((type: string, listener: EventListener) => {
+            if (type === 'release') listeners.add(listener);
+        }),
+        removeEventListener: vi.fn((type: string, listener: EventListener) => {
+            listeners.delete(listener);
+        }),
+        dispatchRelease: () => {
+            if (sentinel.released) return;
+            sentinel.released = true;
+            const event = new Event('release');
+            for (const listener of listeners) listener.call(sentinel as unknown as WakeLockSentinel, event);
+            sentinel.onrelease?.call(sentinel as unknown as WakeLockSentinel, event);
+        },
+    };
+    return sentinel;
+}
+
+function installWakeLock(options?: {
+    request?: ReturnType<typeof vi.fn>;
+    missing?: boolean;
+}): WakeLockController {
+    const sentinel = createWakeLockSentinel();
+    const request = options?.request ?? vi.fn(async () => sentinel);
+    const originalWakeLock = Object.getOwnPropertyDescriptor(navigator, 'wakeLock');
+    const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    let visibility: DocumentVisibilityState = 'visible';
+
+    Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => visibility,
+    });
+
+    if (options?.missing) {
+        Object.defineProperty(navigator, 'wakeLock', {
+            configurable: true,
+            value: undefined,
+        });
+    } else {
+        Object.defineProperty(navigator, 'wakeLock', {
+            configurable: true,
+            value: { request },
+        });
+    }
+
+    return {
+        request,
+        sentinel,
+        setVisibility: (state: DocumentVisibilityState) => {
+            visibility = state;
+            document.dispatchEvent(new Event('visibilitychange'));
+        },
+        restore: () => {
+            if (originalWakeLock) {
+                Object.defineProperty(navigator, 'wakeLock', originalWakeLock);
+            } else {
+                Reflect.deleteProperty(navigator, 'wakeLock');
+            }
+            if (originalVisibility) {
+                Object.defineProperty(document, 'visibilityState', originalVisibility);
+            }
+        },
+    };
+}
+
+async function flushWakeLock(): Promise<void> {
+    await Promise.resolve();
+    await Promise.resolve();
+}
+
 function cookingProviders(options: {
     context?: 'private' | 'explore';
     variant?: string | null;
@@ -104,6 +199,7 @@ function cookingProviders(options: {
 
 describe('CookingModePageComponent', () => {
     let matchMedia: MatchMediaController;
+    let wakeLock: WakeLockController;
 
     beforeAll(() => {
         TestBed.resetTestEnvironment();
@@ -113,9 +209,11 @@ describe('CookingModePageComponent', () => {
     beforeEach(() => {
         history.replaceState(null, '', window.location.href);
         matchMedia = installMatchMedia(false);
+        wakeLock = installWakeLock();
     });
 
     afterEach(() => {
+        wakeLock.restore();
         vi.unstubAllGlobals();
     });
 
@@ -630,5 +728,346 @@ describe('CookingModePageComponent', () => {
             (second.nativeElement.querySelector('details.ingredients-panel') as HTMLDetailsElement).open,
         ).toBe(false);
         expect(getRecipeById).toHaveBeenCalledTimes(2);
+    });
+
+    it('żąda utrzymania ekranu po pokazaniu kroków i nie pokazuje komunikatu', async () => {
+        const getRecipeById = vi.fn(() => of(dto));
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({ getRecipeById }),
+        });
+        const fixture = TestBed.createComponent(CookingModePageComponent);
+        fixture.detectChanges();
+        await flushWakeLock();
+        fixture.detectChanges();
+
+        expect(wakeLock.request).toHaveBeenCalledWith('screen');
+        expect(fixture.componentInstance.wakeLockUnavailable()).toBe(false);
+        expect(fixture.nativeElement.textContent).not.toContain('Ekran może zgasnąć podczas gotowania.');
+        expect(getRecipeById).toHaveBeenCalledTimes(1);
+        expect(getRecipeById).toHaveBeenCalledWith(7, undefined, { recordVisit: false });
+    });
+
+    it('nie żąda utrzymania podczas ładowania, po błędzie i przy pustych krokach', async () => {
+        const loading = new Subject<typeof dto>();
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({ getRecipeById: vi.fn(() => loading.asObservable()) }),
+        });
+        const loadingFixture = TestBed.createComponent(CookingModePageComponent);
+        loadingFixture.detectChanges();
+        await flushWakeLock();
+        expect(wakeLock.request).not.toHaveBeenCalled();
+        loadingFixture.destroy();
+
+        const errorRequest = new Subject<typeof dto>();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({ getRecipeById: vi.fn(() => errorRequest.asObservable()) }),
+        });
+        const errorFixture = TestBed.createComponent(CookingModePageComponent);
+        errorFixture.detectChanges();
+        errorRequest.error({ status: 500, message: 'błąd' });
+        errorFixture.detectChanges();
+        await flushWakeLock();
+        expect(wakeLock.request).not.toHaveBeenCalled();
+        errorFixture.destroy();
+
+        const emptyRequest = new Subject<typeof dto>();
+        const navigateByUrl = vi.fn();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({
+                getRecipeById: vi.fn(() => emptyRequest.asObservable()),
+                navigateByUrl,
+            }),
+        });
+        const emptyFixture = TestBed.createComponent(CookingModePageComponent);
+        emptyFixture.detectChanges();
+        emptyRequest.next({ ...dto, steps: [] });
+        emptyFixture.detectChanges();
+        await flushWakeLock();
+        expect(wakeLock.request).not.toHaveBeenCalled();
+        expect(navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
+    });
+
+    it('pokazuje komunikat bez API, po odrzuceniu i po utracie sentinela, a nawigacja działa', async () => {
+        wakeLock.restore();
+        wakeLock = installWakeLock({ missing: true });
+        const navigateByUrl = vi.fn();
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({ navigateByUrl }),
+        });
+        const missingFixture = TestBed.createComponent(CookingModePageComponent);
+        missingFixture.detectChanges();
+        await flushWakeLock();
+        missingFixture.detectChanges();
+
+        const missingStatus = missingFixture.nativeElement.querySelector('.wake-lock-status') as HTMLElement;
+        expect(missingStatus?.getAttribute('role')).toBe('status');
+        expect(missingStatus?.getAttribute('aria-live')).toBe('polite');
+        expect(missingStatus?.textContent).toContain('Ekran może zgasnąć podczas gotowania.');
+        missingFixture.componentInstance.goNext();
+        expect(missingFixture.componentInstance.currentNumber()).toBe(2);
+        missingFixture.componentInstance.exit();
+        expect(navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
+        missingFixture.destroy();
+
+        wakeLock.restore();
+        const rejected = vi.fn(async () => {
+            throw new Error('denied');
+        });
+        wakeLock = installWakeLock({ request: rejected });
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({}),
+        });
+        const rejectedFixture = TestBed.createComponent(CookingModePageComponent);
+        rejectedFixture.detectChanges();
+        await flushWakeLock();
+        rejectedFixture.detectChanges();
+        expect(rejectedFixture.nativeElement.textContent).toContain('Ekran może zgasnąć podczas gotowania.');
+        rejectedFixture.componentInstance.goNext();
+        expect(rejectedFixture.componentInstance.currentNumber()).toBe(2);
+        rejectedFixture.destroy();
+
+        wakeLock.restore();
+        wakeLock = installWakeLock();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({}),
+        });
+        const lostFixture = TestBed.createComponent(CookingModePageComponent);
+        lostFixture.detectChanges();
+        await flushWakeLock();
+        lostFixture.detectChanges();
+        expect(lostFixture.nativeElement.textContent).not.toContain('Ekran może zgasnąć podczas gotowania.');
+        wakeLock.sentinel.dispatchRelease();
+        lostFixture.detectChanges();
+        expect(lostFixture.nativeElement.textContent).toContain('Ekran może zgasnąć podczas gotowania.');
+        lostFixture.componentInstance.goNext();
+        expect(lostFixture.componentInstance.currentNumber()).toBe(2);
+    });
+
+    it('zwalnia blokadę przy wyjściu, systemowym Wstecz z pierwszego kroku i zniszczeniu', async () => {
+        const navigateByUrl = vi.fn();
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({ navigateByUrl }),
+        });
+        const exitFixture = TestBed.createComponent(CookingModePageComponent);
+        exitFixture.detectChanges();
+        await flushWakeLock();
+        exitFixture.componentInstance.exit();
+        await flushWakeLock();
+        expect(wakeLock.sentinel.release).toHaveBeenCalled();
+        expect(navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
+        exitFixture.destroy();
+
+        wakeLock.restore();
+        wakeLock = installWakeLock();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({ navigateByUrl: vi.fn() }),
+        });
+        const backFixture = TestBed.createComponent(CookingModePageComponent);
+        backFixture.detectChanges();
+        await flushWakeLock();
+        window.dispatchEvent(
+            new PopStateEvent('popstate', {
+                state: {
+                    cookingSession: (backFixture.componentInstance as unknown as { sessionId: string }).sessionId,
+                    cookingIndex: -1,
+                    cookingSentinel: true,
+                },
+            }),
+        );
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+        await flushWakeLock();
+        expect(wakeLock.sentinel.release).toHaveBeenCalled();
+        backFixture.destroy();
+
+        wakeLock.restore();
+        wakeLock = installWakeLock();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({}),
+        });
+        const destroyFixture = TestBed.createComponent(CookingModePageComponent);
+        destroyFixture.detectChanges();
+        await flushWakeLock();
+        destroyFixture.destroy();
+        await flushWakeLock();
+        expect(wakeLock.sentinel.release).toHaveBeenCalled();
+    });
+
+    it('zachowuje blokadę przy zmianie kroków przyciskami ekranu i historii', async () => {
+        const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({}),
+        });
+        const fixture = TestBed.createComponent(CookingModePageComponent);
+        fixture.detectChanges();
+        await flushWakeLock();
+        const component = fixture.componentInstance;
+
+        component.goNext();
+        await flushWakeLock();
+        expect(wakeLock.sentinel.release).not.toHaveBeenCalled();
+        expect(wakeLock.request).toHaveBeenCalledTimes(1);
+
+        component.goBack();
+        window.dispatchEvent(
+            new PopStateEvent('popstate', {
+                state: {
+                    cookingSession: (component as unknown as { sessionId: string }).sessionId,
+                    cookingIndex: 0,
+                },
+            }),
+        );
+        window.dispatchEvent(
+            new PopStateEvent('popstate', {
+                state: {
+                    cookingSession: (component as unknown as { sessionId: string }).sessionId,
+                    cookingIndex: 1,
+                },
+            }),
+        );
+        await flushWakeLock();
+        expect(component.currentNumber()).toBe(2);
+        expect(wakeLock.sentinel.release).not.toHaveBeenCalled();
+        expect(wakeLock.request).toHaveBeenCalledTimes(1);
+        back.mockRestore();
+    });
+
+    it('ponawia próbę po powrocie widoczności i chowa komunikat po sukcesie', async () => {
+        let attempts = 0;
+        const request = vi.fn(async () => {
+            attempts += 1;
+            if (attempts === 1) throw new Error('denied');
+            return wakeLock.sentinel;
+        });
+        wakeLock.restore();
+        wakeLock = installWakeLock({ request });
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({}),
+        });
+        const fixture = TestBed.createComponent(CookingModePageComponent);
+        fixture.detectChanges();
+        await flushWakeLock();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Ekran może zgasnąć podczas gotowania.');
+
+        wakeLock.setVisibility('hidden');
+        await flushWakeLock();
+        expect(request).toHaveBeenCalledTimes(1);
+
+        wakeLock.setVisibility('visible');
+        await flushWakeLock();
+        fixture.detectChanges();
+        expect(request).toHaveBeenCalledTimes(2);
+        expect(fixture.componentInstance.wakeLockUnavailable()).toBe(false);
+        expect(fixture.nativeElement.textContent).not.toContain('Ekran może zgasnąć podczas gotowania.');
+    });
+
+    it('obsługuje oba konteksty routingu bez dodatkowych wywołań API', async () => {
+        const getRecipeById = vi.fn(() => of(dto));
+        const getExploreRecipeById = vi.fn(() => of(dto));
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({ getRecipeById, getExploreRecipeById }),
+        });
+        const privateFixture = TestBed.createComponent(CookingModePageComponent);
+        privateFixture.detectChanges();
+        await flushWakeLock();
+        expect(wakeLock.request).toHaveBeenCalledWith('screen');
+        expect(getRecipeById).toHaveBeenCalledTimes(1);
+        expect(getExploreRecipeById).not.toHaveBeenCalled();
+        privateFixture.destroy();
+
+        wakeLock.restore();
+        wakeLock = installWakeLock();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({
+                context: 'explore',
+                getRecipeById,
+                getExploreRecipeById,
+            }),
+        });
+        const exploreFixture = TestBed.createComponent(CookingModePageComponent);
+        exploreFixture.detectChanges();
+        await flushWakeLock();
+        expect(wakeLock.request).toHaveBeenCalledWith('screen');
+        expect(getExploreRecipeById).toHaveBeenCalledTimes(1);
+        expect(getExploreRecipeById).toHaveBeenCalledWith(7, undefined, { recordVisit: false });
+        expect(getRecipeById).toHaveBeenCalledTimes(1);
+    });
+
+    it('ponawia próbę po kliknięciu, gdy wcześniejsze żądanie zostało odrzucone', async () => {
+        let attempts = 0;
+        const request = vi.fn(async () => {
+            attempts += 1;
+            if (attempts === 1) throw new Error('denied');
+            return wakeLock.sentinel;
+        });
+        wakeLock.restore();
+        wakeLock = installWakeLock({ request });
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({}),
+        });
+        const fixture = TestBed.createComponent(CookingModePageComponent);
+        fixture.detectChanges();
+        await flushWakeLock();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Ekran może zgasnąć podczas gotowania.');
+
+        fixture.componentInstance.goNext();
+        await flushWakeLock();
+        fixture.detectChanges();
+        expect(request).toHaveBeenCalledTimes(2);
+        expect(fixture.componentInstance.currentNumber()).toBe(2);
+        expect(fixture.nativeElement.textContent).not.toContain('Ekran może zgasnąć podczas gotowania.');
+    });
+
+    it('nie uruchamia równoległych żądań utrzymania i zwalnia spóźniony sentinel po zniszczeniu', async () => {
+        let resolveFirst: ((value: WakeLockSentinelMock) => void) | undefined;
+        const firstSentinel = createWakeLockSentinel();
+        const request = vi.fn(
+            () =>
+                new Promise<WakeLockSentinelMock>((resolve) => {
+                    resolveFirst = resolve;
+                }),
+        );
+        wakeLock.restore();
+        wakeLock = installWakeLock({ request });
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({}),
+        });
+        const fixture = TestBed.createComponent(CookingModePageComponent);
+        fixture.detectChanges();
+        expect(request).toHaveBeenCalledTimes(1);
+
+        wakeLock.setVisibility('visible');
+        fixture.componentInstance.goNext();
+        expect(request).toHaveBeenCalledTimes(1);
+
+        fixture.destroy();
+        resolveFirst?.(firstSentinel);
+        await flushWakeLock();
+        expect(firstSentinel.release).toHaveBeenCalled();
+        expect(fixture.componentInstance.wakeLockUnavailable()).toBe(false);
     });
 });

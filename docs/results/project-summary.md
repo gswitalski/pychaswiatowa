@@ -91,3 +91,4 @@ powtórzyć `revoke`.
 | PS-67 | Zarządzanie subskrypcją Premium (status, anulowanie, wznowienie, portal, grace, maile) | zaimplementowane, niezweryfikowane | konfiguracja Stripe Customer Portal, webhooków i Resend; scenariusz live anulowania i BLIK |
 | PS-171 | Wejście „Gotuj” i nawigacja kroków | zakończone | konto administratora i wyłączenie zgody Clickio nieklikane osobno w przeglądarce |
 | PS-172 | Składniki w trybie gotowania | zakończone | pusty stan i wskazówki pokryte Vitest (brak takich seedów); premium i admin nieklikane osobno |
+| PS-173 | Utrzymanie ekranu w trybie gotowania | zakończone | iPhone Safari/PWA nie sprawdzone (brak urządzenia); automatyczna przeglądarka odrzuca Wake Lock |

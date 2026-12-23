@@ -49,8 +49,14 @@ export class CookingModePageComponent implements OnInit {
     private sessionId = '';
     private readonly hasDetailOrigin = history.state?.cookingOrigin === true;
     private historyInitialized = false;
+    private wakeLockSentinel: WakeLockSentinel | null = null;
+    private wakeLockRequestInFlight = false;
+    private wakeLockRequestId = 0;
+    private wakeLockSessionActive = false;
+    private wakeLockDestroyed = false;
     readonly isExplore = signal(false);
     readonly isAuthenticated = signal(false);
+    readonly wakeLockUnavailable = signal(false);
 
     readonly recipe = signal<RecipeDetailDto | null>(null);
     readonly isLoading = signal(true);
@@ -123,6 +129,7 @@ export class CookingModePageComponent implements OnInit {
 
         void this.checkAuthStatus();
         this.bindViewport();
+        this.bindWakeLock();
         this.loadRecipe(id, isExplore, slug);
         this.destroyRef.onDestroy(() => window.removeEventListener('popstate', this.onPopState));
         window.addEventListener('popstate', this.onPopState);
@@ -154,9 +161,12 @@ export class CookingModePageComponent implements OnInit {
                 this.isLoading.set(false);
                 this.initializeHistory();
                 if (!this.hasItems()) {
+                    this.releaseWakeLock();
                     this.exit();
                     return;
                 }
+                this.wakeLockSessionActive = true;
+                void this.requestWakeLock();
                 this.sendAnalytics(recipe);
             },
             error: (err: ApiError) => {
@@ -204,24 +214,29 @@ export class CookingModePageComponent implements OnInit {
     }
 
     goBack(): void {
+        this.retryWakeLockAfterInteraction();
         if (this.isFirst()) return;
         history.back();
     }
 
     goNext(): void {
+        this.retryWakeLockAfterInteraction();
         if (this.isLast()) return;
         this.setStep(this.currentItemIndex() + 1);
     }
 
     onTipsToggle(event: Event): void {
+        this.retryWakeLockAfterInteraction();
         this.tipsExpanded.set((event.target as HTMLDetailsElement).open);
     }
 
     onIngredientsToggle(event: Event): void {
+        this.retryWakeLockAfterInteraction();
         this.ingredientsExpanded.set((event.target as HTMLDetailsElement).open);
     }
 
     exit(): void {
+        this.releaseWakeLock();
         const queryParams = this.variant ? { variant: this.variant } : {};
         void this.router.navigateByUrl(`${this.recipePath}${this.toQuery(queryParams)}`);
     }
@@ -233,6 +248,7 @@ export class CookingModePageComponent implements OnInit {
     }
 
     private setError(error: ApiError): void {
+        this.releaseWakeLock();
         this.isLoading.set(false);
         this.error.set(error);
     }
@@ -288,6 +304,139 @@ export class CookingModePageComponent implements OnInit {
         void this.router.navigate(['/register'], {
             queryParams: { returnUrl: window.location.pathname + window.location.search },
         });
+    }
+
+    private bindWakeLock(): void {
+        if (typeof document === 'undefined') return;
+        document.addEventListener('visibilitychange', this.onWakeLockVisibilityChange);
+        this.destroyRef.onDestroy(() => {
+            this.wakeLockDestroyed = true;
+            document.removeEventListener('visibilitychange', this.onWakeLockVisibilityChange);
+            this.releaseWakeLock();
+        });
+    }
+
+    private readonly onWakeLockVisibilityChange = (): void => {
+        if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+        if (!this.canHoldWakeLock()) return;
+        void this.requestWakeLock();
+    };
+
+    private readonly onWakeLockSentinelRelease = (): void => {
+        if (!this.wakeLockSessionActive || this.wakeLockDestroyed) return;
+        this.detachWakeLockSentinel();
+        this.wakeLockSentinel = null;
+        this.wakeLockUnavailable.set(true);
+    };
+
+    private retryWakeLockAfterInteraction(): void {
+        if (!this.canHoldWakeLock()) return;
+        if (this.hasActiveWakeLock()) return;
+        void this.requestWakeLock();
+    }
+
+    private canHoldWakeLock(): boolean {
+        return (
+            this.wakeLockSessionActive &&
+            !this.wakeLockDestroyed &&
+            !this.isLoading() &&
+            !this.error() &&
+            this.hasItems()
+        );
+    }
+
+    private hasActiveWakeLock(): boolean {
+        return Boolean(this.wakeLockSentinel && !this.wakeLockSentinel.released);
+    }
+
+    private readWakeLockApi(): WakeLock | null {
+        if (typeof navigator === 'undefined') return null;
+        try {
+            const wakeLock = navigator.wakeLock as WakeLock | undefined;
+            if (!wakeLock || typeof wakeLock.request !== 'function') return null;
+            return wakeLock;
+        } catch {
+            return null;
+        }
+    }
+
+    private async requestWakeLock(): Promise<void> {
+        if (!this.canHoldWakeLock()) return;
+        if (this.hasActiveWakeLock()) {
+            this.wakeLockUnavailable.set(false);
+            return;
+        }
+        if (this.wakeLockRequestInFlight) return;
+
+        const wakeLock = this.readWakeLockApi();
+        if (!wakeLock) {
+            this.wakeLockUnavailable.set(true);
+            return;
+        }
+
+        const requestId = ++this.wakeLockRequestId;
+        this.wakeLockRequestInFlight = true;
+        try {
+            const sentinel = await wakeLock.request('screen');
+            if (
+                requestId !== this.wakeLockRequestId ||
+                this.wakeLockDestroyed ||
+                !this.canHoldWakeLock()
+            ) {
+                await this.releaseSentinel(sentinel);
+                return;
+            }
+            if (!sentinel || sentinel.released) {
+                this.detachWakeLockSentinel();
+                this.wakeLockSentinel = null;
+                this.wakeLockUnavailable.set(true);
+                return;
+            }
+            this.attachWakeLockSentinel(sentinel);
+            this.wakeLockUnavailable.set(false);
+        } catch {
+            if (
+                requestId === this.wakeLockRequestId &&
+                !this.wakeLockDestroyed &&
+                this.canHoldWakeLock()
+            ) {
+                this.wakeLockUnavailable.set(true);
+            }
+        } finally {
+            if (requestId === this.wakeLockRequestId) {
+                this.wakeLockRequestInFlight = false;
+            }
+        }
+    }
+
+    private attachWakeLockSentinel(sentinel: WakeLockSentinel): void {
+        this.detachWakeLockSentinel();
+        this.wakeLockSentinel = sentinel;
+        sentinel.addEventListener('release', this.onWakeLockSentinelRelease);
+    }
+
+    private detachWakeLockSentinel(): void {
+        this.wakeLockSentinel?.removeEventListener('release', this.onWakeLockSentinelRelease);
+    }
+
+    private releaseWakeLock(): void {
+        this.wakeLockSessionActive = false;
+        this.wakeLockRequestId += 1;
+        this.wakeLockRequestInFlight = false;
+        const sentinel = this.wakeLockSentinel;
+        this.detachWakeLockSentinel();
+        this.wakeLockSentinel = null;
+        this.wakeLockUnavailable.set(false);
+        void this.releaseSentinel(sentinel);
+    }
+
+    private async releaseSentinel(sentinel: WakeLockSentinel | null): Promise<void> {
+        if (!sentinel || sentinel.released) return;
+        try {
+            await sentinel.release();
+        } catch {
+            // Zwolnienie nie może blokować wyjścia z trybu.
+        }
     }
 
     private bindViewport(): void {

@@ -12,15 +12,26 @@
     padding: 2rem max(1.25rem, env(safe-area-inset-left)) max(2rem, env(safe-area-inset-bottom));
     background: var(--mat-sys-background);
     color: var(--mat-sys-on-background);
+
+    &:has(.wake-lock-status) {
+        grid-template-rows: auto auto 1fr auto auto;
+    }
 }
 
 .cooking-header,
 .cooking-content,
 .tips,
 .step-actions,
-.state {
+.state,
+.wake-lock-status {
     width: min(100%, 52rem);
     margin-inline: auto;
+}
+
+.wake-lock-status {
+    margin: 0;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 0.95rem;
 }
 
 .cooking-content {
@@ -120,7 +131,8 @@ h1 {
     .cooking-content,
     .tips,
     .step-actions,
-    .state {
+    .state,
+    .wake-lock-status {
         width: min(100%, 72rem);
     }
 
