@@ -15,12 +15,19 @@
 }
 
 .cooking-header,
-.step,
+.cooking-content,
 .tips,
 .step-actions,
 .state {
     width: min(100%, 52rem);
     margin-inline: auto;
+}
+
+.cooking-content {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    align-self: center;
 }
 
 .cooking-header {
@@ -50,7 +57,7 @@ h1 {
 }
 
 .step {
-    align-self: center;
+    align-self: stretch;
 }
 
 .step-count {
@@ -64,18 +71,81 @@ h1 {
     line-height: 1.12;
 }
 
-.tips {
+.tips,
+.ingredients-panel {
     border-block: 1px solid var(--mat-sys-outline-variant);
     padding: 1rem 0;
 }
 
-.tips summary {
+.tips summary,
+.ingredients-panel summary {
     cursor: pointer;
     font-weight: 600;
 }
 
-.tips li + li {
+.tips li + li,
+.ingredient-list li + li {
     margin-top: 0.5rem;
+}
+
+.ingredients-panel h2 {
+    margin: 0 0 1rem;
+    font-size: 1.25rem;
+}
+
+.ingredient-header {
+    margin: 1rem 0 0.5rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--mat-sys-primary);
+}
+
+.ingredient-header:first-child {
+    margin-top: 0;
+}
+
+.ingredient-list {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.empty-ingredients {
+    margin: 0.75rem 0 0;
+    color: var(--mat-sys-on-surface-variant);
+    font-style: italic;
+}
+
+@media (min-width: 769px) {
+    .cooking-header,
+    .cooking-content,
+    .tips,
+    .step-actions,
+    .state {
+        width: min(100%, 72rem);
+    }
+
+    .cooking-content {
+        display: grid;
+        grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
+        gap: 2.5rem;
+        align-items: start;
+    }
+
+    .ingredients-panel {
+        grid-column: 1;
+        grid-row: 1;
+        border-block: 0;
+        padding: 0;
+    }
+
+    .step {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .empty-ingredients {
+        margin-top: 0;
+    }
 }
 
 .step-actions {

@@ -1,4 +1,5 @@
 import 'zone.js';
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -18,6 +19,8 @@ import { SupabaseService } from '../../../core/services/supabase.service';
 import { SlugService } from '../../../shared/services/slug.service';
 import { ApiError, RecipeDetailDto } from '../../../../../shared/contracts/types';
 
+const MOBILE_VIEWPORT_QUERY = '(max-width: 768px)';
+
 declare global {
     interface Window {
         gtag?: (...args: unknown[]) => void;
@@ -27,7 +30,7 @@ declare global {
 @Component({
     selector: 'pych-cooking-mode-page',
     standalone: true,
-    imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+    imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
     templateUrl: './cooking-mode-page.component.html',
     styleUrl: './cooking-mode-page.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,10 +57,35 @@ export class CookingModePageComponent implements OnInit {
     readonly error = signal<ApiError | null>(null);
     readonly currentItemIndex = signal(0);
     readonly tipsExpanded = signal(false);
+    readonly ingredientsExpanded = signal(false);
+    readonly isMobileViewport = signal(this.readMobileViewport());
 
     readonly items = computed(() =>
         (this.recipe()?.steps ?? []).filter((step) => step.type === 'item'),
     );
+    readonly ingredients = computed(() => this.recipe()?.ingredients ?? []);
+    readonly hasIngredients = computed(() => this.ingredients().length > 0);
+    readonly ingredientSections = computed(() => {
+        const sections: { header: string | null; items: string[] }[] = [];
+        let header: string | null = null;
+        let items: string[] = [];
+        const flush = (): void => {
+            if (header === null && items.length === 0) return;
+            sections.push({ header, items });
+            header = null;
+            items = [];
+        };
+        for (const entry of this.ingredients()) {
+            if (entry.type === 'header') {
+                flush();
+                header = entry.content;
+                continue;
+            }
+            items.push(entry.content);
+        }
+        flush();
+        return sections;
+    });
     readonly currentItem = computed(() => this.items()[this.currentItemIndex()]?.content ?? '');
     readonly totalItems = computed(() => this.items().length);
     readonly currentNumber = computed(() => this.currentItemIndex() + 1);
@@ -94,6 +122,7 @@ export class CookingModePageComponent implements OnInit {
         }
 
         void this.checkAuthStatus();
+        this.bindViewport();
         this.loadRecipe(id, isExplore, slug);
         this.destroyRef.onDestroy(() => window.removeEventListener('popstate', this.onPopState));
         window.addEventListener('popstate', this.onPopState);
@@ -188,6 +217,10 @@ export class CookingModePageComponent implements OnInit {
         this.tipsExpanded.set((event.target as HTMLDetailsElement).open);
     }
 
+    onIngredientsToggle(event: Event): void {
+        this.ingredientsExpanded.set((event.target as HTMLDetailsElement).open);
+    }
+
     exit(): void {
         const queryParams = this.variant ? { variant: this.variant } : {};
         void this.router.navigateByUrl(`${this.recipePath}${this.toQuery(queryParams)}`);
@@ -255,6 +288,28 @@ export class CookingModePageComponent implements OnInit {
         void this.router.navigate(['/register'], {
             queryParams: { returnUrl: window.location.pathname + window.location.search },
         });
+    }
+
+    private bindViewport(): void {
+        if (typeof window.matchMedia !== 'function') {
+            this.isMobileViewport.set(false);
+            return;
+        }
+        const mediaQuery = window.matchMedia(MOBILE_VIEWPORT_QUERY);
+        this.isMobileViewport.set(mediaQuery.matches);
+        const onChange = (event: MediaQueryListEvent): void => {
+            this.isMobileViewport.set(event.matches);
+        };
+        mediaQuery.addEventListener('change', onChange);
+        this.destroyRef.onDestroy(() => mediaQuery.removeEventListener('change', onChange));
+    }
+
+    private readMobileViewport(): boolean {
+        return (
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia(MOBILE_VIEWPORT_QUERY).matches
+        );
     }
 
     private toQuery(params: Record<string, number | undefined>): string {
