@@ -7,7 +7,7 @@
     inset: 0;
     overflow: auto;
     display: grid;
-    grid-template-rows: auto 1fr auto auto auto;
+    grid-template-rows: auto auto 1fr auto auto auto;
     gap: 2rem;
     padding: max(2rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
         max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
@@ -15,12 +15,13 @@
     color: var(--mat-sys-on-background);
 
     &:has(.wake-lock-status) {
-        grid-template-rows: auto auto 1fr auto auto auto;
+        grid-template-rows: auto auto auto 1fr auto auto auto;
     }
 }
 
 .cooking-header,
 .cooking-content,
+.ingredients-toggle,
 .tips,
 .step-actions,
 .state,
@@ -28,6 +29,20 @@
 .timers-panel {
     width: min(100%, 52rem);
     margin-inline: auto;
+}
+
+.ingredients-toggle {
+    display: flex;
+    justify-content: flex-start;
+}
+
+.ingredients-toggle button:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+}
+
+.cooking-content.ingredients-hidden .step-text {
+    max-width: none;
 }
 
 .wake-lock-status {
@@ -131,6 +146,7 @@ h1 {
 @media (min-width: 769px) {
     .cooking-header,
     .cooking-content,
+    .ingredients-toggle,
     .tips,
     .step-actions,
     .state,
@@ -146,6 +162,10 @@ h1 {
         align-items: start;
     }
 
+    .cooking-content.ingredients-hidden {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .ingredients-panel {
         grid-column: 1;
         grid-row: 1;
@@ -156,6 +176,10 @@ h1 {
     .step {
         grid-column: 2;
         grid-row: 1;
+    }
+
+    .cooking-content.ingredients-hidden .step {
+        grid-column: 1;
     }
 
     .empty-ingredients {

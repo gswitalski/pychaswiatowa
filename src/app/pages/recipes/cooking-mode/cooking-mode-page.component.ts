@@ -23,6 +23,7 @@ import { SlugService } from '../../../shared/services/slug.service';
 import { ApiError, RecipeDetailDto } from '../../../../../shared/contracts/types';
 
 const MOBILE_VIEWPORT_QUERY = '(max-width: 768px)';
+const INGREDIENTS_HIDDEN_STORAGE_KEY = 'pycha:cooking-mode:ingredients-hidden';
 const TIMER_LIMIT = 5;
 const TIMER_TICK_MS = 250;
 const TIMER_LIMIT_MESSAGE = 'Możesz mieć maksymalnie 5 timerów.';
@@ -120,6 +121,7 @@ export class CookingModePageComponent implements OnInit {
     readonly currentItemIndex = signal(0);
     readonly tipsExpanded = signal(false);
     readonly ingredientsExpanded = signal(false);
+    readonly ingredientsHidden = signal(this.readIngredientsHidden());
     readonly isMobileViewport = signal(this.readMobileViewport());
     readonly timers = signal<CookingTimer[]>([]);
     readonly timerName = signal('');
@@ -192,6 +194,7 @@ export class CookingModePageComponent implements OnInit {
 
         void this.checkAuthStatus();
         this.bindViewport();
+        this.bindIngredientsStorage();
         this.bindWakeLock();
         this.bindTimers();
         this.loadRecipe(id, isExplore, slug);
@@ -302,6 +305,18 @@ export class CookingModePageComponent implements OnInit {
     onIngredientsToggle(event: Event): void {
         this.retryWakeLockAfterInteraction();
         this.ingredientsExpanded.set((event.target as HTMLDetailsElement).open);
+    }
+
+    hideIngredients(): void {
+        this.retryWakeLockAfterInteraction();
+        this.applyIngredientsHidden(true);
+        this.writeIngredientsHidden(true);
+    }
+
+    showIngredients(): void {
+        this.retryWakeLockAfterInteraction();
+        this.applyIngredientsHidden(false);
+        this.writeIngredientsHidden(false);
     }
 
     requestExit(): void {
@@ -608,6 +623,49 @@ export class CookingModePageComponent implements OnInit {
             await sentinel.release();
         } catch {
             // Zwolnienie nie może blokować wyjścia z trybu.
+        }
+    }
+
+    private bindIngredientsStorage(): void {
+        if (typeof window === 'undefined') return;
+        window.addEventListener('storage', this.onIngredientsStorage);
+        this.destroyRef.onDestroy(() => {
+            window.removeEventListener('storage', this.onIngredientsStorage);
+        });
+    }
+
+    private readonly onIngredientsStorage = (event: StorageEvent): void => {
+        if (event.storageArea && event.storageArea !== window.localStorage) return;
+        if (event.key !== null && event.key !== INGREDIENTS_HIDDEN_STORAGE_KEY) return;
+        this.applyIngredientsHidden(this.readIngredientsHidden());
+    };
+
+    private applyIngredientsHidden(hidden: boolean): void {
+        this.ingredientsHidden.set(hidden);
+        if (!hidden) {
+            this.ingredientsExpanded.set(false);
+        }
+    }
+
+    private readIngredientsHidden(): boolean {
+        try {
+            if (typeof localStorage === 'undefined') return false;
+            return localStorage.getItem(INGREDIENTS_HIDDEN_STORAGE_KEY) === 'true';
+        } catch {
+            return false;
+        }
+    }
+
+    private writeIngredientsHidden(hidden: boolean): void {
+        try {
+            if (typeof localStorage === 'undefined') return;
+            if (hidden) {
+                localStorage.setItem(INGREDIENTS_HIDDEN_STORAGE_KEY, 'true');
+                return;
+            }
+            localStorage.removeItem(INGREDIENTS_HIDDEN_STORAGE_KEY);
+        } catch {
+            // Brak zapisu nie może zepsuć bieżącej sesji trybu.
         }
     }
 
