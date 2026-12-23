@@ -2,6 +2,9 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    effect,
+    ElementRef,
+    inject,
     input,
     output,
     signal,
@@ -32,6 +35,8 @@ import { RecipeRatingComponent } from '../recipe-rating/recipe-rating.component'
 import { RecipeNoteComponent } from '../recipe-note/recipe-note.component';
 import { RecipeTextAiLabelComponent } from '../recipe-text-ai-label/recipe-text-ai-label.component';
 import { RecipeDietWarningComponent } from '../recipe-diet-warning/recipe-diet-warning.component';
+import { RecipeDetailTimerBarComponent } from '../recipe-detail-timer-bar/recipe-detail-timer-bar.component';
+import { CookingProgressService } from '../../../core/services/cooking-progress.service';
 
 export type RecipeDetailHeaderMode = 'guest' | 'addToCollection' | 'ownerActions';
 
@@ -55,6 +60,7 @@ export type RecipeDetailHeaderMode = 'guest' | 'addToCollection' | 'ownerActions
         RecipeNoteComponent,
         RecipeTextAiLabelComponent,
         RecipeDietWarningComponent,
+        RecipeDetailTimerBarComponent,
     ],
     templateUrl: './recipe-detail-view.component.html',
     styleUrl: './recipe-detail-view.component.scss',
@@ -106,6 +112,30 @@ export class RecipeDetailViewComponent {
     readonly hasCookingSteps = computed(
         () => this.recipe()?.steps.some((step) => step.type === 'item') ?? false,
     );
+    private readonly progress = inject(CookingProgressService);
+    private readonly pageHeader = viewChild(PageHeaderComponent, { read: ElementRef<HTMLElement> });
+    protected readonly headerHeight = signal<number | null>(null);
+    protected readonly timerRecipeId = computed(() => {
+        const id = this.recipe()?.id;
+        if (this.isLoading() || this.error() || !id) return null;
+        return this.progress.state(id).timers.length ? id : null;
+    });
+
+    constructor() {
+        // Na małych ekranach akcje nagłówka mogą zajmować kilka wierszy.
+        effect(onCleanup => {
+            const header = this.pageHeader()?.nativeElement;
+            if (!header || !this.timerRecipeId() || typeof ResizeObserver === 'undefined') return;
+
+            const observer = new ResizeObserver(() => this.headerHeight.set(header.offsetHeight));
+            observer.observe(header);
+            onCleanup(() => {
+                observer.disconnect();
+                this.headerHeight.set(null);
+            });
+        });
+    }
+
     protected readonly showRating = computed(() => {
         const recipe = this.recipe();
 
