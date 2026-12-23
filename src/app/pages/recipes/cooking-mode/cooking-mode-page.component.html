@@ -36,6 +36,12 @@
             <button mat-stroked-button type="button" (click)="exit()">Wyjdź do przepisu</button>
         </header>
 
+        @if (wakeLockUnavailable()) {
+            <p class="wake-lock-status" role="status" aria-live="polite">
+                Ekran może zgasnąć podczas gotowania.
+            </p>
+        }
+
         <div class="cooking-content">
             <section class="step" aria-live="polite">
                 @if (currentSection()) {
