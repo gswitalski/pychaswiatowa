@@ -1070,4 +1070,394 @@ describe('CookingModePageComponent', () => {
         expect(firstSentinel.release).toHaveBeenCalled();
         expect(fixture.componentInstance.wakeLockUnavailable()).toBe(false);
     });
+
+    describe('ręczne timery', () => {
+        let now = 1_000_000;
+        let tick: (() => void) | undefined;
+        let audioPlay: ReturnType<typeof vi.fn>;
+        let vibrate: ReturnType<typeof vi.fn>;
+        let dateNow: ReturnType<typeof vi.spyOn>;
+        let intervalSpy: ReturnType<typeof vi.spyOn>;
+        let clearIntervalSpy: ReturnType<typeof vi.spyOn>;
+
+        function setupCooking(options?: {
+            context?: 'private' | 'explore';
+            navigateByUrl?: ReturnType<typeof vi.fn>;
+        }) {
+            const navigateByUrl = options?.navigateByUrl ?? vi.fn();
+            TestBed.configureTestingModule({
+                imports: [CookingModePageComponent, NoopAnimationsModule],
+                providers: cookingProviders({
+                    context: options?.context,
+                    navigateByUrl,
+                }),
+            });
+            const fixture = TestBed.createComponent(CookingModePageComponent);
+            fixture.detectChanges();
+            return { fixture, component: fixture.componentInstance, navigateByUrl };
+        }
+
+        function addTimer(
+            component: CookingModePageComponent,
+            name: string,
+            duration: string,
+        ): void {
+            component.timerName.set(name);
+            component.timerDuration.set(duration);
+            component.addTimer();
+        }
+
+        async function flushDialog(): Promise<void> {
+            await Promise.resolve();
+            await Promise.resolve();
+        }
+
+        beforeEach(() => {
+            now = 1_000_000;
+            tick = undefined;
+            dateNow = vi.spyOn(Date, 'now').mockImplementation(() => now);
+            intervalSpy = vi.spyOn(window, 'setInterval').mockImplementation((handler: TimerHandler) => {
+                tick = handler as () => void;
+                return 1 as unknown as ReturnType<typeof setInterval>;
+            });
+            clearIntervalSpy = vi.spyOn(window, 'clearInterval').mockImplementation(() => undefined);
+            audioPlay = vi.fn(() => Promise.resolve());
+            vi.stubGlobal(
+                'Audio',
+                class {
+                    muted = false;
+                    play = audioPlay;
+                    pause = vi.fn();
+                },
+            );
+            vibrate = vi.fn(() => true);
+            Object.defineProperty(navigator, 'vibrate', {
+                configurable: true,
+                writable: true,
+                value: vibrate,
+            });
+        });
+
+        afterEach(() => {
+            dateNow.mockRestore();
+            intervalSpy.mockRestore();
+            clearIntervalSpy.mockRestore();
+            document.querySelectorAll('.cdk-overlay-container').forEach((node) => {
+                node.replaceChildren();
+            });
+        });
+
+        it('dodaje timer, od razu go uruchamia i pokazuje pozostały czas', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(component, 'Sos', '90');
+            fixture.detectChanges();
+
+            expect(component.timers()).toHaveLength(1);
+            expect(component.timers()[0]?.status).toBe('running');
+            expect(component.timers()[0]?.name).toBe('Sos');
+            expect(fixture.nativeElement.textContent).toContain('Sos');
+            expect(fixture.nativeElement.textContent).toContain('01:30');
+            expect(intervalSpy).toHaveBeenCalled();
+        });
+
+        it('zostawia timer przy zmianie kroku przyciskami i historią', () => {
+            const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+            const { fixture, component } = setupCooking();
+            addTimer(component, 'Sos', '30');
+            component.goNext();
+            fixture.detectChanges();
+            expect(component.currentNumber()).toBe(2);
+            expect(fixture.nativeElement.textContent).toContain('Sos');
+
+            component.goBack();
+            window.dispatchEvent(
+                new PopStateEvent('popstate', {
+                    state: {
+                        cookingSession: (component as unknown as { sessionId: string }).sessionId,
+                        cookingIndex: 0,
+                    },
+                }),
+            );
+            fixture.detectChanges();
+            expect(component.currentNumber()).toBe(1);
+            expect(component.timers()).toHaveLength(1);
+
+            window.dispatchEvent(
+                new PopStateEvent('popstate', {
+                    state: {
+                        cookingSession: (component as unknown as { sessionId: string }).sessionId,
+                        cookingIndex: 1,
+                    },
+                }),
+            );
+            fixture.detectChanges();
+            expect(component.currentNumber()).toBe(2);
+            expect(component.timers()[0]?.status).toBe('running');
+            back.mockRestore();
+        });
+
+        it('pauzuje i wznawia od zapisanego pozostałego czasu', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(component, 'Sos', '10');
+            now += 3000;
+            tick?.();
+            fixture.detectChanges();
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:07');
+
+            component.pauseTimer(component.timers()[0]!.id);
+            now += 5000;
+            tick?.();
+            fixture.detectChanges();
+            expect(component.timers()[0]?.status).toBe('paused');
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:07');
+
+            component.resumeTimer(component.timers()[0]!.id);
+            now += 2000;
+            tick?.();
+            fixture.detectChanges();
+            expect(component.timers()[0]?.status).toBe('running');
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:05');
+        });
+
+        it('usuwa timer działający, wstrzymany i zakończony bez pytania', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(component, 'A', '10');
+            addTimer(component, 'B', '10');
+            addTimer(component, 'C', '1');
+            component.pauseTimer(component.timers()[1]!.id);
+            now += 1000;
+            tick?.();
+            fixture.detectChanges();
+            expect(component.timers()[2]?.status).toBe('finished');
+
+            component.stopTimer(component.timers()[0]!.id);
+            component.stopTimer(component.timers()[0]!.id);
+            component.stopTimer(component.timers()[0]!.id);
+            fixture.detectChanges();
+            expect(component.timers()).toHaveLength(0);
+            expect(document.querySelector('pych-cooking-exit-dialog')).toBeNull();
+        });
+
+        it('blokuje szósty timer łącznie z zakończonymi i zwalnia miejsce po usunięciu', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(component, '1', '1');
+            addTimer(component, '2', '20');
+            addTimer(component, '3', '20');
+            addTimer(component, '4', '20');
+            addTimer(component, '5', '20');
+            now += 1000;
+            tick?.();
+            fixture.detectChanges();
+            expect(component.timers()[0]?.status).toBe('finished');
+
+            addTimer(component, '6', '20');
+            fixture.detectChanges();
+            expect(component.timers()).toHaveLength(5);
+            expect(fixture.nativeElement.textContent).toContain('Możesz mieć maksymalnie 5 timerów.');
+
+            component.stopTimer(component.timers()[0]!.id);
+            addTimer(component, '6', '20');
+            fixture.detectChanges();
+            expect(component.timers()).toHaveLength(5);
+            expect(component.timers().some((timer) => timer.name === '6')).toBe(true);
+        });
+
+        it('kończy timer na wierzchu, gra sygnał raz i oznacza brak dźwięku albo wibracji', async () => {
+            const { fixture, component } = setupCooking();
+            addTimer(component, 'Sos', '1');
+            const playsAfterAdd = audioPlay.mock.calls.length;
+            now += 1000;
+            tick?.();
+            fixture.detectChanges();
+            await Promise.resolve();
+
+            expect(component.timers()[0]?.status).toBe('finished');
+            expect(fixture.nativeElement.textContent).toContain('Zakończony');
+            expect(audioPlay.mock.calls.length).toBe(playsAfterAdd + 1);
+            expect(vibrate).toHaveBeenCalledTimes(1);
+
+            tick?.();
+            fixture.detectChanges();
+            expect(audioPlay.mock.calls.length).toBe(playsAfterAdd + 1);
+            expect(vibrate).toHaveBeenCalledTimes(1);
+
+            component.stopTimer(component.timers()[0]!.id);
+            vibrate.mockReturnValue(false);
+            addTimer(component, 'Drugi', '1');
+            audioPlay.mockRejectedValue(new Error('denied'));
+            now += 1000;
+            tick?.();
+            await Promise.resolve();
+            await Promise.resolve();
+            fixture.detectChanges();
+            expect(component.timers()[0]?.soundFailed).toBe(true);
+            expect(component.timers()[0]?.vibrationFailed).toBe(true);
+            expect(fixture.nativeElement.textContent).toContain('Nie udało się odtworzyć dźwięku.');
+            expect(fixture.nativeElement.textContent).toContain('Nie udało się zawibrować.');
+        });
+
+        it('w tle liczy według zegara i po powrocie nie odtwarza spóźnionego sygnału', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(component, 'Sos', '2');
+            const playsAfterAdd = audioPlay.mock.calls.length;
+            wakeLock.setVisibility('hidden');
+            now += 2500;
+            tick?.();
+            fixture.detectChanges();
+
+            expect(component.timers()[0]?.status).toBe('finished');
+            expect(audioPlay.mock.calls.length).toBe(playsAfterAdd);
+            expect(vibrate).not.toHaveBeenCalled();
+
+            wakeLock.setVisibility('visible');
+            fixture.detectChanges();
+            expect(component.timers()[0]?.status).toBe('finished');
+            expect(fixture.nativeElement.textContent).toContain('Zakończony');
+            expect(audioPlay.mock.calls.length).toBe(playsAfterAdd);
+            expect(vibrate).not.toHaveBeenCalled();
+        });
+
+        it('po powrocie z tła pokazuje aktualny pozostały czas działającego timera', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(component, 'Sos', '10');
+            wakeLock.setVisibility('hidden');
+            now += 4000;
+            wakeLock.setVisibility('visible');
+            fixture.detectChanges();
+            expect(component.timers()[0]?.status).toBe('running');
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:06');
+        });
+
+        it('pyta o wyjście, anulowanie zostawia krok i timery, a potwierdzenie czyści sesję', async () => {
+            const navigateByUrl = vi.fn();
+            const { fixture, component } = setupCooking({ navigateByUrl });
+            addTimer(component, 'Sos', '30');
+            component.goNext();
+            component.requestExit();
+            fixture.detectChanges();
+            await flushDialog();
+            fixture.detectChanges();
+
+            const dialog = document.querySelector('pych-cooking-exit-dialog');
+            expect(dialog).toBeTruthy();
+            expect(dialog?.textContent).toContain('Anuluj');
+            (Array.from(dialog!.querySelectorAll('button')).find((button) =>
+                button.textContent?.includes('Anuluj'),
+            ) as HTMLButtonElement).click();
+            await flushDialog();
+            fixture.detectChanges();
+
+            expect(navigateByUrl).not.toHaveBeenCalled();
+            expect(component.currentNumber()).toBe(2);
+            expect(component.timers()).toHaveLength(1);
+
+            component.requestExit();
+            fixture.detectChanges();
+            await flushDialog();
+            const confirmDialog = document.querySelector('pych-cooking-exit-dialog');
+            (Array.from(confirmDialog!.querySelectorAll('button')).find((button) =>
+                button.textContent?.includes('Wyjdź'),
+            ) as HTMLButtonElement).click();
+            await flushDialog();
+            fixture.detectChanges();
+
+            expect(navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
+            expect(component.timers()).toHaveLength(0);
+        });
+
+        it('systemowy Wstecz z kroku 1 przy timerze pyta o wyjście, a przycisk Wstecz nic nie robi', async () => {
+            const navigateByUrl = vi.fn();
+            const { fixture, component } = setupCooking({ navigateByUrl });
+            addTimer(component, 'Sos', '30');
+            component.goBack();
+            expect(component.currentNumber()).toBe(1);
+            expect(document.querySelector('pych-cooking-exit-dialog')).toBeNull();
+
+            window.dispatchEvent(
+                new PopStateEvent('popstate', {
+                    state: {
+                        cookingSession: (component as unknown as { sessionId: string }).sessionId,
+                        cookingIndex: -1,
+                        cookingSentinel: true,
+                    },
+                }),
+            );
+            fixture.detectChanges();
+            await flushDialog();
+            expect(document.querySelector('pych-cooking-exit-dialog')).toBeTruthy();
+            expect(navigateByUrl).not.toHaveBeenCalled();
+            expect(component.currentNumber()).toBe(1);
+            expect(component.timers()).toHaveLength(1);
+        });
+
+        it('przy pustej liście wychodzi od razu przyciskiem i systemowym Wstecz', async () => {
+            const navigateByUrl = vi.fn();
+            const { fixture, component } = setupCooking({ navigateByUrl });
+            component.requestExit();
+            expect(navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
+            fixture.destroy();
+
+            TestBed.resetTestingModule();
+            const second = setupCooking({ navigateByUrl: vi.fn() });
+            window.dispatchEvent(
+                new PopStateEvent('popstate', {
+                    state: {
+                        cookingSession: (second.component as unknown as { sessionId: string }).sessionId,
+                        cookingIndex: -1,
+                        cookingSentinel: true,
+                    },
+                }),
+            );
+            await new Promise((resolve) => window.setTimeout(resolve, 0));
+            expect(second.navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
+        });
+
+        it('używa nazwy zastępczej i blokuje pusty, zerowy oraz ujemny czas', () => {
+            const { fixture, component } = setupCooking();
+            component.goNext();
+            addTimer(component, '   ', '15');
+            fixture.detectChanges();
+            expect(component.timers()[0]?.name).toBe('Krok 2');
+
+            addTimer(component, 'Zły', '');
+            addTimer(component, 'Zły', '0');
+            addTimer(component, 'Zły', '-3');
+            addTimer(component, 'Zły', 'abc');
+            fixture.detectChanges();
+            expect(component.timers()).toHaveLength(1);
+            expect(fixture.nativeElement.textContent).toContain('Podaj czas większy od zera.');
+        });
+
+        it('po ponownym utworzeniu zaczyna bez timerów i od pierwszego kroku', () => {
+            const first = setupCooking();
+            addTimer(first.component, 'Sos', '30');
+            first.component.goNext();
+            expect(first.component.timers()).toHaveLength(1);
+            first.fixture.destroy();
+
+            TestBed.resetTestingModule();
+            const second = setupCooking();
+            expect(second.component.timers()).toHaveLength(0);
+            expect(second.component.currentNumber()).toBe(1);
+            expect(second.fixture.nativeElement.textContent).not.toContain('Wyjść z trybu gotowania?');
+        });
+
+        it('udostępnia te same timery w kontekście explore', () => {
+            const { fixture, component } = setupCooking({ context: 'explore' });
+            addTimer(component, 'Sos', '12');
+            fixture.detectChanges();
+            expect(component.timers()[0]?.name).toBe('Sos');
+            expect(fixture.nativeElement.textContent).toContain('00:12');
+        });
+
+        it('nie wznawia timera zakończonego', () => {
+            const { component } = setupCooking();
+            addTimer(component, 'Sos', '1');
+            now += 1000;
+            tick?.();
+            const id = component.timers()[0]!.id;
+            component.resumeTimer(id);
+            expect(component.timers()[0]?.status).toBe('finished');
+        });
+    });
 });

@@ -33,7 +33,7 @@
                     <p class="variant">{{ recipe()!.variant_name }}</p>
                 }
             </div>
-            <button mat-stroked-button type="button" (click)="exit()">Wyjdź do przepisu</button>
+            <button mat-stroked-button type="button" (click)="requestExit()">Wyjdź do przepisu</button>
         </header>
 
         @if (wakeLockUnavailable()) {
@@ -69,6 +69,108 @@
                 </aside>
             }
         </div>
+
+        <section class="timers-panel" aria-labelledby="cooking-timers-title">
+            <h2 id="cooking-timers-title">Timery</h2>
+            <form class="timer-form" aria-label="Dodaj timer" (submit)="$event.preventDefault(); addTimer()">
+                <mat-form-field appearance="outline">
+                    <mat-label>Nazwa timera</mat-label>
+                    <input
+                        matInput
+                        name="timerName"
+                        autocomplete="off"
+                        [value]="timerName()"
+                        (input)="onTimerNameInput($event)"
+                    />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                    <mat-label>Czas w sekundach</mat-label>
+                    <input
+                        matInput
+                        name="timerDuration"
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        step="any"
+                        [value]="timerDuration()"
+                        (input)="onTimerDurationInput($event)"
+                        [attr.aria-invalid]="timerDurationError() ? true : null"
+                        [attr.aria-describedby]="timerDurationError() ? 'timer-duration-error' : null"
+                    />
+                </mat-form-field>
+                <button mat-flat-button type="submit">Dodaj timer</button>
+            </form>
+            @if (timerDurationError()) {
+                <p id="timer-duration-error" class="timer-error" role="alert">
+                    {{ timerDurationError() }}
+                </p>
+            }
+            @if (timerLimitMessage() || timerLimitReached()) {
+                <p id="timer-limit-message" class="timer-limit" role="status" aria-live="polite">
+                    {{ timerLimitMessage() || 'Możesz mieć maksymalnie 5 timerów.' }}
+                </p>
+            }
+            @if (timers().length > 0) {
+                <ul class="timer-list" role="list" aria-label="Timery gotowania">
+                    @for (timer of timers(); track timer.id) {
+                        <li class="timer-item" [class.timer-item-finished]="timer.status === 'finished'">
+                            <div class="timer-meta">
+                                <p class="timer-name">{{ timer.name }}</p>
+                                <p class="timer-remaining" aria-live="polite">{{ remainingLabel(timer) }}</p>
+                                <p class="timer-status" aria-live="polite">{{ statusLabel(timer) }}</p>
+                                @if (timer.status === 'finished' && timer.soundFailed) {
+                                    <p class="timer-signal-note">Nie udało się odtworzyć dźwięku.</p>
+                                }
+                                @if (timer.status === 'finished' && timer.vibrationFailed) {
+                                    <p class="timer-signal-note">Nie udało się zawibrować.</p>
+                                }
+                            </div>
+                            <div class="timer-actions">
+                                @if (timer.status === 'running') {
+                                    <button
+                                        mat-stroked-button
+                                        type="button"
+                                        [attr.aria-label]="'Pauza: ' + timer.name"
+                                        (click)="pauseTimer(timer.id)"
+                                    >
+                                        Pauza
+                                    </button>
+                                }
+                                @if (timer.status === 'paused') {
+                                    <button
+                                        mat-stroked-button
+                                        type="button"
+                                        [attr.aria-label]="'Wznów: ' + timer.name"
+                                        (click)="resumeTimer(timer.id)"
+                                    >
+                                        Wznów
+                                    </button>
+                                }
+                                @if (timer.status === 'finished') {
+                                    <button
+                                        mat-stroked-button
+                                        type="button"
+                                        [attr.aria-label]="'Zamknij: ' + timer.name"
+                                        (click)="stopTimer(timer.id)"
+                                    >
+                                        Zamknij
+                                    </button>
+                                } @else {
+                                    <button
+                                        mat-stroked-button
+                                        type="button"
+                                        [attr.aria-label]="'Zatrzymaj: ' + timer.name"
+                                        (click)="stopTimer(timer.id)"
+                                    >
+                                        Zatrzymaj
+                                    </button>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
 
         @if (hasTips()) {
             <details class="tips" [open]="tipsExpanded()" (toggle)="onTipsToggle($event)">
