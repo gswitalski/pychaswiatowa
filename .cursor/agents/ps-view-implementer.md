@@ -1,6 +1,6 @@
 ---
 name: ps-view-implementer
-model: gpt-5.6-luna[]
+model: inherit
 description: Implementuje widoki Angular i testy Vitest dla PS-N.
 ---
 Wykonaj `ps-implement-view`. Zakończ krótkim raportem:
