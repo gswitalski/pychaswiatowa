@@ -42,7 +42,31 @@
             </p>
         }
 
-        <div class="cooking-content">
+        <div class="ingredients-toggle">
+            @if (ingredientsHidden()) {
+                <button
+                    mat-stroked-button
+                    type="button"
+                    aria-label="Pokaż składniki"
+                    (click)="showIngredients()"
+                >
+                    <mat-icon aria-hidden="true">visibility</mat-icon>
+                    Pokaż składniki
+                </button>
+            } @else {
+                <button
+                    mat-stroked-button
+                    type="button"
+                    aria-label="Ukryj składniki"
+                    (click)="hideIngredients()"
+                >
+                    <mat-icon aria-hidden="true">visibility_off</mat-icon>
+                    Ukryj składniki
+                </button>
+            }
+        </div>
+
+        <div class="cooking-content" [class.ingredients-hidden]="ingredientsHidden()">
             <section class="step" aria-live="polite">
                 @if (currentSection()) {
                     <p class="section-name">{{ currentSection() }}</p>
@@ -51,22 +75,24 @@
                 <p class="step-text" tabindex="-1">{{ currentItem() }}</p>
             </section>
 
-            @if (isMobileViewport()) {
-                <details
-                    class="ingredients-panel"
-                    [open]="ingredientsExpanded()"
-                    (toggle)="onIngredientsToggle($event)"
-                >
-                    <summary>Składniki</summary>
-                    <div id="cooking-ingredients-list">
+            @if (!ingredientsHidden()) {
+                @if (isMobileViewport()) {
+                    <details
+                        class="ingredients-panel"
+                        [open]="ingredientsExpanded()"
+                        (toggle)="onIngredientsToggle($event)"
+                    >
+                        <summary>Składniki</summary>
+                        <div id="cooking-ingredients-list">
+                            <ng-container [ngTemplateOutlet]="ingredientsBody" />
+                        </div>
+                    </details>
+                } @else {
+                    <aside class="ingredients-panel" aria-labelledby="cooking-ingredients-title">
+                        <h2 id="cooking-ingredients-title">Składniki</h2>
                         <ng-container [ngTemplateOutlet]="ingredientsBody" />
-                    </div>
-                </details>
-            } @else {
-                <aside class="ingredients-panel" aria-labelledby="cooking-ingredients-title">
-                    <h2 id="cooking-ingredients-title">Składniki</h2>
-                    <ng-container [ngTemplateOutlet]="ingredientsBody" />
-                </aside>
+                    </aside>
+                }
             }
         </div>
 

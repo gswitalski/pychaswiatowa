@@ -12,6 +12,8 @@ import { ExploreRecipesService } from '../../../core/services/explore-recipes.se
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { SlugService } from '../../../shared/services/slug.service';
 
+const INGREDIENTS_HIDDEN_STORAGE_KEY = 'pycha:cooking-mode:ingredients-hidden';
+
 const dto = {
     id: 7,
     name: 'Zupa',
@@ -208,13 +210,16 @@ describe('CookingModePageComponent', () => {
 
     beforeEach(() => {
         history.replaceState(null, '', window.location.href);
+        localStorage.removeItem(INGREDIENTS_HIDDEN_STORAGE_KEY);
         matchMedia = installMatchMedia(false);
         wakeLock = installWakeLock();
     });
 
     afterEach(() => {
+        localStorage.removeItem(INGREDIENTS_HIDDEN_STORAGE_KEY);
         wakeLock.restore();
         vi.unstubAllGlobals();
+        vi.restoreAllMocks();
     });
 
     it('ładuje prywatny przepis bez zapisywania wizyty i nawiguje krokami', () => {
@@ -728,6 +733,283 @@ describe('CookingModePageComponent', () => {
             (second.nativeElement.querySelector('details.ingredients-panel') as HTMLDetailsElement).open,
         ).toBe(false);
         expect(getRecipeById).toHaveBeenCalledTimes(2);
+    });
+
+    describe('ukrywanie składników', () => {
+        function setupCooking(options?: {
+            context?: 'private' | 'explore';
+            variant?: string | null;
+            getRecipeById?: ReturnType<typeof vi.fn>;
+            getExploreRecipeById?: ReturnType<typeof vi.fn>;
+        }) {
+            TestBed.configureTestingModule({
+                imports: [CookingModePageComponent, NoopAnimationsModule],
+                providers: cookingProviders({
+                    context: options?.context,
+                    variant: options?.variant,
+                    getRecipeById: options?.getRecipeById,
+                    getExploreRecipeById: options?.getExploreRecipeById,
+                }),
+            });
+            const fixture = TestBed.createComponent(CookingModePageComponent);
+            fixture.detectChanges();
+            return fixture;
+        }
+
+        function toggleButton(root: HTMLElement, label: 'Ukryj składniki' | 'Pokaż składniki') {
+            return Array.from(root.querySelectorAll('button')).find(
+                (button) => button.getAttribute('aria-label') === label,
+            ) as HTMLButtonElement | undefined;
+        }
+
+        it('bez zapisu zostawia układ PS-172 na 1280 px i 375 px', () => {
+            const desktop = setupCooking();
+            const desktopRoot = desktop.nativeElement as HTMLElement;
+            expect(desktop.componentInstance.ingredientsHidden()).toBe(false);
+            expect(desktopRoot.querySelector('aside.ingredients-panel')).toBeTruthy();
+            expect(desktopRoot.querySelector('details.ingredients-panel')).toBeNull();
+            expect(toggleButton(desktopRoot, 'Ukryj składniki')).toBeTruthy();
+            expect(desktopRoot.querySelector('.cooking-content')?.classList.contains('ingredients-hidden')).toBe(
+                false,
+            );
+            desktop.destroy();
+
+            matchMedia.setMobile(true);
+            TestBed.resetTestingModule();
+            const mobile = setupCooking();
+            const mobileRoot = mobile.nativeElement as HTMLElement;
+            const details = mobileRoot.querySelector('details.ingredients-panel') as HTMLDetailsElement;
+            expect(mobile.componentInstance.ingredientsHidden()).toBe(false);
+            expect(mobileRoot.querySelector('aside.ingredients-panel')).toBeNull();
+            expect(details).toBeTruthy();
+            expect(details.open).toBe(false);
+            expect(toggleButton(mobileRoot, 'Ukryj składniki')).toBeTruthy();
+        });
+
+        it('na szerokim ekranie chowa kolumnę, oddaje miejsce krokowi i zostawia sterowanie', () => {
+            const getRecipeById = vi.fn(() => of(dto));
+            const fixture = setupCooking({ getRecipeById });
+            const root = fixture.nativeElement as HTMLElement;
+            toggleButton(root, 'Ukryj składniki')!.click();
+            fixture.detectChanges();
+
+            expect(fixture.componentInstance.ingredientsHidden()).toBe(true);
+            expect(root.querySelector('aside.ingredients-panel')).toBeNull();
+            expect(root.querySelector('.cooking-content')?.classList.contains('ingredients-hidden')).toBe(true);
+            expect(root.querySelector('.step-text')?.textContent).toContain('Pokrój warzywa');
+            expect(toggleButton(root, 'Pokaż składniki')).toBeTruthy();
+            expect(toggleButton(root, 'Ukryj składniki')).toBeUndefined();
+            expect(localStorage.getItem(INGREDIENTS_HIDDEN_STORAGE_KEY)).toBe('true');
+            expect(getRecipeById).toHaveBeenCalledTimes(1);
+            expect(getRecipeById).toHaveBeenCalledWith(7, undefined, { recordVisit: false });
+
+            toggleButton(root, 'Pokaż składniki')!.click();
+            fixture.detectChanges();
+            expect(fixture.componentInstance.ingredientsHidden()).toBe(false);
+            expect(root.querySelector('aside.ingredients-panel')?.textContent).toContain('Warzywa');
+            expect(root.querySelector('aside.ingredients-panel')?.textContent).toContain('2 marchewki');
+            expect(root.querySelector('.cooking-content')?.classList.contains('ingredients-hidden')).toBe(false);
+            expect(toggleButton(root, 'Ukryj składniki')).toBeTruthy();
+            expect(localStorage.getItem(INGREDIENTS_HIDDEN_STORAGE_KEY)).toBeNull();
+            expect(getRecipeById).toHaveBeenCalledTimes(1);
+        });
+
+        it('na telefonie chowa zwinięty i rozwinięty pasek, a pokazanie wraca zwinięte', () => {
+            matchMedia.setMobile(true);
+            const fixture = setupCooking();
+            const root = fixture.nativeElement as HTMLElement;
+            const collapsed = root.querySelector('details.ingredients-panel') as HTMLDetailsElement;
+            expect(collapsed.open).toBe(false);
+
+            toggleButton(root, 'Ukryj składniki')!.click();
+            fixture.detectChanges();
+            expect(root.querySelector('details.ingredients-panel')).toBeNull();
+            expect(root.querySelector('aside.ingredients-panel')).toBeNull();
+            expect(toggleButton(root, 'Pokaż składniki')).toBeTruthy();
+
+            toggleButton(root, 'Pokaż składniki')!.click();
+            fixture.detectChanges();
+            const restored = root.querySelector('details.ingredients-panel') as HTMLDetailsElement;
+            expect(restored).toBeTruthy();
+            expect(restored.open).toBe(false);
+            expect(fixture.componentInstance.ingredientsExpanded()).toBe(false);
+
+            restored.open = true;
+            restored.dispatchEvent(new Event('toggle'));
+            fixture.detectChanges();
+            expect(fixture.componentInstance.ingredientsExpanded()).toBe(true);
+
+            toggleButton(root, 'Ukryj składniki')!.click();
+            fixture.detectChanges();
+            expect(root.querySelector('details.ingredients-panel')).toBeNull();
+            expect(toggleButton(root, 'Pokaż składniki')).toBeTruthy();
+
+            toggleButton(root, 'Pokaż składniki')!.click();
+            fixture.detectChanges();
+            const afterExpandHide = root.querySelector('details.ingredients-panel') as HTMLDetailsElement;
+            expect(afterExpandHide.open).toBe(false);
+            expect(fixture.componentInstance.ingredientsExpanded()).toBe(false);
+        });
+
+        it('zachowuje flagę po nowej instancji, innym przepisie, trasie i zmianie szerokości', () => {
+            const firstRecipe = vi.fn(() => of(dto));
+            const first = setupCooking({ getRecipeById: firstRecipe });
+            toggleButton(first.nativeElement as HTMLElement, 'Ukryj składniki')!.click();
+            first.detectChanges();
+            first.destroy();
+
+            const otherDto = { ...dto, id: 11, name: 'Barszcz' };
+            const secondRecipe = vi.fn(() => of(otherDto));
+            TestBed.resetTestingModule();
+            const second = setupCooking({ getRecipeById: secondRecipe });
+            expect(second.componentInstance.ingredientsHidden()).toBe(true);
+            expect(second.nativeElement.querySelector('aside.ingredients-panel')).toBeNull();
+            expect(toggleButton(second.nativeElement as HTMLElement, 'Pokaż składniki')).toBeTruthy();
+            expect(secondRecipe).toHaveBeenCalledWith(7, undefined, { recordVisit: false });
+            second.destroy();
+
+            const explore = vi.fn(() => of(dto));
+            TestBed.resetTestingModule();
+            matchMedia.setMobile(true);
+            const third = setupCooking({ context: 'explore', getExploreRecipeById: explore });
+            expect(third.componentInstance.ingredientsHidden()).toBe(true);
+            expect(third.nativeElement.querySelector('details.ingredients-panel')).toBeNull();
+            expect(explore).toHaveBeenCalledWith(7, undefined, { recordVisit: false });
+
+            matchMedia.setMobile(false);
+            third.detectChanges();
+            expect(third.componentInstance.ingredientsHidden()).toBe(true);
+            expect(third.nativeElement.querySelector('aside.ingredients-panel')).toBeNull();
+            expect(third.nativeElement.querySelector('.cooking-content')?.classList.contains('ingredients-hidden')).toBe(
+                true,
+            );
+            expect(explore).toHaveBeenCalledTimes(1);
+        });
+
+        it('nie zmienia flagi przy wariancie, kroku, wskazówkach i kontekście explore', () => {
+            const getExploreRecipeById = vi.fn(() => of(dto));
+            matchMedia.setMobile(true);
+            const fixture = setupCooking({
+                context: 'explore',
+                variant: '9',
+                getExploreRecipeById,
+            });
+            const root = fixture.nativeElement as HTMLElement;
+            const tips = root.querySelector('details.tips') as HTMLDetailsElement;
+            tips.open = true;
+            tips.dispatchEvent(new Event('toggle'));
+            fixture.detectChanges();
+
+            toggleButton(root, 'Ukryj składniki')!.click();
+            fixture.detectChanges();
+            expect(fixture.componentInstance.tipsExpanded()).toBe(true);
+            expect((root.querySelector('details.tips') as HTMLDetailsElement).open).toBe(true);
+
+            fixture.componentInstance.goNext();
+            fixture.detectChanges();
+            expect(fixture.componentInstance.currentNumber()).toBe(2);
+            expect(fixture.componentInstance.ingredientsHidden()).toBe(true);
+            expect(fixture.componentInstance.tipsExpanded()).toBe(false);
+            expect(root.querySelector('details.ingredients-panel')).toBeNull();
+
+            toggleButton(root, 'Pokaż składniki')!.click();
+            fixture.detectChanges();
+            expect(fixture.componentInstance.tipsExpanded()).toBe(false);
+            expect((root.querySelector('details.ingredients-panel') as HTMLDetailsElement).open).toBe(false);
+            expect(getExploreRecipeById).toHaveBeenCalledWith(7, 9, { recordVisit: false });
+            expect(getExploreRecipeById).toHaveBeenCalledTimes(1);
+        });
+
+        it('ukrywa i pokazuje pusty stan oraz ignoruje uszkodzony albo niedostępny zapis', () => {
+            const emptyDto = { ...dto, ingredients: [] };
+            const fixture = setupCooking({ getRecipeById: vi.fn(() => of(emptyDto)) });
+            const root = fixture.nativeElement as HTMLElement;
+            expect(root.querySelector('aside.ingredients-panel')?.textContent).toContain('Brak elementów');
+            toggleButton(root, 'Ukryj składniki')!.click();
+            fixture.detectChanges();
+            expect(root.querySelector('aside.ingredients-panel')).toBeNull();
+            expect(toggleButton(root, 'Pokaż składniki')).toBeTruthy();
+            toggleButton(root, 'Pokaż składniki')!.click();
+            fixture.detectChanges();
+            expect(root.querySelector('aside.ingredients-panel')?.textContent).toContain('Brak elementów');
+            fixture.destroy();
+
+            localStorage.setItem(INGREDIENTS_HIDDEN_STORAGE_KEY, 'TRUE');
+            TestBed.resetTestingModule();
+            const invalid = setupCooking();
+            expect(invalid.componentInstance.ingredientsHidden()).toBe(false);
+            expect(invalid.nativeElement.querySelector('aside.ingredients-panel')).toBeTruthy();
+            invalid.destroy();
+
+            vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+                throw new Error('storage blocked');
+            });
+            TestBed.resetTestingModule();
+            const blockedRead = setupCooking();
+            expect(blockedRead.componentInstance.ingredientsHidden()).toBe(false);
+            expect(blockedRead.nativeElement.querySelector('aside.ingredients-panel')).toBeTruthy();
+            expect(blockedRead.componentInstance.recipe()?.id).toBe(7);
+            blockedRead.destroy();
+            vi.restoreAllMocks();
+
+            vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new Error('quota');
+            });
+            TestBed.resetTestingModule();
+            const blockedWrite = setupCooking();
+            toggleButton(blockedWrite.nativeElement as HTMLElement, 'Ukryj składniki')!.click();
+            blockedWrite.detectChanges();
+            expect(blockedWrite.componentInstance.ingredientsHidden()).toBe(true);
+            expect(blockedWrite.nativeElement.querySelector('aside.ingredients-panel')).toBeNull();
+            expect(toggleButton(blockedWrite.nativeElement as HTMLElement, 'Pokaż składniki')).toBeTruthy();
+        });
+
+        it('synchronizuje zdarzenie storage i nie zapisuje rozwinięcia paska', () => {
+            matchMedia.setMobile(true);
+            const fixture = setupCooking();
+            const root = fixture.nativeElement as HTMLElement;
+            const details = root.querySelector('details.ingredients-panel') as HTMLDetailsElement;
+            details.open = true;
+            details.dispatchEvent(new Event('toggle'));
+            fixture.detectChanges();
+            expect(localStorage.getItem(INGREDIENTS_HIDDEN_STORAGE_KEY)).toBeNull();
+
+            localStorage.setItem(INGREDIENTS_HIDDEN_STORAGE_KEY, 'true');
+            window.dispatchEvent(
+                new StorageEvent('storage', {
+                    key: INGREDIENTS_HIDDEN_STORAGE_KEY,
+                    newValue: 'true',
+                    storageArea: localStorage,
+                }),
+            );
+            fixture.detectChanges();
+            expect(fixture.componentInstance.ingredientsHidden()).toBe(true);
+            expect(root.querySelector('details.ingredients-panel')).toBeNull();
+            expect(toggleButton(root, 'Pokaż składniki')).toBeTruthy();
+
+            localStorage.removeItem(INGREDIENTS_HIDDEN_STORAGE_KEY);
+            window.dispatchEvent(
+                new StorageEvent('storage', {
+                    key: INGREDIENTS_HIDDEN_STORAGE_KEY,
+                    newValue: null,
+                    storageArea: localStorage,
+                }),
+            );
+            fixture.detectChanges();
+            expect(fixture.componentInstance.ingredientsHidden()).toBe(false);
+            expect((root.querySelector('details.ingredients-panel') as HTMLDetailsElement).open).toBe(false);
+
+            fixture.destroy();
+            localStorage.setItem(INGREDIENTS_HIDDEN_STORAGE_KEY, 'true');
+            window.dispatchEvent(
+                new StorageEvent('storage', {
+                    key: INGREDIENTS_HIDDEN_STORAGE_KEY,
+                    newValue: 'true',
+                    storageArea: localStorage,
+                }),
+            );
+            expect(fixture.componentInstance.ingredientsHidden()).toBe(false);
+        });
     });
 
     it('żąda utrzymania ekranu po pokazaniu kroków i nie pokazuje komunikatu', async () => {
