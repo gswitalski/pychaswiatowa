@@ -90,3 +90,4 @@ powtórzyć `revoke`.
 | PS-166 | Źródła potraw przy pozycji listy zakupów (najechanie, stuknięcie, link do przepisu) | zakończone | niedostępny przepis nie był na liście testowej |
 | PS-67 | Zarządzanie subskrypcją Premium (status, anulowanie, wznowienie, portal, grace, maile) | zaimplementowane, niezweryfikowane | konfiguracja Stripe Customer Portal, webhooków i Resend; scenariusz live anulowania i BLIK |
 | PS-171 | Wejście „Gotuj” i nawigacja kroków | zakończone | konto administratora i wyłączenie zgody Clickio nieklikane osobno w przeglądarce |
+| PS-172 | Składniki w trybie gotowania | zakończone | pusty stan i wskazówki pokryte Vitest (brak takich seedów); premium i admin nieklikane osobno |

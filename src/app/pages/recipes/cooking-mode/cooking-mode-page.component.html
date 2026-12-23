@@ -36,13 +36,33 @@
             <button mat-stroked-button type="button" (click)="exit()">Wyjdź do przepisu</button>
         </header>
 
-        <section class="step" aria-live="polite">
-            @if (currentSection()) {
-                <p class="section-name">{{ currentSection() }}</p>
+        <div class="cooking-content">
+            <section class="step" aria-live="polite">
+                @if (currentSection()) {
+                    <p class="section-name">{{ currentSection() }}</p>
+                }
+                <p class="step-count" aria-current="step">{{ currentNumber() }} / {{ totalItems() }}</p>
+                <p class="step-text" tabindex="-1">{{ currentItem() }}</p>
+            </section>
+
+            @if (isMobileViewport()) {
+                <details
+                    class="ingredients-panel"
+                    [open]="ingredientsExpanded()"
+                    (toggle)="onIngredientsToggle($event)"
+                >
+                    <summary>Składniki</summary>
+                    <div id="cooking-ingredients-list">
+                        <ng-container [ngTemplateOutlet]="ingredientsBody" />
+                    </div>
+                </details>
+            } @else {
+                <aside class="ingredients-panel" aria-labelledby="cooking-ingredients-title">
+                    <h2 id="cooking-ingredients-title">Składniki</h2>
+                    <ng-container [ngTemplateOutlet]="ingredientsBody" />
+                </aside>
             }
-            <p class="step-count" aria-current="step">{{ currentNumber() }} / {{ totalItems() }}</p>
-            <p class="step-text" tabindex="-1">{{ currentItem() }}</p>
-        </section>
+        </div>
 
         @if (hasTips()) {
             <details class="tips" [open]="tipsExpanded()" (toggle)="onTipsToggle($event)">
@@ -69,3 +89,24 @@
         </nav>
     }
 </main>
+
+<ng-template #ingredientsBody>
+    @if (hasIngredients()) {
+        <div class="ingredients-body">
+            @for (section of ingredientSections(); track $index) {
+                @if (section.header) {
+                    <h3 class="ingredient-header">{{ section.header }}</h3>
+                }
+                @if (section.items.length > 0) {
+                    <ul class="ingredient-list">
+                        @for (item of section.items; track $index) {
+                            <li>{{ item }}</li>
+                        }
+                    </ul>
+                }
+            }
+        </div>
+    } @else {
+        <p class="empty-ingredients">Brak elementów</p>
+    }
+</ng-template>
