@@ -34,6 +34,44 @@ export function uniqueName(prefix: string): string {
     return `${prefix} ${randomUUID().slice(0, 8)}`;
 }
 
+const transientAttempts = 4;
+
+function isTransientStatus(status: number): boolean {
+    return status === 429 || status >= 500;
+}
+
+function describeBody(body: unknown): string {
+    const text = typeof body === 'string' ? body : JSON.stringify(body);
+    return (text ?? '').slice(0, 180);
+}
+
+async function sleep(ms: number): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Lokalny Edge Runtime przy pełnym zestawie potrafi zwrócić 5xx zanim handler wstanie. */
+async function requestWithRetry<T>(
+    api: ApiClient,
+    method: string,
+    path: string,
+    body?: unknown,
+): Promise<{ status: number; body: T }> {
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= transientAttempts; attempt += 1) {
+        try {
+            const response = await api.request<T>(method, path, body);
+            if (!isTransientStatus(response.status) || attempt === transientAttempts) {
+                return response;
+            }
+        } catch (error) {
+            lastError = error;
+            if (attempt === transientAttempts) throw error;
+        }
+        await sleep(250 * attempt);
+    }
+    throw lastError instanceof Error ? lastError : new Error('Żądanie API nie powiodło się.');
+}
+
 export class TestData {
     private readonly cleanups: Cleanup[] = [];
     private readonly apiClients = new Map<Role, Promise<ApiClient>>();
@@ -61,13 +99,13 @@ export class TestData {
         const api = await this.api(role);
         const name = uniqueName('E2E przepis');
 
-        const categories = await api.request<{ id: number }[]>('GET', 'categories');
+        const categories = await requestWithRetry<{ id: number }[]>(api, 'GET', 'categories');
         const categoryId = Array.isArray(categories.body) ? categories.body[0]?.id : null;
         if (categories.status !== 200 || !categoryId) {
-            throw new Error(`Nie pobrano kategorii (status ${categories.status}).`);
+            throw new Error(`Nie pobrano kategorii (status ${categories.status}): ${describeBody(categories.body)}`);
         }
 
-        const created = await api.request<{ id: number; name: string }>('POST', 'recipes', {
+        const created = await requestWithRetry<{ id: number; name: string }>(api, 'POST', 'recipes', {
             name,
             description: 'Przepis utworzony przez test E2E.',
             category_id: categoryId,
@@ -78,20 +116,33 @@ export class TestData {
             ...overrides,
         });
         if (created.status !== 201 && created.status !== 200) {
-            throw new Error(`Nie utworzono przepisu (status ${created.status}).`);
+            throw new Error(`Nie utworzono przepisu (status ${created.status}): ${describeBody(created.body)}`);
         }
 
-        const recipe: CreatedRecipe = { id: created.body.id, name: created.body.name ?? name };
-        this.cleanups.push(async () => {
-            const response = await api.request('DELETE', `recipes/${recipe.id}`);
-            if (response.status >= 300) {
-                throw new Error(`DELETE recipes/${recipe.id} zwrócił ${response.status}`);
-            }
-        });
-        return recipe;
+        return this.trackRecipe(created.body.id, role, created.body.name ?? name);
     }
 
-    /** Rejestruje przepis utworzony przez interfejs do sprzątania po teście. */
+    /** Kopiuje przepis do nowego wariantu; sprząta go przed przepisem bazowym. */
+    async createRecipeVariant(recipe: CreatedRecipe, variantName: string, role: Role = 'user'): Promise<CreatedRecipe> {
+        const api = await this.api(role);
+        const result = await requestWithRetry<{ recipe_id: number }>(api, 'POST', `recipes/${recipe.id}/variants`, {
+            variant_name: variantName,
+            source_recipe_id: recipe.id,
+        });
+        if (result.status !== 201 || !result.body?.recipe_id) {
+            throw new Error(`Nie utworzono wariantu (status ${result.status}): ${describeBody(result.body)}`);
+        }
+        const id = result.body.recipe_id;
+        this.cleanups.push(async () => {
+            const response = await api.request('DELETE', `recipes/${recipe.id}/variants/${id}`);
+            if (response.status >= 300 && response.status !== 404) {
+                throw new Error(`Usuwanie wariantu ${id} zwróciło ${response.status}`);
+            }
+        });
+        return { id, name: recipe.name };
+    }
+
+    /** Rejestruje przepis do sprzątania, także gdy test sam sprawdza jego usunięcie. */
     async trackRecipe(id: number, role: Role = 'user', name = 'przepis E2E'): Promise<CreatedRecipe> {
         const api = await this.api(role);
         const recipe = { id, name };

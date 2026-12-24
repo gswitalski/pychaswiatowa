@@ -46,3 +46,24 @@ Vitest: 118 plików, 838 PASS, 10 pominiętych. Deno: 413 PASS, 8 ignored. Lint:
 - Gość, `/explore/recipes/1-bigos/cooking`: ukrycie działa; po wylogowaniu flaga zostaje. Gość, prywatny Rosół: ta sama odmowa dostępu co wcześniej, bez listy.
 
 Pusty stan i wskazówki: brak takich seedów; pokryte Vitest. Premium i admin nieklikane osobno.
+
+## 2026-12-24 15:25 ps-e2e-implementer
+
+| Weryfikacja | Wynik |
+|---|---|
+| npm run test:e2e:typecheck | PASS |
+| playwright test e2e/specs/recipes/cooking-mode-hide-ingredients-list.spec.ts (chromium-desktop) | PASS |
+| playwright test e2e/specs/recipes/cooking-mode-hide-ingredients-list.spec.ts (chromium-mobile) | PASS |
+
+Hook `subagentStop` nie dopisał wpisu. Uzupełnione z raportu implementera (seria epiku PS-170).
+
+6 nowych testów; GWT 1–8 pokryte. Niezależność flagi od zapisu PS-176 pokryta. Druga karta i uszkodzony zapis: ręcznie / Vitest. Brak `fixme`. Kontrola negatywna: 6/6.
+
+## 2026-12-24 19:53 ps-e2e (epik PS-170, przebieg końcowy)
+
+| Weryfikacja | Wynik |
+|---|---|
+| playwright test specy cooking-mode (desktop + `@mobile`) | FAIL |
+| playwright test --grep @smoke | PASS |
+
+Pełny zestaw: 138 passed, 1 skipped, 2 failed (PS-175, PS-177). Po jednej rundzie napraw nadal FAIL — `/ps-e2e-triage`.

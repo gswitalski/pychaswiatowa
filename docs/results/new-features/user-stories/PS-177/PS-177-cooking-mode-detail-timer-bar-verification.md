@@ -55,3 +55,24 @@ Vitest: 121 plików, 938 PASS, 10 pominiętych. Deno: 413 PASS, 8 ignored. Lint:
 | Przeglądarka | PASS |
 
 Orkiestrator uzupełnił brakujące przejście ról zalogowanych. Status przeglądarki dla bieżącego diffa: PASS. Dźwięk, wibracja i zgaszony ekran pozostają `NIE_WYKONANO` z powodem jak wyżej.
+
+## 2026-12-24 16:30 ps-e2e-implementer
+
+| Weryfikacja | Wynik |
+|---|---|
+| npm run test:e2e:typecheck | PASS |
+| playwright test specy PS-177 (chromium-desktop) | PASS |
+| playwright test specy PS-177 (chromium-mobile) | PASS |
+
+Hook `subagentStop` nie dopisał wpisu. Uzupełnione z raportu implementera (seria epiku PS-170).
+
+14 testów desktopowych i 14 mobilnych zaliczonych. GWT 1–16 pokryte. Dźwięk, wibracja, zgaszony ekran i wpis wizyty w bazie: ręcznie. Brak `fixme`. Kontrola negatywna: 14/14.
+
+## 2026-12-24 19:53 ps-e2e (epik PS-170, przebieg końcowy)
+
+| Weryfikacja | Wynik |
+|---|---|
+| playwright test specy cooking-mode (desktop + `@mobile`) | FAIL |
+| playwright test --grep @smoke | PASS |
+
+Padł GWT 12 mobile: na `/shopping` stub nie zarejestrował `sound`/`vibrate` w 10 s; paska globalnego nie było. Po jednej rundzie napraw nadal FAIL — `/ps-e2e-triage`.

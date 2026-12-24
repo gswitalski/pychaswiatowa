@@ -38,3 +38,24 @@ Przeglądarka (implementer): gość na `/explore/recipes/110-zupa-jarzynowa/cook
 Vitest: 118 plików, 831 PASS, 10 pominiętych. Deno: 413 PASS, 8 ignored. Lint: bez błędów. Build: istniejące ostrzeżenia budżetów SCSS/CommonJS.
 
 Przeglądarka nie była powtarzana: implementer ma `PASS` dla bieżącego diffa. Dźwięk, wibracja i zgaszony ekran pozostają `NIE_WYKONANO` z powodem jak wyżej.
+
+## 2026-12-24 15:05 ps-e2e-implementer
+
+| Weryfikacja | Wynik |
+|---|---|
+| npm run test:e2e:typecheck | PASS |
+| playwright test e2e/specs/recipes/cooking-mode-manual-timers.spec.ts (chromium-desktop) | PASS |
+| playwright test e2e/specs/recipes/cooking-mode-manual-timers.spec.ts (chromium-mobile) | PASS |
+
+Hook `subagentStop` nie dopisał wpisu. Uzupełnione z raportu implementera (seria epiku PS-170).
+
+8 testów desktopowych i 7 mobilnych zaliczonych. GWT 9, 10 i 13 sprawdzają obecne zachowanie po PS-176. GWT 8 (zgaszony ekran) oraz fizyczny dźwięk/wibracja: `NIE_WYKONANO`. Brak `fixme`. Kontrola negatywna: 8/8.
+
+## 2026-12-24 19:53 ps-e2e (epik PS-170, przebieg końcowy)
+
+| Weryfikacja | Wynik |
+|---|---|
+| playwright test specy cooking-mode (desktop + `@mobile`) | FAIL |
+| playwright test --grep @smoke | PASS |
+
+Pełny zestaw: 138 passed, 1 skipped, 2 failed (PS-175, PS-177). Po jednej rundzie napraw nadal FAIL — `/ps-e2e-triage`.

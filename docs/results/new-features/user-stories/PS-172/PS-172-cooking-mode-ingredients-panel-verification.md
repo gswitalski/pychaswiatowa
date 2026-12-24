@@ -53,3 +53,24 @@ Pusty stan „Brak elementów” i niezależność wskazówek: brak takich przep
 | Przeglądarka | PASS |
 
 Vitest: 118 plików, 807 PASS, 10 pominiętych. Deno: 413 PASS, 8 ignored. Lint: bez błędów. Build: istniejące ostrzeżenia budżetów SCSS/CommonJS poza trybem gotowania.
+
+## 2026-12-24 11:35 ps-e2e-implementer
+
+| Weryfikacja | Wynik |
+|---|---|
+| npm run test:e2e:typecheck | PASS |
+| playwright test e2e/specs/recipes/cooking-mode-ingredients-panel.spec.ts (chromium-desktop) | PASS |
+| playwright test e2e/specs/recipes/cooking-mode-ingredients-panel.spec.ts (chromium-mobile) | PASS |
+
+Hook `subagentStop` nie dopisał wpisu. Uzupełnione z raportu implementera (seria epiku PS-170).
+
+7 testów desktopowych i 5 mobilnych zaliczonych. GWT 1–7 pokryte. Pusta lista przez stub GET. Brak `fixme`. Kontrola negatywna: każdy nowy test wykrył błędną asercję.
+
+## 2026-12-24 19:53 ps-e2e (epik PS-170, przebieg końcowy)
+
+| Weryfikacja | Wynik |
+|---|---|
+| playwright test specy cooking-mode (desktop + `@mobile`) | FAIL |
+| playwright test --grep @smoke | PASS |
+
+Pełny zestaw: 138 passed, 1 skipped, 2 failed (PS-175, PS-177). Po jednej rundzie napraw nadal FAIL — `/ps-e2e-triage`.

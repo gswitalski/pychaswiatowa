@@ -80,6 +80,107 @@ export function describeViolations(violations: ExternalCallViolation[]): string 
     ].join('\n');
 }
 
+/** Strażnik blokuje GA i Clickio; czytamy tylko lokalną kolejkę gtag z index.html. */
+export async function analyticsEvents(page: Page, name: string): Promise<unknown[]> {
+    return page.evaluate((eventName) => {
+        const dataLayer: ArrayLike<unknown>[] = Reflect.get(window, 'dataLayer') ?? [];
+        return dataLayer
+            .filter((entry) => entry[0] === 'event' && entry[1] === eventName)
+            .map((entry) => entry[2]);
+    }, name);
+}
+
+/** Symuluje niedostępność pomiaru po odmowie zgody w bieżącym dokumencie. */
+export async function disableAnalytics(page: Page): Promise<void> {
+    await page.evaluate(() => Reflect.set(window, 'gtag', undefined));
+}
+
+/** Liczy próby dźwięku i wibracji końca timera; `unlockTimerAudio` jest wyciszony i pomijany. */
+export async function stubTimerSignals(page: Page) {
+    await page.addInitScript(() => {
+        const events: string[] = [];
+        Reflect.set(window, 'timerSignalEvents', events);
+        class StubAudio {
+            muted = false;
+            constructor(public src = '') {}
+            play() {
+                if (!this.muted) events.push('sound');
+                return Promise.resolve();
+            }
+            pause() {}
+        }
+        Object.defineProperty(window, 'Audio', { configurable: true, value: StubAudio });
+        Object.defineProperty(navigator, 'vibrate', {
+            configurable: true,
+            value: () => {
+                events.push('vibrate');
+                return true;
+            },
+        });
+    });
+
+    return {
+        events: () => page.evaluate<string[]>(() => Reflect.get(window, 'timerSignalEvents') ?? []),
+        setVisibility: (state: DocumentVisibilityState) => page.evaluate((visibility) => {
+            Object.defineProperties(document, {
+                visibilityState: { configurable: true, value: visibility },
+                hidden: { configurable: true, value: visibility === 'hidden' },
+            });
+            document.dispatchEvent(new Event('visibilitychange'));
+        }, state),
+    };
+}
+
+/** Dziennik żądań i zwolnień dotyczy jednego dokumentu, również po odświeżeniu. */
+export async function stubScreenWakeLock(
+    page: Page,
+    ...responses: ('granted' | 'denied' | 'unsupported')[]
+) {
+    await page.addInitScript((answers) => {
+        const events: string[] = [];
+        Reflect.set(window, 'wakeLockEvents', events);
+        if (answers[0] === 'unsupported') {
+            Object.defineProperty(navigator, 'wakeLock', { value: undefined });
+            return;
+        }
+
+        async function request(type: string) {
+            events.push(type);
+            if ((answers.length > 1 ? answers.shift() : answers[0]) === 'denied') {
+                throw new DOMException('Wake Lock denied', 'NotAllowedError');
+            }
+            const sentinel = Object.assign(new EventTarget(), {
+                type,
+                released: false,
+                async release() {
+                    if (sentinel.released) return;
+                    sentinel.released = true;
+                    events.push('release');
+                    document.removeEventListener('visibilitychange', onVisibility);
+                    sentinel.dispatchEvent(new Event('release'));
+                },
+            });
+            function onVisibility() {
+                if (document.hidden) void sentinel.release();
+            }
+            document.addEventListener('visibilitychange', onVisibility);
+            return sentinel;
+        }
+        Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+    }, responses);
+
+    return {
+        events: () => page.evaluate<string[]>(() => Reflect.get(window, 'wakeLockEvents')),
+        setVisibility: (state: DocumentVisibilityState) => page.evaluate((visibility) => {
+            Object.defineProperties(document, {
+                visibilityState: { configurable: true, value: visibility },
+                hidden: { configurable: true, value: visibility === 'hidden' },
+            });
+            document.dispatchEvent(new Event('visibilitychange'));
+        }, state),
+    };
+}
+
 export interface StubFunctionOptions {
     /** Metoda HTTP; domyślnie dowolna. */
     method?: string;

@@ -88,3 +88,11 @@ nie są jedną historyjką.
 | PS-161 | recipes | Etykieta wariantu z Opisu AI i dopisek diety wysokiego ryzyka | P2 | brak | — |
 | PS-166 | shopping | Źródła potraw przy pozycji listy zakupów (najechanie, stuknięcie, link do przepisu) | P1 | brak | — |
 | PS-204 | admin | Tabela przepisów publicznych w panelu admina (`/admin/recipes`) | P1 | brak | — |
+| PS-171 | ? | Wejście „Gotuj” i nawigacja kroków | P2 | pokryte | e2e/specs/recipes/cooking-mode-ingredients-panel.spec.ts, e2e/specs/recipes/cooking-mode-step-navigation.spec.ts |
+| PS-172 | ? | Składniki w trybie gotowania | P2 | pokryte | e2e/specs/recipes/cooking-mode-ingredients-panel.spec.ts, e2e/specs/recipes/cooking-mode-step-navigation.spec.ts |
+| PS-173 | ? | Utrzymanie ekranu w trybie gotowania | P2 | pokryte | e2e/specs/recipes/cooking-mode-screen-wake-lock.spec.ts |
+| PS-174 | ? | Ręczne timery w trybie gotowania | P2 | pokryte | e2e/specs/recipes/cooking-mode-manual-timers.spec.ts |
+| PS-175 | ? | Propozycja czasu z tekstu kroku w trybie gotowania | P2 | pokryte | e2e/specs/recipes/cooking-mode-step-time-suggest.spec.ts |
+| PS-176 | ? | Lokalny zapis kroku i timerów w trybie gotowania | P2 | pokryte | e2e/specs/recipes/cooking-mode-hide-ingredients-list.spec.ts, e2e/specs/recipes/cooking-mode-local-progress-access.spec.ts, e2e/specs/recipes/cooking-mode-local-progress-save.spec.ts, e2e/specs/recipes/cooking-mode-local-progress-tabs.spec.ts, e2e/specs/recipes/cooking-mode-manual-timers.spec.ts, e2e/specs/recipes/cooking-mode-screen-wake-lock.spec.ts, e2e/specs/recipes/cooking-mode-step-navigation.spec.ts |
+| PS-177 | ? | Pasek timerów na szczegółach przepisu | P2 | pokryte | e2e/specs/recipes/cooking-mode-detail-timer-bar-access.spec.ts, e2e/specs/recipes/cooking-mode-detail-timer-bar-sync.spec.ts, e2e/specs/recipes/cooking-mode-detail-timer-bar.spec.ts, e2e/specs/recipes/cooking-mode-step-navigation.spec.ts |
+| PS-178 | ? | Ukrycie listy składników w trybie gotowania | P2 | pokryte | e2e/specs/recipes/cooking-mode-hide-ingredients-list.spec.ts, e2e/specs/recipes/cooking-mode-ingredients-panel.spec.ts |

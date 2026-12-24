@@ -66,7 +66,12 @@ export class ApiClient {
             body: body === undefined ? undefined : JSON.stringify(body),
         });
         const text = await response.text();
-        return { status: response.status, body: (text ? JSON.parse(text) : null) as T };
+        if (!text) return { status: response.status, body: null as T };
+        try {
+            return { status: response.status, body: JSON.parse(text) as T };
+        } catch {
+            return { status: response.status, body: text as T };
+        }
     }
 }
 
