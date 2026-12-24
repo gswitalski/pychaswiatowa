@@ -110,6 +110,7 @@ test.describe('Flagi przepisu', () => {
 ### Nowa funkcja lub zaległa historyjka
 - Nowa historyjka: `/ps-new-feature` zostawia w planie widoków sekcję „Scenariusze E2E”, a test
   zlecasz osobno: `/ps-e2e PS-{N}`.
+- Cały epik po wdrożeniu historyjek: `/ps-e2e epik PS-{E}` albo `/ps-e2e epik {obszar}`.
 - Zaległe: `/ps-e2e-backlog` (kolejna pozycja z rejestru) albo `/ps-e2e-backlog P0` / `recipes` / `PS-96`.
 
 ## Skille E2E
@@ -145,6 +146,35 @@ Przebieg:
 
 Gdy test ujawni błąd produktu, powstaje `test.fixme` z opisem (objaw, trasa, rola); test nie jest
 dopasowywany do błędu.
+
+### `/ps-e2e epik PS-E | obszar [uwagi]`: testy dla całego epiku
+
+Używaj po wdrożeniu historyjek epiku, gdy chcesz pokryć je testami jedną serią. Sam klucz epiku
+(`/ps-e2e PS-170`) też włącza ten tryb.
+
+```
+/ps-e2e epik PS-170
+/ps-e2e epik cooking-mode
+```
+
+Wymaga pełnego środowiska: preflight ze statusem `PASS` i trzy konta ról. Inaczej seria nie
+startuje (w trybie jednej historyjki testy można pisać także bez nich).
+
+Przebieg:
+1. Skill bierze listę zadań epiku z Jiry (tylko odczyt); gdy Jira nie działa, z pliku epiku
+   w `docs/results/new-features/epics/{obszar}/`.
+2. Do serii wchodzą historyjki w etapie `zakonczone`, w kolejności wdrożenia z
+   `project-summary.md`. Pozycje `ręcznie` i `nie dotyczy` są pomijane.
+3. Ustala, które kryteria wcześniejszych historyjek zmieniły późniejsze, żeby test sprawdzał
+   obecne zachowanie. Plan serii pokazuje w czacie i startuje bez czekania na akceptację.
+4. Uruchamia po jednym subagencie `ps-e2e-implementer` na historyjkę, po kolei. Historyjki już
+   pokryte dostają przegląd i uzupełnienie braków.
+5. Hook po subagencie uruchamia tylko specy z tagiem bieżącej historyjki.
+6. Na końcu uruchamia wszystkie specy epiku (i `@smoke`, gdy zmieniły się wspólne pliki w `e2e/`).
+   Dla padających testów robi jedną rundę napraw, potem wskazuje `/ps-e2e-triage`.
+
+`FAIL` jednej historyjki nie zatrzymuje serii; zatrzymuje ją awaria środowiska. Przerwaną serię
+wznawiasz tym samym poleceniem. Szczegóły: `.cursor/skills/ps-e2e/epic.md`.
 
 ### `/ps-e2e-backlog [PS-N | obszar | P0 | P1 | P2] [ile]`: zaległe testy
 
@@ -186,6 +216,7 @@ Raport z CI wymaga zalogowanego `gh`; artefakty są przechowywane 14 dni.
 
 ### Polecane rytmy pracy
 - **Nowa funkcja:** `ps-new-feature` → po bramce 3 podpowie `/ps-e2e PS-N`.
+- **Gotowy epik:** `/ps-e2e epik {obszar}` po wdrożeniu jego historyjek.
 - **Nadrabianie zaległości:** `/ps-e2e-backlog P0 3`, potem P1, potem P2.
 - **Bugfix:** `ps-bugfix` może sam uruchomić spec pokrywający dany obszar.
 - **Czerwony przebieg w CI:** `/ps-e2e-triage ci`.

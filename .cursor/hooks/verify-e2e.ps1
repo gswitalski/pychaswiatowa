@@ -1,6 +1,8 @@
 ﻿# Weryfikacja testów E2E po ps-e2e-implementer: typecheck + dotknięte specy (Playwright).
 # Nie uruchamia całego zestawu: zmiany tylko w e2e/specs/** odpalają te pliki, zmiany
 # w pages/fixtures/support/setup odpalają testy @smoke. Brak środowiska = NIE_WYKONANO.
+# Znaczniki w zleceniu: `E2E-STORY: PS-N` wskazuje historyjkę dla weryfikacji; razem z
+# `E2E-EPIC: PS-N` (seria epiku) uruchamiane są tylko specy z tagiem tej historyjki.
 $ErrorActionPreference = 'Continue'
 $payloadText = [Console]::In.ReadToEnd()
 Set-Location (Join-Path $PSScriptRoot '..\..')
@@ -34,6 +36,14 @@ $preflight = powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSS
 $envReady = $preflight -match 'Status: PASS'
 
 $specs = @($files | Where-Object { $_ -match '^e2e/specs/.+\.spec\.ts$' -and (Test-Path $_) })
+$storyMarker = [regex]::Match($payloadText, 'E2E-STORY:\s*(PS-\d+)')
+if ($storyMarker.Success -and $payloadText -match 'E2E-EPIC:\s*PS-\d+') {
+    # Seria epiku: bez specy poprzednich historyjek (przebieg końcowy robi orkiestrator).
+    $tag = "@$($storyMarker.Groups[1].Value)(?!\d)"
+    $specs = @(Get-ChildItem -Path 'e2e/specs' -Recurse -Filter '*.spec.ts' |
+        Where-Object { Select-String -LiteralPath $_.FullName -Pattern $tag -Quiet } |
+        ForEach-Object { ($_.FullName.Substring((Get-Location).Path.Length + 1)) -replace '\\', '/' })
+}
 $supportChanged = [bool]($files | Where-Object { $_ -match '^(e2e/(pages|fixtures|support|setup)/|playwright\.config\.ts)' })
 
 if (-not $specs -and -not $supportChanged) {
@@ -90,10 +100,10 @@ if (-not $specs -and -not $supportChanged) {
 }
 
 # 3. Zapis w artefakcie weryfikacji historyjki (jeśli znamy PS-N)
-$storyId = [regex]::Match($payloadText, 'PS-\d+')
-if ($storyId.Success -and $results.Count -gt 0) {
-    $storyDir = "docs/results/new-features/user-stories/$($storyId.Value)"
-    $story = Get-ChildItem -Path $storyDir -Filter "$($storyId.Value)-*-user-story.md" -ErrorAction SilentlyContinue |
+$storyId = if ($storyMarker.Success) { $storyMarker.Groups[1].Value } else { [regex]::Match($payloadText, 'PS-\d+').Value }
+if ($storyId -and $results.Count -gt 0) {
+    $storyDir = "docs/results/new-features/user-stories/$storyId"
+    $story = Get-ChildItem -Path $storyDir -Filter "$storyId-*-user-story.md" -ErrorAction SilentlyContinue |
         Select-Object -First 1
     if ($story) {
         $prefix = $story.Name -replace '-user-story\.md$', ''

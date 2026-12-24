@@ -4,7 +4,7 @@
 i na czym się zatrzymuje. Źródłem prawdy pozostają pliki w `.cursor/skills/`,
 `.cursor/agents/` i `.cursor/hooks/`. Ten dokument ich nie zastępuje.
 
-Stan na 2026-12-22: 23 skille, 10 subagentów, 10 skryptów hooków.
+Stan na 2026-12-24: 23 skille, 10 subagentów, 10 skryptów hooków.
 
 ## Jak uruchamiać
 
@@ -35,6 +35,7 @@ ustala `feature-stage.ps1` z artefaktów, nie z pamięci rozmowy.
 | Naprawić błąd | `/ps-bugfix [opis bugu]` |
 | Poprawić tylko interfejs, bez backendu | `/ui-improvement [opis]` |
 | Napisać testy E2E dla jednej historyjki | `/ps-e2e PS-{N} [uwagi]` |
+| Napisać testy E2E dla zaimplementowanych historyjek epiku | `/ps-e2e epik PS-{E} \| {obszar} [uwagi]` |
 | Pokryć zaległe pozycje z rejestru E2E | `/ps-e2e-backlog [filtr] [ile]` |
 | Ustalić, czy padający test E2E to wina testu, czy kodu | `/ps-e2e-triage …` |
 | Niezależne review kodu historyjki | `/ps-code-review` + `PS-{N}` i zakres |
@@ -193,6 +194,29 @@ Supabase, `functions serve` albo kont ról nie blokuje pisania testów, ale
 wynik nie może być `PASS`.
 
 **Czego nie robi:** zmian w `src/**`, `supabase/**`, `shared/**`. Commitu.
+
+### `/ps-e2e epik PS-{E} | {obszar} [uwagi]`
+
+**Kiedy:** po wdrożeniu historyjek epiku, gdy chcesz pokryć je testami jedną
+serią. Sam klucz epiku (`/ps-e2e PS-170`) też włącza ten tryb.
+
+**Parametry:**
+- `PS-{E}` albo `{obszar}` — klucz epiku w Jirze lub slug, np. `cooking-mode`
+- `[uwagi]` — zawężenie zakresu, znane ograniczenia
+
+**Przebieg:** lista zadań z Jiry (zapas: plik epiku) → historyjki w etapie
+`zakonczone`, w kolejności wdrożenia z `project-summary.md` → preflight → mapa
+kryteriów zmienionych przez późniejsze historyjki → jeden `ps-e2e-implementer`
+na historyjkę, po kolei → przebieg wszystkich specy epiku (jedna runda napraw)
+→ raport. Historyjki już pokryte dostają przegląd i uzupełnienie braków.
+
+**Środowisko:** wymaga preflightu `PASS` i trzech kont ról, inaczej nie startuje.
+
+**Bramki:** brak. Plan serii pojawia się w czacie, ale agent nie czeka. `FAIL`
+jednej historyjki nie zatrzymuje serii; zatrzymuje ją awaria środowiska.
+
+**Czego nie robi:** zmian w kodzie aplikacji, zapisu w Jirze, commita.
+Szczegóły: `.cursor/skills/ps-e2e/epic.md`.
 
 ### `/ps-e2e-backlog [PS-{N} | obszar | P0 | P1 | P2] [ile]`
 
@@ -368,7 +392,7 @@ Część działa zawsze w tle. Część agent uruchamia sam jako zwykły skrypt.
 | przed poleceniem powłoki | `guard-shell.ps1` | blokuje deploy i `git push --force` / `reset --hard`; pyta o `git push` i `supabase db reset` |
 | przed zapisem pliku | `guard-paths.ps1` | blokuje `doc/`, `.env*`, `environment.production.ts`, `docs/prompts/` |
 | po subagencie implementacji / bugfix | `verify-implementation.ps1` | lint/testy/build albo węższy zakres przy bugfix; przy historyjce dopisuje `…-verification.md`; przy `FAIL` każe poprawić (limit 2 pętli) |
-| po `ps-e2e-implementer` | `verify-e2e.ps1` | typecheck E2E + dotknięte specy (albo `@smoke`, gdy zmieniły się page objecty / fixtures); dopisuje weryfikację historyjki |
+| po `ps-e2e-implementer` | `verify-e2e.ps1` | typecheck E2E + dotknięte specy (albo `@smoke`, gdy zmieniły się page objecty / fixtures); w serii epiku tylko specy z tagiem bieżącej historyjki; dopisuje weryfikację historyjki |
 
 ### Uruchamiane przez agenta
 
@@ -394,7 +418,8 @@ Porty lokalne: aplikacja `4200`, API `54331`, baza `54332`. Konta ról:
 2. Historyjka z tablicy: `/next-task`. Historyjka wskazana z palca:
    `/ps-new-feature PS-{N}`.
 3. Opcjonalnie: `/ps-code-review`, `/ps-retrospective PS-{N}`.
-4. E2E: `/ps-e2e PS-{N}` albo `/ps-e2e-backlog`. Padnięte testy:
+4. E2E: `/ps-e2e PS-{N}`, po całym epiku `/ps-e2e epik {obszar}`, albo
+   `/ps-e2e-backlog`. Padnięte testy:
    `/ps-e2e-triage`.
 5. Błąd poza tablicą: `/ps-bugfix [opis]`. Poprawka samego UI:
    `/ui-improvement [opis]`.

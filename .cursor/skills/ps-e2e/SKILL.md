@@ -1,11 +1,18 @@
 ---
 name: ps-e2e
-description: Pisze testy E2E Playwright dla jednej historyjki PS-N (lub wskazanego obszaru) na żądanie.
+description: Pisze testy E2E Playwright na żądanie dla historyjki PS-N (lub wskazanego obszaru) albo dla wszystkich zaimplementowanych historyjek epiku, po jednym subagencie na historyjkę.
 disable-model-invocation: true
 ---
-# Testy E2E dla historyjki
+# Testy E2E dla historyjki lub epiku
 
-Wywołanie: `/ps-e2e PS-{N} [uwagi]`. Zadanie jest osobne od procesu historyjki
+Wywołanie:
+- `/ps-e2e PS-{N} [uwagi]` — jedna historyjka (ten plik),
+- `/ps-e2e epik PS-{E} | {obszar} [uwagi]` — cały epik.
+
+Tryb epiku włącza słowo `epik` albo klucz, który w Jirze jest epikiem (nie ma
+własnej historyjki). Wtedy przeczytaj [epic.md](epic.md) i prowadź według niego.
+
+Zadanie jest osobne od procesu historyjki
 (`ps-new-feature`): nie zmienia kodu aplikacji i nie ma bramek akceptacji.
 Przeczytaj `ps-feature-conventions` (sekcja „Testy E2E”) i `.cursor/rules/playwright.mdc`.
 
@@ -17,7 +24,8 @@ Przeczytaj `ps-feature-conventions` (sekcja „Testy E2E”) i `.cursor/rules/pl
    Brak lokalnego Supabase, `functions serve` albo kont ról **nie blokuje** pisania
    testów, ale test nie może wtedy dostać `PASS` (zapisz `NIE_WYKONANO` z powodem).
    Brak Dockera lub Chromium: zatrzymaj się i podaj, czego brakuje.
-3. Uruchom `ps-e2e-implementer` w świeżym kontekście. Przekaż: ID, slug, ścieżki
+3. Uruchom `ps-e2e-implementer` w świeżym kontekście. Pierwsza linia zlecenia:
+   `E2E-STORY: PS-{N}` (tam hook zapisze weryfikację). Przekaż: ID, slug, ścieżki
    historyjki i planu widoków, wynik preflightu i ewentualne uwagi użytkownika.
    Nie wklejaj treści plików, które subagent przeczyta sam.
 4. Hook `subagentStop` (`verify-e2e.ps1`) uruchamia typecheck i dotknięte specy oraz
