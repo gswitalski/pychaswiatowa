@@ -37,13 +37,30 @@
     justify-content: flex-start;
 }
 
-.ingredients-toggle button:focus-visible {
+.ingredients-button {
+    min-width: 48px;
+    min-height: 48px;
+}
+
+.ingredients-button:focus-visible {
     outline: 2px solid var(--mat-sys-primary);
     outline-offset: 2px;
 }
 
+.ingredients-button .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1;
+    letter-spacing: normal;
+    white-space: nowrap;
+    font-feature-settings: 'liga';
+    vertical-align: middle;
+}
+
 .cooking-content.ingredients-hidden .step-text {
     max-width: none;
+    clear: both;
 }
 
 .wake-lock-status {
@@ -57,6 +74,62 @@
     flex-direction: column;
     gap: 1.5rem;
     align-self: center;
+}
+
+.ingredients-slot {
+    display: grid;
+    grid-template-rows: 1fr;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.ingredients-slot > .ingredients-panel {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.ingredients-slot-hidden {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.ingredients-slot-hidden > .ingredients-panel {
+    padding-block: 0;
+    border-block-width: 0;
+}
+
+.cooking-content.ingredients-hidden {
+    gap: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .cooking-content {
+        transition: gap 250ms ease;
+    }
+
+    .ingredients-panel {
+        transition:
+            padding 250ms ease,
+            border-block-width 250ms ease;
+    }
+
+    .ingredients-slot {
+        transition:
+            grid-template-rows 250ms ease,
+            opacity 250ms ease,
+            visibility 0s linear 0s;
+    }
+
+    .ingredients-slot-hidden {
+        transition:
+            grid-template-rows 250ms ease,
+            opacity 250ms ease,
+            visibility 0s linear 250ms;
+    }
 }
 
 .cooking-header {
@@ -130,8 +203,16 @@ h1 {
     margin-top: 0.5rem;
 }
 
-.ingredients-panel h2 {
+.ingredients-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
     margin: 0 0 1rem;
+}
+
+.ingredients-heading h2 {
+    margin: 0;
     font-size: 1.25rem;
 }
 
@@ -158,9 +239,16 @@ h1 {
 }
 
 @media (min-width: 769px) {
+    .cooking-mode {
+        grid-template-rows: auto 1fr auto auto auto;
+
+        &:has(.wake-lock-status) {
+            grid-template-rows: auto auto 1fr auto auto auto;
+        }
+    }
+
     .cooking-header,
     .cooking-content,
-    .ingredients-toggle,
     .tips,
     .step-actions,
     .state,
@@ -177,12 +265,16 @@ h1 {
     }
 
     .cooking-content.ingredients-hidden {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 0rem) minmax(0, 1fr);
+        gap: 0;
+    }
+
+    .ingredients-slot {
+        grid-column: 1;
+        grid-row: 1;
     }
 
     .ingredients-panel {
-        grid-column: 1;
-        grid-row: 1;
         border-block: 0;
         padding: 0;
     }
@@ -192,8 +284,18 @@ h1 {
         grid-row: 1;
     }
 
-    .cooking-content.ingredients-hidden .step {
-        grid-column: 1;
+    @media (prefers-reduced-motion: no-preference) {
+        .cooking-content {
+            transition:
+                grid-template-columns 250ms ease,
+                gap 250ms ease;
+        }
+    }
+
+    .step .ingredients-button {
+        float: inline-start;
+        margin-inline-end: 0.75rem;
+        margin-block-end: 0.5rem;
     }
 
     .empty-ingredients {

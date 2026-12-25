@@ -47,32 +47,17 @@
             </p>
         }
 
-        <div class="ingredients-toggle">
-            @if (ingredientsHidden()) {
-                <button
-                    mat-stroked-button
-                    type="button"
-                    aria-label="Pokaż składniki"
-                    (click)="showIngredients()"
-                >
-                    <mat-icon aria-hidden="true">visibility</mat-icon>
-                    Pokaż składniki
-                </button>
-            } @else {
-                <button
-                    mat-stroked-button
-                    type="button"
-                    aria-label="Ukryj składniki"
-                    (click)="hideIngredients()"
-                >
-                    <mat-icon aria-hidden="true">visibility_off</mat-icon>
-                    Ukryj składniki
-                </button>
-            }
-        </div>
+        @if (isMobileViewport()) {
+            <div class="ingredients-toggle">
+                <ng-container [ngTemplateOutlet]="ingredientsToggle" />
+            </div>
+        }
 
         <div class="cooking-content" [class.ingredients-hidden]="ingredientsHidden()">
             <section class="step" aria-live="polite">
+                @if (ingredientsHidden() && !isMobileViewport()) {
+                    <ng-container [ngTemplateOutlet]="ingredientsToggle" />
+                }
                 @if (currentSection()) {
                     <p class="section-name">{{ currentSection() }}</p>
                 }
@@ -80,24 +65,36 @@
                 <p class="step-text" tabindex="-1">{{ currentItem() }}</p>
             </section>
 
-            @if (!ingredientsHidden()) {
-                @if (isMobileViewport()) {
-                    <details
-                        class="ingredients-panel"
-                        [open]="ingredientsExpanded()"
-                        (toggle)="onIngredientsToggle($event)"
-                    >
-                        <summary>Składniki</summary>
-                        <div id="cooking-ingredients-list">
+            @if (!ingredientsHidden() || !prefersReducedMotion()) {
+                <div
+                    class="ingredients-slot"
+                    [class.ingredients-slot-hidden]="ingredientsHidden()"
+                    [attr.inert]="ingredientsHidden() ? '' : null"
+                    [attr.aria-hidden]="ingredientsHidden() ? 'true' : null"
+                >
+                    @if (isMobileViewport()) {
+                        <details
+                            class="ingredients-panel"
+                            [open]="ingredientsExpanded()"
+                            (toggle)="onIngredientsToggle($event)"
+                        >
+                            <summary>Składniki</summary>
+                            <div id="cooking-ingredients-list">
+                                <ng-container [ngTemplateOutlet]="ingredientsBody" />
+                            </div>
+                        </details>
+                    } @else {
+                        <aside class="ingredients-panel" aria-labelledby="cooking-ingredients-title">
+                            <header class="ingredients-heading">
+                                <h2 id="cooking-ingredients-title">Składniki</h2>
+                                @if (!ingredientsHidden()) {
+                                    <ng-container [ngTemplateOutlet]="ingredientsToggle" />
+                                }
+                            </header>
                             <ng-container [ngTemplateOutlet]="ingredientsBody" />
-                        </div>
-                    </details>
-                } @else {
-                    <aside class="ingredients-panel" aria-labelledby="cooking-ingredients-title">
-                        <h2 id="cooking-ingredients-title">Składniki</h2>
-                        <ng-container [ngTemplateOutlet]="ingredientsBody" />
-                    </aside>
-                }
+                        </aside>
+                    }
+                </div>
             }
         </div>
 
@@ -288,6 +285,23 @@
         </nav>
     }
 </main>
+
+<ng-template #ingredientsToggle>
+    @let label = ingredientsHidden() ? 'Pokaż składniki' : 'Ukryj składniki';
+    <button
+        #ingredientsButton
+        mat-icon-button
+        type="button"
+        class="ingredients-button"
+        [attr.aria-label]="label"
+        [matTooltip]="label"
+        (click)="ingredientsHidden() ? showIngredients() : hideIngredients()"
+    >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">
+            {{ ingredientsHidden() ? 'left_panel_open' : 'left_panel_close' }}
+        </mat-icon>
+    </button>
+</ng-template>
 
 <ng-template #ingredientsBody>
     @if (hasIngredients()) {

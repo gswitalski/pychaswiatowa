@@ -3,13 +3,18 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
+    DOCUMENT,
     DestroyRef,
+    ElementRef,
+    Injector,
     OnInit,
     WritableSignal,
+    afterNextRender,
     computed,
     effect,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -19,6 +24,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ExploreRecipesService } from '../../../core/services/explore-recipes.service';
 import { CookingProgressService, CookingTimer, TIMER_LIMIT } from '../../../core/services/cooking-progress.service';
 import { RecipesService } from '../services/recipes.service';
@@ -28,7 +34,10 @@ import { ApiError, RecipeDetailDto } from '../../../../../shared/contracts/types
 import { parseStepTimes } from './cooking-mode-time-parser';
 
 const MOBILE_VIEWPORT_QUERY = '(max-width: 768px)';
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const INGREDIENTS_HIDDEN_STORAGE_KEY = 'pycha:cooking-mode:ingredients-hidden';
+const INGREDIENTS_SYMBOLS_URL =
+    'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=left_panel_close,left_panel_open&display=block';
 const TIMER_LIMIT_MESSAGE = 'Możesz mieć maksymalnie 5 timerów.';
 const TIMER_DURATION_ERROR = 'Podaj czas większy od zera.';
 // Ograniczenie liczby pushState przy bardzo długich przepisach.
@@ -79,6 +88,7 @@ export class CookingResetDialogComponent {
         MatIconModule,
         MatInputModule,
         MatProgressSpinnerModule,
+        MatTooltipModule,
     ],
     templateUrl: './cooking-mode-page.component.html',
     styleUrl: './cooking-mode-page.component.scss',
@@ -94,6 +104,9 @@ export class CookingModePageComponent implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
     private readonly dialog = inject(MatDialog);
     private readonly progress = inject(CookingProgressService);
+    private readonly document = inject(DOCUMENT);
+    private readonly injector = inject(Injector);
+    private readonly ingredientsButton = viewChild('ingredientsButton', { read: ElementRef<HTMLButtonElement> });
     private requestId = 0;
     private recipePath = '';
     private variant: number | undefined;
@@ -119,6 +132,7 @@ export class CookingModePageComponent implements OnInit {
     readonly ingredientsExpanded = signal(false);
     readonly ingredientsHidden = signal(this.readIngredientsHidden());
     readonly isMobileViewport = signal(this.readMobileViewport());
+    readonly prefersReducedMotion = signal(this.readPrefersReducedMotion());
     readonly timers = computed(() => this.saved().timers);
     readonly timerName = signal('');
     readonly timerDuration = signal('');
@@ -214,7 +228,9 @@ export class CookingModePageComponent implements OnInit {
         }
 
         void this.checkAuthStatus();
+        this.loadIngredientsSymbols();
         this.bindViewport();
+        this.bindReducedMotion();
         this.bindIngredientsStorage();
         this.bindWakeLock();
         this.loadRecipe(id, isExplore, slug);
@@ -651,6 +667,21 @@ export class CookingModePageComponent implements OnInit {
         }
     }
 
+    private loadIngredientsSymbols(): void {
+        const id = 'cooking-ingredients-symbols';
+        if (this.document.getElementById(id)) return;
+        const link = this.document.createElement('link');
+        link.id = id;
+        link.rel = 'stylesheet';
+        link.href = INGREDIENTS_SYMBOLS_URL;
+        this.document.head.append(link);
+    }
+
+    private preserveIngredientsFocus(): void {
+        if (this.document.activeElement !== this.ingredientsButton()?.nativeElement) return;
+        afterNextRender(() => this.ingredientsButton()?.nativeElement.focus(), { injector: this.injector });
+    }
+
     private bindIngredientsStorage(): void {
         if (typeof window === 'undefined') return;
         window.addEventListener('storage', this.onIngredientsStorage);
@@ -666,6 +697,7 @@ export class CookingModePageComponent implements OnInit {
     };
 
     private applyIngredientsHidden(hidden: boolean): void {
+        if (!this.isMobileViewport()) this.preserveIngredientsFocus();
         this.ingredientsHidden.set(hidden);
         if (!hidden) {
             this.ingredientsExpanded.set(false);
@@ -702,6 +734,7 @@ export class CookingModePageComponent implements OnInit {
         const mediaQuery = window.matchMedia(MOBILE_VIEWPORT_QUERY);
         this.isMobileViewport.set(mediaQuery.matches);
         const onChange = (event: MediaQueryListEvent): void => {
+            this.preserveIngredientsFocus();
             this.isMobileViewport.set(event.matches);
         };
         mediaQuery.addEventListener('change', onChange);
@@ -713,6 +746,28 @@ export class CookingModePageComponent implements OnInit {
             typeof window !== 'undefined' &&
             typeof window.matchMedia === 'function' &&
             window.matchMedia(MOBILE_VIEWPORT_QUERY).matches
+        );
+    }
+
+    private bindReducedMotion(): void {
+        if (typeof window.matchMedia !== 'function') {
+            this.prefersReducedMotion.set(false);
+            return;
+        }
+        const mediaQuery = window.matchMedia(REDUCED_MOTION_QUERY);
+        this.prefersReducedMotion.set(mediaQuery.matches);
+        const onChange = (event: MediaQueryListEvent): void => {
+            this.prefersReducedMotion.set(event.matches);
+        };
+        mediaQuery.addEventListener('change', onChange);
+        this.destroyRef.onDestroy(() => mediaQuery.removeEventListener('change', onChange));
+    }
+
+    private readPrefersReducedMotion(): boolean {
+        return (
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia(REDUCED_MOTION_QUERY).matches
         );
     }
 
