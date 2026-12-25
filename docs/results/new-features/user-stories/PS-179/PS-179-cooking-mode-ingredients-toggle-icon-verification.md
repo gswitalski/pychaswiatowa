@@ -55,3 +55,21 @@ Vitest: 121 plików, 943 PASS, 10 pominiętych. Deno: 413 PASS, 8 ignored. Lint:
 `http://localhost:4200/recipes/1-bigos/cooking`, Simple User:
 - 1280 px: schowanie zwęża kolumnę 352→298→58→0 px i wygasza opacity; pokazanie wraca 0→83→285→352 px.
 - 375 px: schowanie obniża pasek 54→22→4→0 px; pokazanie wraca zwinięty pasek „Składniki”.
+
+## 2026-12-25 14:30 orchestrator / przycisk niewidoczny na telefonie
+
+Zgłoszenie po stagingu: przycisk ma być niewidoczny w trybie komórkowym. Decyzja: poniżej 769 px pasek „Składniki” zawsze widoczny i zwinięty; ikona i pełne schowanie tylko od 769 px. Flaga zostaje i nadal chowa kolumnę po powrocie na szeroki ekran.
+
+| Weryfikacja | Wynik |
+|---|---|
+| `npm run test:run` | PASS |
+| `deno test` (CI) | PASS |
+| `npm run lint` | PASS |
+| `npm run build` | PASS |
+| Przeglądarka | PASS |
+
+Vitest: 121 plików, 943 PASS, 10 pominiętych. Deno: 413 PASS, 8 ignored. Lint: bez błędów. Build: ostrzeżenia budżetu SCSS, cooking-mode 6.21 kB.
+
+`http://localhost:4200/recipes/1-bigos/cooking`, Simple User:
+- 375 px: brak przycisku Ukryj/Pokaż składniki; pasek „Składniki” zwinięty, rozwinięcie pokazuje listę. Przy zapisanej fladze schowania pasek nadal widoczny, bez ikony.
+- 1280 px: ikona w nagłówku kolumny chowa i pokazuje składniki; po powrocie z telefonu flaga nadal chowa kolumnę.

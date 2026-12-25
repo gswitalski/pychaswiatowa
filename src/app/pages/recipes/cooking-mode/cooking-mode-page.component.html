@@ -47,13 +47,10 @@
             </p>
         }
 
-        @if (isMobileViewport()) {
-            <div class="ingredients-toggle">
-                <ng-container [ngTemplateOutlet]="ingredientsToggle" />
-            </div>
-        }
-
-        <div class="cooking-content" [class.ingredients-hidden]="ingredientsHidden()">
+        <div
+            class="cooking-content"
+            [class.ingredients-hidden]="ingredientsHidden() && !isMobileViewport()"
+        >
             <section class="step" aria-live="polite">
                 @if (ingredientsHidden() && !isMobileViewport()) {
                     <ng-container [ngTemplateOutlet]="ingredientsToggle" />
@@ -65,12 +62,12 @@
                 <p class="step-text" tabindex="-1">{{ currentItem() }}</p>
             </section>
 
-            @if (!ingredientsHidden() || !prefersReducedMotion()) {
+            @if (isMobileViewport() || !ingredientsHidden() || !prefersReducedMotion()) {
                 <div
                     class="ingredients-slot"
-                    [class.ingredients-slot-hidden]="ingredientsHidden()"
-                    [attr.inert]="ingredientsHidden() ? '' : null"
-                    [attr.aria-hidden]="ingredientsHidden() ? 'true' : null"
+                    [class.ingredients-slot-hidden]="ingredientsHidden() && !isMobileViewport()"
+                    [attr.inert]="ingredientsHidden() && !isMobileViewport() ? '' : null"
+                    [attr.aria-hidden]="ingredientsHidden() && !isMobileViewport() ? 'true' : null"
                 >
                     @if (isMobileViewport()) {
                         <details

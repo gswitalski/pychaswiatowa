@@ -795,25 +795,20 @@ describe('CookingModePageComponent', () => {
             ) as HTMLButtonElement | undefined;
         }
 
-        function expectToggle(root: HTMLElement, hidden: boolean, mobile: boolean) {
+        function expectToggle(root: HTMLElement, hidden: boolean) {
             const label = hidden ? 'Pokaż składniki' : 'Ukryj składniki';
             const glyph = hidden ? 'left_panel_open' : 'left_panel_close';
             const button = toggleButton(root, label)!;
             expect(root.querySelectorAll('button[mat-icon-button]')).toHaveLength(1);
             expect(button.textContent?.trim()).toBe(glyph);
             expect(button.querySelector('mat-icon.material-symbols-outlined')?.textContent?.trim()).toBe(glyph);
-            if (mobile) {
-                expect(root.querySelector('.ingredients-toggle button')).toBe(button);
-                expect(root.querySelector('.ingredients-toggle + .cooking-content')).toBeTruthy();
-                return;
-            }
             expect(root.querySelector('.ingredients-toggle')).toBeNull();
             expect(root.querySelector(hidden ? '.step > button' : 'aside header h2 + button')).toBe(button);
         }
 
-        function expectIngredientsConcealed(root: HTMLElement, mobile: boolean) {
+        function expectIngredientsConcealed(root: HTMLElement) {
             const slot = root.querySelector('.ingredients-slot');
-            const panel = root.querySelector(mobile ? 'details.ingredients-panel' : 'aside.ingredients-panel');
+            const panel = root.querySelector('aside.ingredients-panel');
             expect(slot).toBeTruthy();
             expect(slot?.classList.contains('ingredients-slot-hidden')).toBe(true);
             expect(slot?.hasAttribute('inert')).toBe(true);
@@ -822,13 +817,28 @@ describe('CookingModePageComponent', () => {
             expect(root.querySelector('.cooking-content')?.classList.contains('ingredients-hidden')).toBe(true);
         }
 
-        it('bez zapisu pokazuje ikonę przy nagłówku na desktopie i nad treścią na telefonie', () => {
+        function expectMobileIngredientsBar(root: HTMLElement) {
+            const details = root.querySelector('details.ingredients-panel') as HTMLDetailsElement;
+            const slot = root.querySelector('.ingredients-slot');
+            expect(toggleButton(root, 'Ukryj składniki')).toBeUndefined();
+            expect(toggleButton(root, 'Pokaż składniki')).toBeUndefined();
+            expect(root.querySelector('.ingredients-toggle')).toBeNull();
+            expect(root.querySelector('aside.ingredients-panel')).toBeNull();
+            expect(details).toBeTruthy();
+            expect(slot).toBeTruthy();
+            expect(slot?.classList.contains('ingredients-slot-hidden')).toBe(false);
+            expect(slot?.hasAttribute('inert')).toBe(false);
+            expect(slot?.getAttribute('aria-hidden')).toBeNull();
+            expect(root.querySelector('.cooking-content')?.classList.contains('ingredients-hidden')).toBe(false);
+        }
+
+        it('bez zapisu pokazuje ikonę przy nagłówku na desktopie i pasek na telefonie', () => {
             const desktop = setupCooking();
             const desktopRoot = desktop.nativeElement as HTMLElement;
             expect(desktop.componentInstance.ingredientsHidden()).toBe(false);
             expect(desktopRoot.querySelector('aside.ingredients-panel')).toBeTruthy();
             expect(desktopRoot.querySelector('details.ingredients-panel')).toBeNull();
-            expectToggle(desktopRoot, false, false);
+            expectToggle(desktopRoot, false);
             expect(desktopRoot.querySelector('.cooking-content')?.classList.contains('ingredients-hidden')).toBe(
                 false,
             );
@@ -840,10 +850,8 @@ describe('CookingModePageComponent', () => {
             const mobileRoot = mobile.nativeElement as HTMLElement;
             const details = mobileRoot.querySelector('details.ingredients-panel') as HTMLDetailsElement;
             expect(mobile.componentInstance.ingredientsHidden()).toBe(false);
-            expect(mobileRoot.querySelector('aside.ingredients-panel')).toBeNull();
-            expect(details).toBeTruthy();
+            expectMobileIngredientsBar(mobileRoot);
             expect(details.open).toBe(false);
-            expectToggle(mobileRoot, false, true);
         });
 
         it('zmienia podpowiedź i nazwę dostępną, zachowuje fokus i klasyczne ikony nawigacji', () => {
@@ -875,24 +883,32 @@ describe('CookingModePageComponent', () => {
             document.head.querySelector(selector)!.dispatchEvent(new Event('error'));
             toggleButton(first.nativeElement, 'Ukryj składniki')!.click();
             first.detectChanges();
-            expectToggle(first.nativeElement, true, false);
+            expectToggle(first.nativeElement, true);
             first.destroy();
             const second = TestBed.createComponent(CookingModePageComponent);
             second.detectChanges();
             expect(document.head.querySelectorAll(selector)).toHaveLength(1);
         });
 
-        it.each([false, true])('przenosi ikonę w obie strony bez GET i zmiany flagi (ukryte: %s)', hidden => {
+        it.each([false, true])('przy zmianie szerokości nie kasuje flagi i chowa ikonę na telefonie (ukryte: %s)', hidden => {
             if (hidden) localStorage.setItem(INGREDIENTS_HIDDEN_STORAGE_KEY, 'true');
             const getRecipeById = vi.fn(() => of(dto));
             const fixture = setupCooking({ getRecipeById });
             const root = fixture.nativeElement as HTMLElement;
-            expectToggle(root, hidden, false);
+            expectToggle(root, hidden);
             for (const mobile of [true, false]) {
                 matchMedia.setMobile(mobile);
                 fixture.detectChanges();
-                expectToggle(root, hidden, mobile);
+                if (mobile) {
+                    expectMobileIngredientsBar(root);
+                } else if (hidden) {
+                    expectIngredientsConcealed(root);
+                    expectToggle(root, true);
+                } else {
+                    expectToggle(root, false);
+                }
                 expect(fixture.componentInstance.ingredientsHidden()).toBe(hidden);
+                expect(localStorage.getItem(INGREDIENTS_HIDDEN_STORAGE_KEY)).toBe(hidden ? 'true' : null);
                 expect(getRecipeById).toHaveBeenCalledTimes(1);
             }
         });
@@ -905,10 +921,10 @@ describe('CookingModePageComponent', () => {
             fixture.detectChanges();
 
             expect(fixture.componentInstance.ingredientsHidden()).toBe(true);
-            expectIngredientsConcealed(root, false);
+            expectIngredientsConcealed(root);
             expect(root.querySelector('.cooking-content')?.classList.contains('ingredients-hidden')).toBe(true);
             expect(root.querySelector('.step-text')?.textContent).toContain('Pokrój warzywa');
-            expectToggle(root, true, false);
+            expectToggle(root, true);
             expect(toggleButton(root, 'Ukryj składniki')).toBeUndefined();
             expect(localStorage.getItem(INGREDIENTS_HIDDEN_STORAGE_KEY)).toBe('true');
             expect(getRecipeById).toHaveBeenCalledTimes(1);
@@ -921,47 +937,22 @@ describe('CookingModePageComponent', () => {
             expect(root.querySelector('aside.ingredients-panel')?.textContent).toContain('2 marchewki');
             expect(root.querySelector('aside.ingredients-panel')?.textContent).toContain('1 cebula');
             expect(root.querySelector('.cooking-content')?.classList.contains('ingredients-hidden')).toBe(false);
-            expectToggle(root, false, false);
+            expectToggle(root, false);
             expect(localStorage.getItem(INGREDIENTS_HIDDEN_STORAGE_KEY)).toBeNull();
             expect(getRecipeById).toHaveBeenCalledTimes(1);
         });
 
-        it('na telefonie chowa zwinięty i rozwinięty pasek, a pokazanie wraca zwinięte', () => {
+        it('na telefonie nie pokazuje przycisku i zostawia pasek Składniki przy zapisanej fladze schowania', () => {
+            localStorage.setItem(INGREDIENTS_HIDDEN_STORAGE_KEY, 'true');
             matchMedia.setMobile(true);
             const fixture = setupCooking();
             const root = fixture.nativeElement as HTMLElement;
-            const collapsed = root.querySelector('details.ingredients-panel') as HTMLDetailsElement;
-            expect(collapsed.open).toBe(false);
+            const details = root.querySelector('details.ingredients-panel') as HTMLDetailsElement;
 
-            toggleButton(root, 'Ukryj składniki')!.click();
-            fixture.detectChanges();
-            expectIngredientsConcealed(root, true);
-            expect(root.querySelector('aside.ingredients-panel')).toBeNull();
-            expectToggle(root, true, true);
-
-            toggleButton(root, 'Pokaż składniki')!.click();
-            fixture.detectChanges();
-            expectToggle(root, false, true);
-            const restored = root.querySelector('details.ingredients-panel') as HTMLDetailsElement;
-            expect(restored).toBeTruthy();
-            expect(restored.open).toBe(false);
-            expect(fixture.componentInstance.ingredientsExpanded()).toBe(false);
-
-            restored.open = true;
-            restored.dispatchEvent(new Event('toggle'));
-            fixture.detectChanges();
-            expect(fixture.componentInstance.ingredientsExpanded()).toBe(true);
-
-            toggleButton(root, 'Ukryj składniki')!.click();
-            fixture.detectChanges();
-            expectIngredientsConcealed(root, true);
-            expect(toggleButton(root, 'Pokaż składniki')).toBeTruthy();
-
-            toggleButton(root, 'Pokaż składniki')!.click();
-            fixture.detectChanges();
-            const afterExpandHide = root.querySelector('details.ingredients-panel') as HTMLDetailsElement;
-            expect(afterExpandHide.open).toBe(false);
-            expect(fixture.componentInstance.ingredientsExpanded()).toBe(false);
+            expect(fixture.componentInstance.ingredientsHidden()).toBe(true);
+            expectMobileIngredientsBar(root);
+            expect(details.open).toBe(false);
+            expect(localStorage.getItem(INGREDIENTS_HIDDEN_STORAGE_KEY)).toBe('true');
         });
 
         it('zachowuje flagę po nowej instancji, innym przepisie, trasie i zmianie szerokości', () => {
@@ -976,7 +967,7 @@ describe('CookingModePageComponent', () => {
             TestBed.resetTestingModule();
             const second = setupCooking({ getRecipeById: secondRecipe });
             expect(second.componentInstance.ingredientsHidden()).toBe(true);
-            expectIngredientsConcealed(second.nativeElement as HTMLElement, false);
+            expectIngredientsConcealed(second.nativeElement as HTMLElement);
             expect(toggleButton(second.nativeElement as HTMLElement, 'Pokaż składniki')).toBeTruthy();
             expect(secondRecipe).toHaveBeenCalledWith(7, undefined, { recordVisit: false });
             second.destroy();
@@ -986,13 +977,13 @@ describe('CookingModePageComponent', () => {
             matchMedia.setMobile(true);
             const third = setupCooking({ context: 'explore', getExploreRecipeById: explore });
             expect(third.componentInstance.ingredientsHidden()).toBe(true);
-            expectIngredientsConcealed(third.nativeElement as HTMLElement, true);
+            expectMobileIngredientsBar(third.nativeElement as HTMLElement);
             expect(explore).toHaveBeenCalledWith(7, undefined, { recordVisit: false });
 
             matchMedia.setMobile(false);
             third.detectChanges();
             expect(third.componentInstance.ingredientsHidden()).toBe(true);
-            expectIngredientsConcealed(third.nativeElement as HTMLElement, false);
+            expectIngredientsConcealed(third.nativeElement as HTMLElement);
             expect(third.nativeElement.querySelector('.cooking-content')?.classList.contains('ingredients-hidden')).toBe(
                 true,
             );
@@ -1001,6 +992,7 @@ describe('CookingModePageComponent', () => {
 
         it('nie zmienia flagi przy wariancie, kroku, wskazówkach i kontekście explore', () => {
             const getExploreRecipeById = vi.fn(() => of(dto));
+            localStorage.setItem(INGREDIENTS_HIDDEN_STORAGE_KEY, 'true');
             matchMedia.setMobile(true);
             const fixture = setupCooking({
                 context: 'explore',
@@ -1012,9 +1004,6 @@ describe('CookingModePageComponent', () => {
             tips.open = true;
             tips.dispatchEvent(new Event('toggle'));
             fixture.detectChanges();
-
-            toggleButton(root, 'Ukryj składniki')!.click();
-            fixture.detectChanges();
             expect(fixture.componentInstance.tipsExpanded()).toBe(true);
             expect((root.querySelector('details.tips') as HTMLDetailsElement).open).toBe(true);
 
@@ -1023,12 +1012,8 @@ describe('CookingModePageComponent', () => {
             expect(fixture.componentInstance.currentNumber()).toBe(2);
             expect(fixture.componentInstance.ingredientsHidden()).toBe(true);
             expect(fixture.componentInstance.tipsExpanded()).toBe(false);
-            expectIngredientsConcealed(root, true);
-
-            toggleButton(root, 'Pokaż składniki')!.click();
-            fixture.detectChanges();
-            expect(fixture.componentInstance.tipsExpanded()).toBe(false);
-            expect((root.querySelector('details.ingredients-panel') as HTMLDetailsElement).open).toBe(false);
+            expectMobileIngredientsBar(root);
+            expect(localStorage.getItem(INGREDIENTS_HIDDEN_STORAGE_KEY)).toBe('true');
             expect(getExploreRecipeById).toHaveBeenCalledWith(7, 9, { recordVisit: false });
             expect(getExploreRecipeById).toHaveBeenCalledTimes(1);
         });
@@ -1038,14 +1023,14 @@ describe('CookingModePageComponent', () => {
             const fixture = setupCooking({ getRecipeById: vi.fn(() => of(emptyDto)) });
             const root = fixture.nativeElement as HTMLElement;
             expect(root.querySelector('aside.ingredients-panel')?.textContent).toContain('Brak elementów');
-            expectToggle(root, false, false);
+            expectToggle(root, false);
             toggleButton(root, 'Ukryj składniki')!.click();
             fixture.detectChanges();
-            expectIngredientsConcealed(root, false);
-            expectToggle(root, true, false);
+            expectIngredientsConcealed(root);
+            expectToggle(root, true);
             toggleButton(root, 'Pokaż składniki')!.click();
             fixture.detectChanges();
-            expectToggle(root, false, false);
+            expectToggle(root, false);
             expect(root.querySelector('aside.ingredients-panel')?.textContent).toContain('Brak elementów');
             fixture.destroy();
 
@@ -1075,7 +1060,7 @@ describe('CookingModePageComponent', () => {
             toggleButton(blockedWrite.nativeElement as HTMLElement, 'Ukryj składniki')!.click();
             blockedWrite.detectChanges();
             expect(blockedWrite.componentInstance.ingredientsHidden()).toBe(true);
-            expectIngredientsConcealed(blockedWrite.nativeElement as HTMLElement, false);
+            expectIngredientsConcealed(blockedWrite.nativeElement as HTMLElement);
             expect(toggleButton(blockedWrite.nativeElement as HTMLElement, 'Pokaż składniki')).toBeTruthy();
         });
 
@@ -1099,8 +1084,8 @@ describe('CookingModePageComponent', () => {
             );
             fixture.detectChanges();
             expect(fixture.componentInstance.ingredientsHidden()).toBe(true);
-            expectIngredientsConcealed(root, true);
-            expect(toggleButton(root, 'Pokaż składniki')).toBeTruthy();
+            expectMobileIngredientsBar(root);
+            expect((root.querySelector('details.ingredients-panel') as HTMLDetailsElement).open).toBe(true);
 
             localStorage.removeItem(INGREDIENTS_HIDDEN_STORAGE_KEY);
             window.dispatchEvent(
@@ -1133,7 +1118,7 @@ describe('CookingModePageComponent', () => {
             fixture.detectChanges();
 
             expect(root.querySelector('aside.ingredients-panel')).toBeTruthy();
-            expectIngredientsConcealed(root, false);
+            expectIngredientsConcealed(root);
             expect(root.querySelector('.ingredients-slot')?.classList.contains('ingredients-slot-hidden')).toBe(true);
 
             matchMedia.setReducedMotion(true);
