@@ -37,7 +37,8 @@
 .step-actions,
 .state,
 .wake-lock-status,
-.timers-panel {
+.timers-panel,
+.timer-dock {
     width: min(100%, 52rem);
     margin-inline: auto;
 }
@@ -250,7 +251,8 @@ h1 {
     .step-actions,
     .state,
     .wake-lock-status,
-    .timers-panel {
+    .timers-panel,
+    .timer-dock {
         width: min(100%, 72rem);
     }
 
@@ -334,6 +336,79 @@ h1 {
     height: 3rem;
 }
 
+.timer-dock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding-block: 0.5rem 0.25rem;
+}
+
+.timer-add {
+    min-width: 48px;
+    min-height: 48px;
+}
+
+.timer-chips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.timer-chip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+    padding: 0.4rem 0.65rem;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 0.75rem;
+    background: var(--mat-sys-surface-container);
+}
+
+.timer-chip-name,
+.timer-chip .timer-status,
+.timer-chip .timer-signal-note {
+    margin: 0;
+}
+
+.timer-chip-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.timer-chip-time {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    font-size: 1.15rem;
+    cursor: pointer;
+}
+
+.timer-chip-time:focus-visible,
+.timer-add:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+}
+
+.timer-chip-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.timer-chip-finished .timer-status {
+    color: var(--mat-sys-primary);
+    font-weight: 600;
+}
+
 .timers-panel {
     display: grid;
     gap: 1rem;
@@ -345,22 +420,11 @@ h1 {
     font-size: 1.25rem;
 }
 
-.timer-form {
-    display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(8rem, 0.8fr) auto;
-    gap: 0.75rem;
-    align-items: start;
-}
-
-.timer-form button {
-    min-height: 3.25rem;
-    margin-top: 0.35rem;
-}
-
 .suggestion {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.75rem;
+    align-items: center;
     padding: 1rem;
     border-radius: 1rem;
     background: var(--mat-sys-surface-container);
@@ -370,7 +434,6 @@ h1 {
     color: var(--mat-sys-primary);
 }
 
-.timer-error,
 .timer-limit,
 .timer-signal-note {
     margin: 0;
@@ -387,15 +450,6 @@ h1 {
     padding: 0;
     display: grid;
     gap: 0.75rem;
-}
-
-.timer-item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.75rem;
-    align-items: center;
-    padding: 0.75rem 0;
-    border-block-end: 1px solid var(--mat-sys-outline-variant);
 }
 
 .timer-name,
@@ -420,18 +474,6 @@ h1 {
     font-size: 0.95rem;
 }
 
-.timer-item-finished .timer-status {
-    color: var(--mat-sys-primary);
-    font-weight: 600;
-}
-
-.timer-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    justify-content: flex-end;
-}
-
 @media (max-width: 600px) {
     .cooking-mode {
         --page-padding: 1rem;
@@ -451,21 +493,7 @@ h1 {
         justify-content: flex-start;
     }
 
-    .timer-form,
-    .timer-item {
+    .suggestion {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .timer-form button,
-    .timer-actions {
-        width: 100%;
-    }
-
-    .timer-actions {
-        justify-content: stretch;
-    }
-
-    .timer-actions button {
-        flex: 1 1 8rem;
     }
 }

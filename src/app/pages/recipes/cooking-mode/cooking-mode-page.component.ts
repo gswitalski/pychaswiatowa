@@ -8,7 +8,6 @@ import {
     ElementRef,
     Injector,
     OnInit,
-    WritableSignal,
     afterNextRender,
     computed,
     effect,
@@ -20,18 +19,20 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ExploreRecipesService } from '../../../core/services/explore-recipes.service';
-import { CookingProgressService, CookingTimer, TIMER_LIMIT } from '../../../core/services/cooking-progress.service';
+import { CookingProgressService, CookingTimer, CookingTimerStatus, TIMER_LIMIT } from '../../../core/services/cooking-progress.service';
 import { RecipesService } from '../services/recipes.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { SlugService } from '../../../shared/services/slug.service';
 import { ApiError, RecipeDetailDto } from '../../../../../shared/contracts/types';
 import { parseStepTimes } from './cooking-mode-time-parser';
+import {
+    CookingTimerSetupComponent,
+    CookingTimerSetupPlay,
+} from './cooking-timer-setup.component';
 
 const MOBILE_VIEWPORT_QUERY = '(max-width: 768px)';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -39,7 +40,7 @@ const INGREDIENTS_HIDDEN_STORAGE_KEY = 'pycha:cooking-mode:ingredients-hidden';
 const INGREDIENTS_SYMBOLS_URL =
     'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=left_panel_close,left_panel_open&display=block';
 const TIMER_LIMIT_MESSAGE = 'Możesz mieć maksymalnie 5 timerów.';
-const TIMER_DURATION_ERROR = 'Podaj czas większy od zera.';
+const DEFAULT_TIMER_MS = 300_000;
 // Ograniczenie liczby pushState przy bardzo długich przepisach.
 const HISTORY_BATCH_SIZE = 20;
 
@@ -47,9 +48,15 @@ interface TimerSuggestion {
     id: string;
     fragment: string;
     timeLabel: string;
-    name: WritableSignal<string>;
-    duration: WritableSignal<string>;
-    error: WritableSignal<string | null>;
+    seconds: number;
+}
+
+interface TimerOverlay {
+    mode: 'new' | 'existing';
+    timerId: string | null;
+    initialMs: number;
+    name: string;
+    live: boolean;
 }
 
 declare global {
@@ -84,11 +91,10 @@ export class CookingResetDialogComponent {
     imports: [
         NgTemplateOutlet,
         MatButtonModule,
-        MatFormFieldModule,
         MatIconModule,
-        MatInputModule,
         MatProgressSpinnerModule,
         MatTooltipModule,
+        CookingTimerSetupComponent,
     ],
     templateUrl: './cooking-mode-page.component.html',
     styleUrl: './cooking-mode-page.component.scss',
@@ -114,6 +120,8 @@ export class CookingModePageComponent implements OnInit {
     private sessionId = '';
     private readonly hasDetailOrigin = history.state?.cookingOrigin === true;
     private historyIndex: number | null = null;
+    private overlayHistoryActive = false;
+    private overlayClosingFromUi = false;
     private wakeLockSentinel: WakeLockSentinel | null = null;
     private wakeLockRequestInFlight = false;
     private wakeLockRequestId = 0;
@@ -135,11 +143,22 @@ export class CookingModePageComponent implements OnInit {
     readonly isMobileViewport = signal(this.readMobileViewport());
     readonly prefersReducedMotion = signal(this.readPrefersReducedMotion());
     readonly timers = computed(() => this.saved().timers);
-    readonly timerName = signal('');
-    readonly timerDuration = signal('');
-    readonly timerDurationError = signal<string | null>(null);
     readonly timerLimitReached = computed(() => this.timers().length >= TIMER_LIMIT);
     readonly timerLimitMessage = computed(() => this.timerLimitReached() ? TIMER_LIMIT_MESSAGE : null);
+    readonly timerOverlay = signal<TimerOverlay | null>(null);
+    readonly overlayLiveMs = computed(() => {
+        const overlay = this.timerOverlay();
+        if (!overlay?.timerId) return null;
+        const timer = this.timers().find((entry) => entry.id === overlay.timerId);
+        if (!timer) return overlay.initialMs;
+        return this.progress.remaining(timer);
+    });
+    readonly overlayTimerStatus = computed((): CookingTimerStatus | null => {
+        const overlay = this.timerOverlay();
+        if (!overlay?.timerId) return null;
+        return this.timers().find((entry) => entry.id === overlay.timerId)?.status ?? null;
+    });
+    readonly overlayTimerName = computed(() => this.timerOverlay()?.name ?? '');
 
     readonly items = computed(() =>
         (this.recipe()?.steps ?? []).filter((step) => step.type === 'item'),
@@ -175,9 +194,7 @@ export class CookingModePageComponent implements OnInit {
             id: `suggestion-${step}-${offset}`,
             fragment,
             timeLabel: this.formatRemaining(seconds * 1000),
-            name: signal(fragment),
-            duration: signal(String(seconds)),
-            error: signal<string | null>(null),
+            seconds,
         }));
     });
     readonly totalItems = computed(() => this.items().length);
@@ -238,8 +255,10 @@ export class CookingModePageComponent implements OnInit {
         this.destroyRef.onDestroy(() => {
             this.resetDialog?.close(false);
             window.removeEventListener('popstate', this.onPopState);
+            document.removeEventListener('keydown', this.onOverlayKeydown);
         });
         window.addEventListener('popstate', this.onPopState);
+        document.addEventListener('keydown', this.onOverlayKeydown);
     }
 
     private loadRecipe(id: number, isExplore: boolean, slug: string | null): void {
@@ -287,8 +306,20 @@ export class CookingModePageComponent implements OnInit {
         });
     }
 
+    private readonly onOverlayKeydown = (event: KeyboardEvent): void => {
+        if (event.key !== 'Escape' || !this.timerOverlay()) return;
+        event.preventDefault();
+        this.closeTimerOverlay();
+    };
+
     private readonly onPopState = (event: PopStateEvent): void => {
         if (!this.hasItems()) return;
+        if (this.overlayClosingFromUi || this.timerOverlay()) {
+            this.overlayClosingFromUi = false;
+            this.overlayHistoryActive = false;
+            this.timerOverlay.set(null);
+            return;
+        }
         const index = event.state?.cookingIndex;
         if (event.state?.cookingSession === this.sessionId && event.state.cookingSentinel && !this.isFirst()) {
             this.setStep(this.currentItemIndex() - 1, false);
@@ -398,9 +429,7 @@ export class CookingModePageComponent implements OnInit {
             if (!confirmed || this.recipe()?.id !== recipe.id) return;
             this.progress.reset(recipe.id);
             this.tipsExpanded.set(false);
-            this.timerName.set('');
-            this.timerDuration.set('');
-            this.timerDurationError.set(null);
+            this.dismissTimerOverlay(false);
             this.initializeHistory();
             this.scrollToTopAfterRender();
         });
@@ -408,41 +437,100 @@ export class CookingModePageComponent implements OnInit {
 
     exit(): void {
         this.resetDialog?.close(false);
+        this.dismissTimerOverlay(false);
         this.releaseWakeLock();
         const queryParams = this.variant ? { variant: this.variant } : {};
         void this.router.navigateByUrl(`${this.recipePath}${this.toQuery(queryParams)}`);
     }
 
-    onTimerNameInput(event: Event): void {
-        this.timerName.set((event.target as HTMLInputElement).value);
-    }
-
-    onTimerDurationInput(event: Event): void {
-        this.timerDuration.set((event.target as HTMLInputElement).value);
-        this.timerDurationError.set(null);
-    }
-
-    addTimer(): void {
-        if (!this.startTimer(this.timerName(), this.timerDuration(), this.timerDurationError)) return;
-        this.timerName.set('');
-        this.timerDuration.set('');
-    }
-
-    startSuggestedTimer(card: TimerSuggestion): void {
-        this.startTimer(card.name(), card.duration(), card.error);
-    }
-
-    private startTimer(name: string, duration: string, error: WritableSignal<string | null>): boolean {
+    openNewTimer(): void {
         this.retryWakeLockAfterInteraction();
+        if (this.timerOverlay() || this.timerLimitReached()) return;
+        this.openTimerOverlay({
+            mode: 'new',
+            timerId: null,
+            initialMs: DEFAULT_TIMER_MS,
+            name: `Krok ${this.currentNumber()}`,
+            live: false,
+        });
+    }
+
+    openSuggestedTimer(card: TimerSuggestion): void {
+        this.retryWakeLockAfterInteraction();
+        if (this.timerOverlay() || this.timerLimitReached()) return;
+        const remainingMs = card.seconds * 1000;
+        if (!Number.isSafeInteger(remainingMs) || remainingMs <= 0) return;
+        this.openTimerOverlay({
+            mode: 'new',
+            timerId: null,
+            initialMs: remainingMs,
+            name: `Krok ${this.currentNumber()}`,
+            live: false,
+        });
+    }
+
+    openExistingTimer(timer: CookingTimer): void {
+        this.retryWakeLockAfterInteraction();
+        if (this.timerOverlay()) return;
+        this.openTimerOverlay({
+            mode: 'existing',
+            timerId: timer.id,
+            initialMs: this.progress.remaining(timer),
+            name: timer.name,
+            live: timer.status === 'running',
+        });
+    }
+
+    onTimerSetupPlay(event: CookingTimerSetupPlay): void {
+        this.retryWakeLockAfterInteraction();
+        const overlay = this.timerOverlay();
         const recipe = this.recipe();
-        if (!recipe || this.timerLimitReached()) return false;
-        const remainingMs = Math.round(Number(duration) * 1000);
-        if (!Number.isSafeInteger(remainingMs) || remainingMs <= 0) {
-            error.set(TIMER_DURATION_ERROR);
-            return false;
+        if (!overlay || !recipe) return;
+        if (overlay.mode === 'new') {
+            if (this.timerLimitReached()) {
+                this.closeTimerOverlay();
+                return;
+            }
+            this.progress.addTimer(recipe.id, overlay.name, event.remainingMs);
+            this.closeTimerOverlay();
+            return;
         }
-        error.set(null);
-        return this.progress.addTimer(recipe.id, name.trim() || `Krok ${this.currentNumber()}`, remainingMs);
+        if (!overlay.timerId) {
+            this.closeTimerOverlay();
+            return;
+        }
+        if (!event.keepRunning) {
+            this.progress.setTimerRemaining(recipe.id, overlay.timerId, event.remainingMs);
+        }
+        this.closeTimerOverlay();
+    }
+
+    closeTimerOverlay(): void {
+        this.dismissTimerOverlay(true);
+    }
+
+    onTimerSetupPause(): void {
+        const timerId = this.timerOverlay()?.timerId;
+        if (!timerId) return;
+        this.pauseTimer(timerId);
+    }
+
+    onTimerSetupResume(): void {
+        const timerId = this.timerOverlay()?.timerId;
+        if (!timerId) return;
+        this.resumeTimer(timerId);
+    }
+
+    onTimerSetupReset(): void {
+        const timerId = this.timerOverlay()?.timerId;
+        if (!timerId) return;
+        this.resetTimerDuration(timerId);
+    }
+
+    onTimerSetupCloseTimer(): void {
+        const timerId = this.timerOverlay()?.timerId;
+        if (timerId) this.resetTimer(timerId);
+        this.closeTimerOverlay();
     }
 
     pauseTimer(id: string): void {
@@ -455,9 +543,43 @@ export class CookingModePageComponent implements OnInit {
         this.progress.resumeTimer(this.recipe()!.id, id);
     }
 
-    stopTimer(id: string): void {
+    resetTimer(id: string): void {
         this.retryWakeLockAfterInteraction();
         this.progress.removeTimer(this.recipe()!.id, id);
+    }
+
+    resetTimerDuration(id: string): void {
+        this.retryWakeLockAfterInteraction();
+        this.progress.resetTimerDuration(this.recipe()!.id, id);
+    }
+
+    private openTimerOverlay(overlay: TimerOverlay): void {
+        this.timerOverlay.set(overlay);
+        this.overlayHistoryActive = true;
+        this.overlayClosingFromUi = false;
+        history.pushState(
+            {
+                cookingSession: this.sessionId,
+                cookingIndex: this.currentItemIndex(),
+                cookingSentinel: false,
+                cookingTimerOverlay: true,
+            },
+            '',
+            window.location.href,
+        );
+    }
+
+    private dismissTimerOverlay(fromUi: boolean): void {
+        if (!this.timerOverlay() && !this.overlayHistoryActive) return;
+        this.timerOverlay.set(null);
+        if (!this.overlayHistoryActive) return;
+        if (!fromUi) {
+            this.overlayHistoryActive = false;
+            this.overlayClosingFromUi = false;
+            return;
+        }
+        this.overlayClosingFromUi = true;
+        history.back();
     }
 
     remainingLabel(timer: CookingTimer): string {

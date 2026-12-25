@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { COOKING_PROGRESS_KEY, CookingProgressService, CookingTimer } from './cooking-progress.service';
 
 const running: CookingTimer = {
-    id: 'a', name: 'Sos', status: 'running', startedAt: 1000, remainingMs: 3000,
+    id: 'a', name: 'Sos', status: 'running', startedAt: 1000, remainingMs: 3000, durationMs: 3000,
     finishedSignalPlayed: false, soundFailed: false, vibrationFailed: false,
 };
 const initial = { item: 1, timers: [] };
@@ -111,7 +111,7 @@ describe('CookingProgressService', () => {
         expect(stored().item).toBe(2);
         service.addTimer(7, ' ', 5000);
         const [timer] = stored().timers;
-        expect(timer).toMatchObject({ name: 'Krok 2', startedAt: now });
+        expect(timer).toMatchObject({ name: 'Krok 2', startedAt: now, durationMs: 5000, remainingMs: 5000 });
         service.addTimer(8, 'Inny', 60000);
         expect(window.setInterval).toHaveBeenCalledTimes(1);
         now += 1234;
@@ -187,6 +187,29 @@ describe('CookingProgressService', () => {
         expect(vibrate).not.toHaveBeenCalled();
     });
 
+    it('ustawia pozostały czas istniejącego timera i restartuje zakończony z nowym sygnałem', () => {
+        const finished: CookingTimer = {
+            ...running, id: 'b', status: 'finished', startedAt: null, remainingMs: 0, finishedSignalPlayed: true,
+            soundFailed: true, vibrationFailed: true,
+        };
+        const service = open(JSON.stringify({ 7: { item: 1, timers: [running, finished] } }));
+        expect(service.setTimerRemaining(7, running.id, 0)).toBe(false);
+        expect(service.setTimerRemaining(7, 'brak', 4000)).toBe(false);
+        expect(service.setTimerRemaining(7, running.id, 4500)).toBe(true);
+        expect(stored().timers[0]).toMatchObject({
+            id: running.id, remainingMs: 4500, durationMs: 4500, status: 'running', startedAt: now, finishedSignalPlayed: false,
+        });
+        expect(service.setTimerRemaining(7, finished.id, 2000)).toBe(true);
+        expect(stored().timers[1]).toMatchObject({
+            id: finished.id, remainingMs: 2000, durationMs: 2000, status: 'running', startedAt: now,
+            finishedSignalPlayed: false, soundFailed: false, vibrationFailed: false,
+        });
+        now += 2000;
+        tick();
+        expect(stored().timers[1]).toMatchObject({ status: 'finished', remainingMs: 0, finishedSignalPlayed: true });
+        expect(play).toHaveBeenCalled();
+    });
+
     it('przyjmuje ostatni zapis i wyczyszczenie; po zniszczeniu usuwa nasłuchy i zegar', () => {
         const service = open();
         receive({ 7: saved });
@@ -203,5 +226,27 @@ describe('CookingProgressService', () => {
         expect(remove).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
         receive(null);
         expect(service.state(7)).toEqual(saved);
+    });
+
+    it('przyjmuje stary zapis bez durationMs i resetuje wstrzymany czas bez wznowienia', () => {
+        const legacy = {
+            id: 'a', name: 'Sos', status: 'paused', startedAt: null, remainingMs: 1800,
+            finishedSignalPlayed: false, soundFailed: false, vibrationFailed: false,
+        };
+        const service = open(JSON.stringify({ 7: { item: 1, timers: [legacy] } }));
+        expect(service.state(7).timers[0]).toMatchObject({ remainingMs: 1800, durationMs: 1800, status: 'paused' });
+
+        service.addTimer(8, 'Ryż', 5000);
+        now += 1234;
+        const rice = service.state(8).timers[0]!;
+        service.pauseTimer(8, rice.id);
+        expect(stored(8).timers[0]).toMatchObject({ remainingMs: 3766, durationMs: 5000, status: 'paused' });
+        service.resetTimerDuration(8, rice.id);
+        expect(stored(8).timers[0]).toMatchObject({
+            remainingMs: 5000, durationMs: 5000, status: 'paused', startedAt: null,
+        });
+        service.resumeTimer(8, rice.id);
+        service.resetTimerDuration(8, rice.id);
+        expect(stored(8).timers[0].status).toBe('running');
     });
 });

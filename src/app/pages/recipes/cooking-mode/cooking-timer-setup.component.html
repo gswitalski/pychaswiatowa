@@ -1,0 +1,150 @@
+<div
+    class="timer-setup"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="cooking-timer-setup-title"
+    tabindex="-1"
+    (click)="onBackdropClick($event)"
+    (keydown)="onSetupKeydown($event)"
+>
+    <h2 id="cooking-timer-setup-title" class="timer-setup-title">Ustaw timer</h2>
+    <button
+        mat-icon-button
+        type="button"
+        class="timer-setup-close"
+        aria-label="Zamknij okno timera"
+        (click)="requestClose()"
+    >
+        <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+
+    <div class="timer-setup-body">
+        @if (editing()) {
+            <div class="timer-setup-fields">
+                <label>
+                    Minuty
+                    <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        aria-label="Minuty"
+                        [value]="minutesInput()"
+                        (input)="onMinutesInput($event)"
+                        (change)="onMinutesInput($event)"
+                    />
+                </label>
+                <span aria-hidden="true">:</span>
+                <label>
+                    Sekundy
+                    <input
+                        type="number"
+                        min="0"
+                        max="59"
+                        step="1"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        aria-label="Sekundy"
+                        [value]="secondsInput()"
+                        (input)="onSecondsInput($event)"
+                        (change)="onSecondsInput($event)"
+                    />
+                </label>
+            </div>
+        } @else {
+            <button
+                type="button"
+                class="timer-setup-time"
+                aria-label="Edytuj czas"
+                (click)="startEditing()"
+            >
+                {{ displayedLabel() }}
+            </button>
+        }
+
+        <div class="timer-setup-increments">
+            @for (increment of increments; track increment.label) {
+                <button
+                    mat-stroked-button
+                    type="button"
+                    [attr.aria-label]="increment.label"
+                    (click)="addTime(increment.ms)"
+                >
+                    {{ increment.label }}
+                </button>
+            }
+        </div>
+        <div class="timer-setup-increments">
+            @for (decrement of decrements; track decrement.label) {
+                <button
+                    mat-stroked-button
+                    type="button"
+                    [attr.aria-label]="decrement.label"
+                    (click)="subtractTime(decrement.ms)"
+                >
+                    {{ decrement.label }}
+                </button>
+            }
+        </div>
+
+        @if (error()) {
+            <p class="timer-setup-error" role="alert">{{ error() }}</p>
+        }
+    </div>
+
+    @if (showPlay()) {
+        <button
+            mat-flat-button
+            type="button"
+            class="timer-setup-play"
+            aria-label="Uruchom timer"
+            (click)="requestPlay()"
+        >
+            <mat-icon aria-hidden="true">play_arrow</mat-icon>
+        </button>
+    } @else {
+        <div class="timer-setup-actions">
+            @if (status() === 'running') {
+                <button
+                    mat-icon-button
+                    type="button"
+                    [attr.aria-label]="pauseLabel()"
+                    [matTooltip]="pauseLabel()"
+                    (click)="requestPause()"
+                >
+                    <mat-icon aria-hidden="true">pause</mat-icon>
+                </button>
+            }
+            @if (status() === 'paused') {
+                <button
+                    mat-icon-button
+                    type="button"
+                    [attr.aria-label]="resumeLabel()"
+                    [matTooltip]="resumeLabel()"
+                    (click)="requestResume()"
+                >
+                    <mat-icon aria-hidden="true">play_arrow</mat-icon>
+                </button>
+                <button
+                    mat-icon-button
+                    type="button"
+                    [attr.aria-label]="resetLabel()"
+                    [matTooltip]="resetLabel()"
+                    (click)="requestReset()"
+                >
+                    <mat-icon aria-hidden="true">replay</mat-icon>
+                </button>
+            }
+            <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="closeTimerLabel()"
+                [matTooltip]="closeTimerLabel()"
+                (click)="requestCloseTimer()"
+            >
+                <mat-icon aria-hidden="true">delete</mat-icon>
+            </button>
+        </div>
+    }
+</div>

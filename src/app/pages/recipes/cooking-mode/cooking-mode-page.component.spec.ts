@@ -282,7 +282,8 @@ describe('CookingModePageComponent', () => {
         fixture.detectChanges();
         expect(area.querySelector('.step-text')?.textContent).toContain(steps[1].content.trim());
         expect(area.querySelector('.cooking-header')).toBeTruthy();
-        expect(area.querySelectorAll('.timers-panel')).toHaveLength(2);
+        expect(area.querySelector('.timer-dock')).toBeTruthy();
+        expect(area.querySelector('.timers-panel')).toBeTruthy();
         expect(area.querySelector('.tips')).toBeTruthy();
         expect(root.querySelector('main > .step-actions')).toBe(nav);
     });
@@ -867,7 +868,8 @@ describe('CookingModePageComponent', () => {
             const label = hidden ? 'Pokaż składniki' : 'Ukryj składniki';
             const glyph = hidden ? 'left_panel_open' : 'left_panel_close';
             const button = toggleButton(root, label)!;
-            expect(root.querySelectorAll('button[mat-icon-button]')).toHaveLength(1);
+            expect(root.querySelectorAll('button.ingredients-button')).toHaveLength(1);
+            expect(root.querySelector('button[aria-label="Dodaj timer"]')).toBeTruthy();
             expect(button.textContent?.trim()).toBe(glyph);
             expect(button.querySelector('mat-icon.material-symbols-outlined')?.textContent?.trim()).toBe(glyph);
             expect(root.querySelector('.ingredients-toggle')).toBeNull();
@@ -1564,14 +1566,66 @@ describe('CookingModePageComponent', () => {
             return { fixture, component: fixture.componentInstance, navigateByUrl };
         }
 
-        function addTimer(
+        function sessionOf(component: CookingModePageComponent): string {
+            return (component as unknown as { sessionId: string }).sessionId;
+        }
+
+        function settleOverlay(
+            fixture: ReturnType<typeof setupCooking>['fixture'],
             component: CookingModePageComponent,
-            name: string,
-            duration: string,
         ): void {
-            component.timerName.set(name);
-            component.timerDuration.set(duration);
-            component.addTimer();
+            window.dispatchEvent(new PopStateEvent('popstate', {
+                state: {
+                    cookingSession: sessionOf(component),
+                    cookingIndex: component.currentItemIndex(),
+                    cookingSentinel: false,
+                },
+            }));
+            fixture.detectChanges();
+        }
+
+        function overlay(root: HTMLElement): HTMLElement | null {
+            return root.querySelector('pych-cooking-timer-setup');
+        }
+
+        function openNewTimer(fixture: ReturnType<typeof setupCooking>['fixture']): void {
+            fixture.nativeElement.querySelector('button[aria-label="Dodaj timer"]').click();
+            fixture.detectChanges();
+        }
+
+        function playOverlay(
+            fixture: ReturnType<typeof setupCooking>['fixture'],
+            component: CookingModePageComponent,
+        ): void {
+            fixture.nativeElement.querySelector('button[aria-label="Uruchom timer"]').click();
+            fixture.detectChanges();
+            if (!overlay(fixture.nativeElement)) settleOverlay(fixture, component);
+        }
+
+        function setOverlaySeconds(
+            fixture: ReturnType<typeof setupCooking>['fixture'],
+            totalSeconds: number,
+        ): void {
+            const root: HTMLElement = fixture.nativeElement;
+            root.querySelector<HTMLButtonElement>('.timer-setup-time')?.click();
+            fixture.detectChanges();
+            const minutes = root.querySelector<HTMLInputElement>('input[aria-label="Minuty"]')!;
+            const seconds = root.querySelector<HTMLInputElement>('input[aria-label="Sekundy"]')!;
+            minutes.value = String(Math.floor(totalSeconds / 60));
+            seconds.value = String(totalSeconds % 60);
+            minutes.dispatchEvent(new Event('input'));
+            seconds.dispatchEvent(new Event('input'));
+            fixture.detectChanges();
+        }
+
+        function addTimer(
+            fixture: ReturnType<typeof setupCooking>['fixture'],
+            component: CookingModePageComponent,
+            durationSeconds: number,
+        ): void {
+            openNewTimer(fixture);
+            if (durationSeconds !== 300) setOverlaySeconds(fixture, durationSeconds);
+            playOverlay(fixture, component);
         }
 
         async function flushDialog(): Promise<void> {
@@ -1582,6 +1636,7 @@ describe('CookingModePageComponent', () => {
         beforeEach(() => {
             now = 1_000_000;
             tick = undefined;
+            vi.spyOn(history, 'back').mockImplementation(() => undefined);
             dateNow = vi.spyOn(Date, 'now').mockImplementation(() => now);
             intervalSpy = vi.spyOn(window, 'setInterval').mockImplementation((handler: TimerHandler) => {
                 tick = handler as () => void;
@@ -1639,18 +1694,13 @@ describe('CookingModePageComponent', () => {
                 const fixture = TestBed.createComponent(CookingModePageComponent);
                 fixture.detectChanges();
                 const root = fixture.nativeElement as HTMLElement;
-                const cards = () => root.querySelectorAll<HTMLFormElement>('form[aria-labelledby^="suggestion-"]');
+                const cards = () => root.querySelectorAll<HTMLElement>('.suggestion');
                 const start = (index = 0) => {
                     cards()[index].querySelector('button')!.click();
                     fixture.detectChanges();
                 };
-                const edit = (input: HTMLInputElement, value: string) => {
-                    input.value = value;
-                    input.dispatchEvent(new Event('input'));
-                    fixture.detectChanges();
-                };
                 return {
-                    fixture, root, component: fixture.componentInstance, cards, start, edit,
+                    fixture, root, component: fixture.componentInstance, cards, start,
                     getRecipeById, getExploreRecipeById,
                 };
             }
@@ -1659,18 +1709,23 @@ describe('CookingModePageComponent', () => {
                 ['explore', 'guest'], ['explore', 'user'], ['private', 'user'],
                 ['private', 'premium'], ['private', 'admin'],
             ] as const)('%s / %s: pokazuje kartę bez automatycznego startu', async (context, role) => {
-                const { component, cards, start, getRecipeById, getExploreRecipeById } =
+                const { fixture, component, cards, start, getRecipeById, getExploreRecipeById } =
                     setupSuggestions(['Gotuj 10 minut.'], context, role);
                 await Promise.resolve();
                 expect(component.isAuthenticated()).toBe(role !== 'guest');
                 expect(cards()).toHaveLength(1);
-                const form = cards()[0];
-                expect(form.parentElement!.textContent).toContain('10:00');
-                expect(form.querySelector('button')?.getAttribute('aria-label')).toBe('Uruchom timer: 10 minut');
+                const card = cards()[0];
+                expect(card.textContent).toContain('10:00');
+                expect(card.querySelector('input')).toBeNull();
+                expect(card.querySelector('button')?.getAttribute('aria-label')).toBe('Ustaw timer: 10 minut');
                 expect(component.timers()).toEqual([]);
                 expect(intervalSpy).not.toHaveBeenCalled();
                 start();
-                expect(component.timers()).toMatchObject([{ name: '10 minut', remainingMs: 600000, status: 'running' }]);
+                expect(overlay(fixture.nativeElement)?.textContent).toContain('10:00');
+                expect(component.timers()).toEqual([]);
+                playOverlay(fixture, component);
+                expect(component.timers()).toMatchObject([{ name: 'Krok 1', remainingMs: 600000, status: 'running' }]);
+                expect(cards()).toHaveLength(1);
                 now += 1000;
                 tick?.();
                 expect(component.remainingLabel(component.timers()[0])).toBe('09:59');
@@ -1678,110 +1733,362 @@ describe('CookingModePageComponent', () => {
                 expect(getExploreRecipeById).toHaveBeenCalledTimes(context === 'explore' ? 1 : 0);
             });
 
-            it('edytuje i uruchamia karty osobno, nie zmieniając ręcznego formularza', () => {
-                const { component, cards, root, start, edit } = setupSuggestions(['Gotuj 10 minut, potem 5 minut.']);
+            it('otwiera osobne okna kart i zostawia kartę po starcie', () => {
+                const { fixture, component, cards, start } = setupSuggestions(['Gotuj 10 minut, potem 5 minut.']);
                 expect(cards()).toHaveLength(2);
-                const name = root.querySelector<HTMLInputElement>('[name="timerName"]')!;
-                const duration = root.querySelector<HTMLInputElement>('[name="timerDuration"]')!;
-                edit(name, 'Ryż');
-                edit(duration, '43');
-                edit(cards()[1].querySelector('input')!, '  Sos ');
-                edit(cards()[1].querySelector('input[type=number]')!, '75');
                 start(1);
-                expect(component.timers()).toMatchObject([{ name: 'Sos', remainingMs: 75000 }]);
-                expect(name.value).toBe('Ryż');
-                expect(duration.value).toBe('43');
+                expect(overlay(fixture.nativeElement)?.textContent).toContain('5:00');
+                playOverlay(fixture, component);
+                expect(component.timers()).toMatchObject([{ name: 'Krok 1', remainingMs: 300000 }]);
                 start(0);
-                component.addTimer();
+                playOverlay(fixture, component);
                 expect(component.timers().slice(1)).toMatchObject([
-                    { name: '10 minut', remainingMs: 600000 },
-                    { name: 'Ryż', remainingMs: 43000 },
+                    { name: 'Krok 1', remainingMs: 600000 },
                 ]);
-            });
-
-            it('odrzuca niepoprawne czasy, wiąże błędy z polami i bierze numer bieżącego kroku', () => {
-                const { component, fixture, cards, root, edit, start } =
-                    setupSuggestions(['180°C przez kilka sekund', 'Smaż minutę, odstaw na godzinę.']);
-                expect(cards()).toHaveLength(0);
-                expect(root.querySelector('form[aria-label="Dodaj timer"]')).not.toBeNull();
-                component.goNext();
-                fixture.detectChanges();
-                const [first, second] = Array.from(cards(), (card) => card.querySelector<HTMLInputElement>('input[type=number]')!);
-                for (const value of ['', '0', '-2', 'abc', '1e20']) {
-                    edit(first, value);
-                    start();
-                    expect(component.timers()).toEqual([]);
-                    expect(first.getAttribute('aria-invalid')).toBe('true');
-                    expect(root.querySelector(`#${first.getAttribute('aria-describedby')}`)?.textContent)
-                        .toContain('Podaj czas większy od zera.');
-                }
-                edit(second, '');
-                start(1);
-                expect(second.getAttribute('aria-describedby')).not.toBe(first.getAttribute('aria-describedby'));
-                expect(root.querySelectorAll('[role=alert]')).toHaveLength(2);
-                edit(first, '61');
-                edit(cards()[0].querySelector('input')!, '   ');
-                expect(first.hasAttribute('aria-describedby')).toBe(false);
-                start();
-                expect(component.timers()).toMatchObject([{ name: 'Krok 2', remainingMs: 61000 }]);
-                expect(root.querySelectorAll('[role=alert]')).toHaveLength(1);
+                expect(cards()).toHaveLength(2);
             });
 
             it('stosuje wspólny limit pięciu, nie usuwa karty i pozwala ponowić po zwolnieniu miejsca', () => {
-                const { component, cards, root, start } = setupSuggestions(['Smaż minutę.']);
-                addTimer(component, 'Ryż', '30');
-                for (let i = 0; i < 5; i++) start();
+                const { fixture, component, cards, root, start } = setupSuggestions(['Smaż minutę.']);
+                addTimer(fixture, component, 30);
+                for (let i = 0; i < 4; i++) {
+                    start();
+                    playOverlay(fixture, component);
+                }
                 expect(component.timers()).toHaveLength(5);
                 expect(component.timerLimitMessage()).toBe('Możesz mieć maksymalnie 5 timerów.');
                 expect(root.querySelector('#timer-limit-message')?.textContent).toContain('maksymalnie 5');
                 expect(cards()).toHaveLength(1);
-                component.stopTimer(component.timers()[0].id);
                 start();
-                expect(component.timers().map((timer) => timer.name)).toEqual(Array(5).fill('minutę'));
+                expect(overlay(root)).toBeNull();
+                component.resetTimer(component.timers()[0].id);
+                fixture.detectChanges();
+                start();
+                playOverlay(fixture, component);
+                expect(component.timers()).toHaveLength(5);
+                expect(component.timers().every((timer) => timer.name === 'Krok 1')).toBe(true);
             });
 
             it('odtwarza karty po powrocie i zostawia oba uruchomione timery', () => {
-                const { component, cards, fixture, start, edit } = setupSuggestions(['Po 15 minutach dodaj wodę.', 'Wymieszaj.']);
+                const { fixture, component, cards, start } = setupSuggestions(['Po 15 minutach dodaj wodę.', 'Wymieszaj.']);
                 const initialState = history.state;
                 start();
-                edit(cards()[0].querySelector('input')!, 'Zmiana');
-                edit(cards()[0].querySelector('input[type=number]')!, '45');
+                playOverlay(fixture, component);
                 component.goNext();
                 fixture.detectChanges();
                 expect(cards()).toHaveLength(0);
                 expect(component.timers()).toHaveLength(1);
                 window.dispatchEvent(new PopStateEvent('popstate', { state: initialState }));
                 fixture.detectChanges();
-                expect(cards()[0].querySelector('input')?.value).toBe('Po 15 minutach');
-                expect(cards()[0].querySelector<HTMLInputElement>('input[type=number]')?.value).toBe('900');
+                expect(cards()).toHaveLength(1);
                 start();
+                playOverlay(fixture, component);
                 expect(component.timers()).toMatchObject([
-                    { name: 'Po 15 minutach', remainingMs: 900000, status: 'running' },
-                    { name: 'Po 15 minutach', remainingMs: 900000, status: 'running' },
+                    { name: 'Krok 1', remainingMs: 900000, status: 'running' },
+                    { name: 'Krok 1', remainingMs: 900000, status: 'running' },
                 ]);
                 expect(component.timers()[0].id).not.toBe(component.timers()[1].id);
             });
 
-            it('nie przenosi edycji między identycznymi krokami', () => {
-                const { component, cards, fixture, edit } = setupSuggestions(['25–30 minut', '25–30 minut']);
-                edit(cards()[0].querySelector('input[type=number]')!, '15');
-                component.goNext();
-                fixture.detectChanges();
-                expect(cards()[0].querySelector<HTMLInputElement>('input[type=number]')?.value).toBe('1800');
+            it('nadaje propozycji nazwę Krok N i pokazuje ją na jednym prostokącie', () => {
+                const { fixture, component, start } = setupSuggestions(['Gotuj 10 minut.']);
+                start();
+                playOverlay(fixture, component);
+                expect(component.timers()).toHaveLength(1);
+                expect(component.timers()[0]?.name).toBe('Krok 1');
+                expect(fixture.nativeElement.querySelector('.timer-chip-name')?.textContent?.trim()).toBe('Krok 1');
+                expect(fixture.nativeElement.querySelector('[name="timerName"]')).toBeNull();
             });
         });
 
-        it('dodaje timer, od razu go uruchamia i pokazuje pozostały czas', () => {
-            const { fixture, component } = setupCooking();
-            addTimer(component, 'Sos', '90');
-            fixture.detectChanges();
+        it('pokazuje samą ikonę bez formularza nazwy i sekund', () => {
+            const { fixture } = setupCooking();
+            const root: HTMLElement = fixture.nativeElement;
+            expect(root.querySelector('button[aria-label="Dodaj timer"]')).toBeTruthy();
+            expect(root.querySelector('[name="timerName"]')).toBeNull();
+            expect(root.querySelector('[name="timerDuration"]')).toBeNull();
+            expect(root.textContent).not.toContain('Nazwa timera');
+            expect(root.textContent).not.toContain('Czas w sekundach');
+            expect(root.querySelector('.timer-chip')).toBeNull();
+        });
 
+        it('otwiera okno 5:00 z przyrostami i play, timer jeszcze nie liczy', () => {
+            const { fixture, component } = setupCooking();
+            openNewTimer(fixture);
+            const root: HTMLElement = fixture.nativeElement;
+            expect(overlay(root)?.textContent).toContain('5:00');
+            expect(root.querySelector('button[aria-label="+0:30"]')).toBeTruthy();
+            expect(root.querySelector('button[aria-label="+1:00"]')).toBeTruthy();
+            expect(root.querySelector('button[aria-label="+5:00"]')).toBeTruthy();
+            expect(root.querySelector('button[aria-label="Uruchom timer"]')).toBeTruthy();
+            expect(component.timers()).toEqual([]);
+            expect(intervalSpy).not.toHaveBeenCalled();
+        });
+
+        it('dokłada czas, przyjmuje wpis i po play pokazuje prostokąt oraz ikonę', () => {
+            const { fixture, component } = setupCooking();
+            openNewTimer(fixture);
+            const root: HTMLElement = fixture.nativeElement;
+            root.querySelector<HTMLButtonElement>('button[aria-label="+0:30"]')!.click();
+            fixture.detectChanges();
+            expect(overlay(root)?.textContent).toContain('5:30');
+            setOverlaySeconds(fixture, 90);
+            playOverlay(fixture, component);
             expect(component.timers()).toHaveLength(1);
             expect(component.timers()[0]?.status).toBe('running');
-            expect(component.timers()[0]?.name).toBe('Sos');
-            expect(fixture.nativeElement.textContent).toContain('Sos');
-            expect(fixture.nativeElement.textContent).toContain('01:30');
-            expect(intervalSpy).toHaveBeenCalled();
+            expect(component.timers()[0]?.name).toBe('Krok 1');
+            expect(root.querySelector('.timer-chip-time')?.textContent).toContain('01:30');
+            expect(root.querySelector('button[aria-label="Dodaj timer"]')).toBeTruthy();
+            expect(overlay(root)).toBeNull();
+        });
+
+        it('pauzuje, wznawia i zamyka ikonami; Resetuj zostawia pauzę i pełny czas', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(fixture, component, 10);
+            now += 3000;
+            tick?.();
+            fixture.detectChanges();
+            const root: HTMLElement = fixture.nativeElement;
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:07');
+            expect(root.querySelector('button[aria-label^="Pauza:"]')).toBeTruthy();
+            expect(root.querySelector('button[aria-label^="Usuń:"]')).toBeTruthy();
+            expect(root.querySelector('button[aria-label^="Resetuj:"]')).toBeNull();
+            expect(root.textContent).not.toContain('Pauza');
+            expect(root.textContent).not.toContain('Reset');
+
+            root.querySelector<HTMLButtonElement>('button[aria-label^="Pauza:"]')!.click();
+            now += 5000;
+            tick?.();
+            fixture.detectChanges();
+            expect(component.timers()[0]?.status).toBe('paused');
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:07');
+            expect(root.querySelector('button[aria-label^="Wznów:"]')).toBeTruthy();
+            expect(root.querySelector('button[aria-label^="Resetuj:"]')).toBeTruthy();
+            expect(root.querySelector('button[aria-label^="Usuń:"]')).toBeTruthy();
+            expect(root.querySelector('button[aria-label^="Pauza:"]')).toBeNull();
+
+            root.querySelector<HTMLButtonElement>('button[aria-label^="Resetuj:"]')!.click();
+            fixture.detectChanges();
+            expect(component.timers()[0]?.status).toBe('paused');
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:10');
+            expect(root.querySelector('button[aria-label^="Wznów:"]')).toBeTruthy();
+            expect(root.querySelector('button[aria-label^="Resetuj:"]')).toBeTruthy();
+
+            root.querySelector<HTMLButtonElement>('button[aria-label^="Wznów:"]')!.click();
+            now += 2000;
+            tick?.();
+            fixture.detectChanges();
+            expect(component.timers()[0]?.status).toBe('running');
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:08');
+            expect(root.querySelector('button[aria-label^="Resetuj:"]')).toBeNull();
+
+            root.querySelector<HTMLButtonElement>('button[aria-label^="Usuń:"]')!.click();
+            fixture.detectChanges();
+            expect(component.timers()).toHaveLength(0);
+            expect(root.querySelector('.timer-chip')).toBeNull();
+            expect(root.querySelector('button[aria-label="Dodaj timer"]')).toBeTruthy();
+        });
+
+        it('usuwa timer koszem, a krzyżyk w rogu tylko zamyka okno', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(fixture, component, 10);
+            fixture.detectChanges();
+            const root: HTMLElement = fixture.nativeElement;
+            const chipDelete = root.querySelector<HTMLButtonElement>('button[aria-label^="Usuń:"]')!;
+            expect(chipDelete.getAttribute('aria-label')?.startsWith('Usuń:')).toBe(true);
+            expect(chipDelete.querySelector('mat-icon')?.textContent?.trim()).toBe('delete');
+
+            root.querySelector<HTMLButtonElement>('.timer-chip-time')!.click();
+            fixture.detectChanges();
+            const setup = overlay(root)!;
+            const overlayDelete = setup.querySelector<HTMLButtonElement>('button[aria-label^="Usuń:"]')!;
+            expect(overlayDelete.getAttribute('aria-label')?.startsWith('Usuń:')).toBe(true);
+            expect(overlayDelete.querySelector('mat-icon')?.textContent?.trim()).toBe('delete');
+            const corner = setup.querySelector<HTMLButtonElement>('button[aria-label="Zamknij okno timera"]')!;
+            expect(corner.querySelector('mat-icon')?.textContent?.trim()).toBe('close');
+
+            corner.click();
+            fixture.detectChanges();
+            settleOverlay(fixture, component);
+            expect(overlay(root)).toBeNull();
+            expect(component.timers()).toHaveLength(1);
+
+            root.querySelector<HTMLButtonElement>('button[aria-label^="Usuń:"]')!.click();
+            fixture.detectChanges();
+            expect(component.timers()).toHaveLength(0);
+            expect(root.querySelector('.timer-chip')).toBeNull();
+        });
+
+        it('działający timer bez zmiany czasu pokazuje Pauza i Zamknij, bez play', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(fixture, component, 10);
+            fixture.nativeElement.querySelector('.timer-chip-time').click();
+            fixture.detectChanges();
+            const setup = overlay(fixture.nativeElement)!;
+            expect(setup.querySelector('button[aria-label="Uruchom timer"]')).toBeNull();
+            expect(setup.querySelector('button[aria-label="Pauza: Krok 1"]')).toBeTruthy();
+            expect(setup.querySelector('button[aria-label="Usuń: Krok 1"]')).toBeTruthy();
+            setOverlaySeconds(fixture, 20);
+            expect(setup.querySelector('button[aria-label="Uruchom timer"]')).toBeTruthy();
+            expect(setup.querySelector('button[aria-label="Pauza: Krok 1"]')).toBeNull();
+        });
+
+        it('otwiera okno z kliknięcia w czas, nadpisuje pozostały i zamyka bez play', () => {
+            const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+            const { fixture, component } = setupCooking();
+            addTimer(fixture, component, 10);
+            now += 3000;
+            tick?.();
+            fixture.detectChanges();
+            fixture.nativeElement.querySelector('.timer-chip-time').click();
+            fixture.detectChanges();
+            expect(overlay(fixture.nativeElement)?.textContent).toContain('0:07');
+            setOverlaySeconds(fixture, 20);
+            playOverlay(fixture, component);
+            expect(component.timers()).toHaveLength(1);
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:20');
+            expect(component.timers()[0]?.status).toBe('running');
+
+            fixture.nativeElement.querySelector('.timer-chip-time').click();
+            fixture.detectChanges();
+            fixture.nativeElement.querySelector('button[aria-label="Zamknij okno timera"]').click();
+            fixture.detectChanges();
+            settleOverlay(fixture, component);
+            expect(overlay(fixture.nativeElement)).toBeNull();
+            expect(component.timers()[0]?.status).toBe('running');
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:20');
+            back.mockRestore();
+        });
+
+        it('zostawia zakończony prostokąt z Zamknij, restartuje play i zamyka', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(fixture, component, 1);
+            now += 1000;
+            tick?.();
+            fixture.detectChanges();
+            const root: HTMLElement = fixture.nativeElement;
+            expect(component.timers()[0]?.status).toBe('finished');
+            expect(root.querySelector('.timer-chip-time')?.textContent).toContain('00:00');
+            expect(root.querySelector('button[aria-label^="Usuń:"]')).toBeTruthy();
+            expect(root.querySelector('button[aria-label^="Pauza:"]')).toBeNull();
+            expect(root.querySelector('button[aria-label^="Resetuj:"]')).toBeNull();
+            root.querySelector('.timer-chip-time').click();
+            fixture.detectChanges();
+            expect(overlay(root)?.textContent).toContain('0:00');
+            setOverlaySeconds(fixture, 15);
+            playOverlay(fixture, component);
+            expect(component.timers()).toHaveLength(1);
+            expect(component.timers()[0]?.status).toBe('running');
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:15');
+            component.resetTimer(component.timers()[0]!.id);
+            fixture.detectChanges();
+            expect(component.timers()).toHaveLength(0);
+        });
+
+        it('blokuje play przy złym czasie i zostawia okno', () => {
+            const { fixture, component } = setupCooking();
+            openNewTimer(fixture);
+            const root: HTMLElement = fixture.nativeElement;
+            root.querySelector<HTMLButtonElement>('.timer-setup-time')!.click();
+            fixture.detectChanges();
+            const minutes = root.querySelector<HTMLInputElement>('input[aria-label="Minuty"]')!;
+            const seconds = root.querySelector<HTMLInputElement>('input[aria-label="Sekundy"]')!;
+            for (const [minute, second] of [['', '0'], ['0', '0'], ['1.2', '0'], ['0', '60']]) {
+                minutes.value = minute;
+                seconds.value = second;
+                minutes.dispatchEvent(new Event('input'));
+                seconds.dispatchEvent(new Event('input'));
+                fixture.detectChanges();
+                root.querySelector<HTMLButtonElement>('button[aria-label="Uruchom timer"]')!.click();
+                fixture.detectChanges();
+                expect(component.timers()).toEqual([]);
+                expect(overlay(root)).toBeTruthy();
+                expect(root.querySelector('[role=alert]')).toBeTruthy();
+            }
+        });
+
+        it('Wstecz, Escape i zamknięcie zdejmują okno bez startu i bez wyjścia', async () => {
+            const navigateByUrl = vi.fn();
+            const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+            const { fixture, component } = setupCooking({ navigateByUrl });
+            openNewTimer(fixture);
+            window.dispatchEvent(new PopStateEvent('popstate', {
+                state: {
+                    cookingSession: sessionOf(component),
+                    cookingIndex: 0,
+                    cookingSentinel: false,
+                },
+            }));
+            fixture.detectChanges();
+            expect(overlay(fixture.nativeElement)).toBeNull();
+            expect(component.timers()).toEqual([]);
+            expect(component.currentNumber()).toBe(1);
+            expect(navigateByUrl).not.toHaveBeenCalled();
+
+            openNewTimer(fixture);
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            fixture.detectChanges();
+            settleOverlay(fixture, component);
+            expect(overlay(fixture.nativeElement)).toBeNull();
+            expect(component.timers()).toEqual([]);
+
+            openNewTimer(fixture);
+            fixture.nativeElement.querySelector('button[aria-label="Zamknij okno timera"]').click();
+            fixture.detectChanges();
+            settleOverlay(fixture, component);
+            expect(overlay(fixture.nativeElement)).toBeNull();
+            expect(navigateByUrl).not.toHaveBeenCalled();
+            back.mockRestore();
+        });
+
+        it('otwarte okno nie pauzuje, a dojście do zera kończy timer', async () => {
+            const { fixture, component } = setupCooking();
+            addTimer(fixture, component, 2);
+            fixture.nativeElement.querySelector('.timer-chip-time').click();
+            fixture.detectChanges();
+            now += 2000;
+            tick?.();
+            fixture.detectChanges();
+            await Promise.resolve();
+            expect(component.timers()[0]?.status).toBe('finished');
+            expect(overlay(fixture.nativeElement)?.textContent).toContain('0:00');
+            expect(vibrate).toHaveBeenCalledTimes(1);
+        });
+
+        it('ignoruje klik w czas innego timera przy otwartym oknie', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(fixture, component, 10);
+            addTimer(fixture, component, 20);
+            const times = fixture.nativeElement.querySelectorAll('.timer-chip-time');
+            times[0].click();
+            fixture.detectChanges();
+            expect(overlay(fixture.nativeElement)?.textContent).toContain('0:10');
+            times[1].click();
+            fixture.detectChanges();
+            expect(overlay(fixture.nativeElement)?.textContent).toContain('0:10');
+            expect(component.timerOverlay()?.timerId).toBe(component.timers()[0].id);
+        });
+
+        it('przy limicie ikona zostaje i nie otwiera okna, reset zwalnia miejsce', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(fixture, component, 1);
+            addTimer(fixture, component, 20);
+            addTimer(fixture, component, 20);
+            addTimer(fixture, component, 20);
+            addTimer(fixture, component, 20);
+            now += 1000;
+            tick?.();
+            fixture.detectChanges();
+            expect(component.timers()[0]?.status).toBe('finished');
+            openNewTimer(fixture);
+            expect(overlay(fixture.nativeElement)).toBeNull();
+            expect(component.timers()).toHaveLength(5);
+            expect(fixture.nativeElement.textContent).toContain('Możesz mieć maksymalnie 5 timerów.');
+            expect(fixture.nativeElement.querySelector('button[aria-label="Dodaj timer"]')).toBeTruthy();
+            component.resetTimer(component.timers()[0]!.id);
+            fixture.detectChanges();
+            addTimer(fixture, component, 20);
+            expect(component.timers()).toHaveLength(5);
         });
 
         it('przewija do góry i zostawia timer przy zmianie kroku przyciskami i historią', () => {
@@ -1792,7 +2099,7 @@ describe('CookingModePageComponent', () => {
             const [previous, next] = Array.from(root.querySelectorAll<HTMLButtonElement>('.step-actions button'));
             const first = history.state;
             area.scrollTop = 200;
-            addTimer(component, 'Sos', '30');
+            addTimer(fixture, component, 30);
             fixture.detectChanges();
             expect(area.scrollTop).toBe(200);
             next.click();
@@ -1800,10 +2107,10 @@ describe('CookingModePageComponent', () => {
             const second = history.state;
             expect(component.currentNumber()).toBe(2);
             expect(area.scrollTop).toBe(0);
-            expect(fixture.nativeElement.textContent).toContain('Sos');
+            expect(fixture.nativeElement.querySelector('.timer-chip-time')?.textContent).toContain('00:30');
 
             previous.click();
-            expect(back).toHaveBeenCalledOnce();
+            expect(back).toHaveBeenCalled();
             for (const state of [first, second, first]) {
                 area.scrollTop = 300;
                 window.dispatchEvent(new PopStateEvent('popstate', { state }));
@@ -1815,78 +2122,32 @@ describe('CookingModePageComponent', () => {
             tick?.();
             fixture.detectChanges();
             expect(component.timers()[0]?.status).toBe('running');
-            expect(area.querySelector('.timer-item .timer-remaining')?.textContent).toBe('00:28');
-        });
-
-        it('pauzuje i wznawia od zapisanego pozostałego czasu', () => {
-            const { fixture, component } = setupCooking();
-            addTimer(component, 'Sos', '10');
-            now += 3000;
-            tick?.();
-            fixture.detectChanges();
-            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:07');
-
-            component.pauseTimer(component.timers()[0]!.id);
-            now += 5000;
-            tick?.();
-            fixture.detectChanges();
-            expect(component.timers()[0]?.status).toBe('paused');
-            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:07');
-
-            component.resumeTimer(component.timers()[0]!.id);
-            now += 2000;
-            tick?.();
-            fixture.detectChanges();
-            expect(component.timers()[0]?.status).toBe('running');
-            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:05');
+            expect(area.querySelector('.timer-chip-time')?.textContent).toContain('00:28');
+            back.mockRestore();
         });
 
         it('usuwa timer działający, wstrzymany i zakończony bez pytania', () => {
             const { fixture, component } = setupCooking();
-            addTimer(component, 'A', '10');
-            addTimer(component, 'B', '10');
-            addTimer(component, 'C', '1');
+            addTimer(fixture, component, 10);
+            addTimer(fixture, component, 10);
+            addTimer(fixture, component, 1);
             component.pauseTimer(component.timers()[1]!.id);
             now += 1000;
             tick?.();
             fixture.detectChanges();
             expect(component.timers()[2]?.status).toBe('finished');
 
-            component.stopTimer(component.timers()[0]!.id);
-            component.stopTimer(component.timers()[0]!.id);
-            component.stopTimer(component.timers()[0]!.id);
+            component.resetTimer(component.timers()[0]!.id);
+            component.resetTimer(component.timers()[0]!.id);
+            component.resetTimer(component.timers()[0]!.id);
             fixture.detectChanges();
             expect(component.timers()).toHaveLength(0);
             expect(document.querySelector('[role=dialog]')).toBeNull();
         });
 
-        it('blokuje szósty timer łącznie z zakończonymi i zwalnia miejsce po usunięciu', () => {
-            const { fixture, component } = setupCooking();
-            addTimer(component, '1', '1');
-            addTimer(component, '2', '20');
-            addTimer(component, '3', '20');
-            addTimer(component, '4', '20');
-            addTimer(component, '5', '20');
-            now += 1000;
-            tick?.();
-            fixture.detectChanges();
-            expect(component.timers()[0]?.status).toBe('finished');
-
-            addTimer(component, '6', '20');
-            fixture.detectChanges();
-            expect(component.timers()).toHaveLength(5);
-            expect(fixture.nativeElement.textContent).toContain('Możesz mieć maksymalnie 5 timerów.');
-
-            component.stopTimer(component.timers()[0]!.id);
-            addTimer(component, '6', '20');
-            fixture.detectChanges();
-            expect(component.timers()).toHaveLength(5);
-            expect(component.timers().some((timer) => timer.name === '6')).toBe(true);
-        });
-
         it('kończy timer na wierzchu, gra sygnał raz i oznacza brak dźwięku albo wibracji', async () => {
             const { fixture, component } = setupCooking();
-            addTimer(component, 'Sos', '1');
+            addTimer(fixture, component, 1);
             const playsAfterAdd = audioPlay.mock.calls.length;
             now += 1000;
             tick?.();
@@ -1903,9 +2164,9 @@ describe('CookingModePageComponent', () => {
             expect(audioPlay.mock.calls.length).toBe(playsAfterAdd + 1);
             expect(vibrate).toHaveBeenCalledTimes(1);
 
-            component.stopTimer(component.timers()[0]!.id);
+            component.resetTimer(component.timers()[0]!.id);
             vibrate.mockReturnValue(false);
-            addTimer(component, 'Drugi', '1');
+            addTimer(fixture, component, 1);
             audioPlay.mockRejectedValue(new Error('denied'));
             now += 1000;
             tick?.();
@@ -1920,7 +2181,7 @@ describe('CookingModePageComponent', () => {
 
         it('w tle liczy według zegara i po powrocie nie odtwarza spóźnionego sygnału', () => {
             const { fixture, component } = setupCooking();
-            addTimer(component, 'Sos', '2');
+            addTimer(fixture, component, 2);
             const playsAfterAdd = audioPlay.mock.calls.length;
             wakeLock.setVisibility('hidden');
             now += 2500;
@@ -1941,7 +2202,7 @@ describe('CookingModePageComponent', () => {
 
         it('po powrocie z tła pokazuje aktualny pozostały czas działającego timera', () => {
             const { fixture, component } = setupCooking();
-            addTimer(component, 'Sos', '10');
+            addTimer(fixture, component, 10);
             wakeLock.setVisibility('hidden');
             now += 4000;
             wakeLock.setVisibility('visible');
@@ -1956,7 +2217,7 @@ describe('CookingModePageComponent', () => {
             const progress = TestBed.inject(CookingProgressService);
             progress.setItem(8, 2);
             progress.addTimer(8, 'Ryż', 30000);
-            addTimer(component, 'Sos', '1');
+            addTimer(fixture, component, 1);
             component.goNext();
             fixture.detectChanges();
             const area: HTMLElement = fixture.nativeElement.querySelector('.cooking-scroll');
@@ -2009,7 +2270,7 @@ describe('CookingModePageComponent', () => {
         it('systemowy Wstecz z kroku 1 wychodzi bez pytania, a przycisk Wstecz nic nie robi', async () => {
             const navigateByUrl = vi.fn();
             const { fixture, component } = setupCooking({ navigateByUrl });
-            addTimer(component, 'Sos', '30');
+            addTimer(fixture, component, 30);
             component.goBack();
             expect(component.currentNumber()).toBe(1);
             expect(navigateByUrl).not.toHaveBeenCalled();
@@ -2017,7 +2278,7 @@ describe('CookingModePageComponent', () => {
             window.dispatchEvent(
                 new PopStateEvent('popstate', {
                     state: {
-                        cookingSession: (component as unknown as { sessionId: string }).sessionId,
+                        cookingSession: sessionOf(component),
                         cookingIndex: -1,
                         cookingSentinel: true,
                     },
@@ -2043,7 +2304,7 @@ describe('CookingModePageComponent', () => {
             window.dispatchEvent(
                 new PopStateEvent('popstate', {
                     state: {
-                        cookingSession: (second.component as unknown as { sessionId: string }).sessionId,
+                        cookingSession: sessionOf(second.component),
                         cookingIndex: -1,
                         cookingSentinel: true,
                     },
@@ -2053,26 +2314,18 @@ describe('CookingModePageComponent', () => {
             expect(second.navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
         });
 
-        it('używa nazwy zastępczej i blokuje pusty, zerowy oraz ujemny czas', () => {
+        it('używa nazwy kroku z chwili play', () => {
             const { fixture, component } = setupCooking();
             component.goNext();
-            addTimer(component, '   ', '15');
             fixture.detectChanges();
+            addTimer(fixture, component, 15);
             expect(component.timers()[0]?.name).toBe('Krok 2');
-
-            addTimer(component, 'Zły', '');
-            addTimer(component, 'Zły', '0');
-            addTimer(component, 'Zły', '-3');
-            addTimer(component, 'Zły', 'abc');
-            fixture.detectChanges();
-            expect(component.timers()).toHaveLength(1);
-            expect(fixture.nativeElement.textContent).toContain('Podaj czas większy od zera.');
         });
 
         it('wychodzi bez pytania, wraca po czasie i odtwarza krok, pauzę oraz zegar po zamknięciu', () => {
             const first = setupCooking();
-            addTimer(first.component, 'Sos', '30');
-            addTimer(first.component, 'Ryż', '45');
+            addTimer(first.fixture, first.component, 30);
+            addTimer(first.fixture, first.component, 45);
             first.component.pauseTimer(first.component.timers()[1].id);
             first.component.goNext();
             first.fixture.detectChanges();
@@ -2118,11 +2371,10 @@ describe('CookingModePageComponent', () => {
             const { fixture, component, navigateByUrl } = setupCooking();
             const entries = push.mock.calls.map(([entry]) => entry);
             expect(entries.map(entry => entry.cookingIndex)).toEqual([0, 1]);
-            addTimer(component, 'Sos', '60');
+            addTimer(fixture, component, 60);
             window.dispatchEvent(new PopStateEvent('popstate', { state: entries[0] }));
             fixture.detectChanges();
             expect(component.currentNumber()).toBe(1);
-            expect(push).toHaveBeenCalledTimes(2);
             window.dispatchEvent(new PopStateEvent('popstate', {
                 state: { cookingSession: entries[0].cookingSession, cookingSentinel: true, cookingIndex: -1 },
             }));
@@ -2150,7 +2402,7 @@ describe('CookingModePageComponent', () => {
             const first = setupCooking({ context: 'explore', role: 'guest' });
             first.component.goNext();
             first.component.hideIngredients();
-            addTimer(first.component, 'Sos', '30');
+            addTimer(first.fixture, first.component, 30);
             first.fixture.detectChanges();
             expect(localStorage.getItem(COOKING_PROGRESS_KEY)).not.toContain('ingredients');
 
@@ -2163,7 +2415,7 @@ describe('CookingModePageComponent', () => {
                 await Promise.resolve();
                 fixture.detectChanges();
                 expect(component.isAuthenticated()).toBe(role !== 'guest');
-                expect(component.timers()[0].name).toBe('Sos');
+                expect(component.timers()[0].name).toBe('Krok 2');
                 expect(component.currentNumber()).toBe(2);
                 expect(component.ingredientsHidden()).toBe(true);
                 expect(getRecipeById).toHaveBeenCalledTimes(context === 'private' ? 1 : 0);
@@ -2180,7 +2432,7 @@ describe('CookingModePageComponent', () => {
                 .mockReturnValueOnce(of({ ...dto, steps: dto.steps.slice(0, 2) }));
             const first = setupCooking({ getRecipeById, variant: '9' });
             first.component.goNext();
-            addTimer(first.component, 'Sos', '2');
+            addTimer(first.fixture, first.component, 2);
             first.fixture.detectChanges();
             first.fixture.destroy();
             const other = TestBed.createComponent(CookingModePageComponent);
@@ -2195,7 +2447,7 @@ describe('CookingModePageComponent', () => {
             const edited = TestBed.createComponent(CookingModePageComponent);
             edited.detectChanges();
             expect(edited.componentInstance.currentNumber()).toBe(1);
-            expect(edited.componentInstance.timers()[0]).toMatchObject({ name: 'Sos', status: 'finished' });
+            expect(edited.componentInstance.timers()[0]).toMatchObject({ name: 'Krok 2', status: 'finished' });
             expect(getRecipeById).toHaveBeenCalledTimes(3);
         });
 
@@ -2217,7 +2469,7 @@ describe('CookingModePageComponent', () => {
             expect(component.currentNumber()).toBe(1);
             sync();
             expect(fixture.nativeElement.querySelector('.step-count').textContent).toContain('2 / 2');
-            expect(fixture.nativeElement.textContent).toContain('Sos');
+            expect(fixture.nativeElement.textContent).toContain('00:20');
             expect(history.state.cookingIndex).toBe(1);
             other.reset(7);
             sync();
@@ -2229,20 +2481,36 @@ describe('CookingModePageComponent', () => {
 
         it('udostępnia te same timery w kontekście explore', () => {
             const { fixture, component } = setupCooking({ context: 'explore' });
-            addTimer(component, 'Sos', '12');
+            addTimer(fixture, component, 12);
             fixture.detectChanges();
-            expect(component.timers()[0]?.name).toBe('Sos');
+            expect(component.timers()[0]?.name).toBe('Krok 1');
             expect(fixture.nativeElement.textContent).toContain('00:12');
         });
 
         it('nie wznawia timera zakończonego', () => {
-            const { component } = setupCooking();
-            addTimer(component, 'Sos', '1');
+            const { fixture, component } = setupCooking();
+            addTimer(fixture, component, 1);
             now += 1000;
             tick?.();
             const id = component.timers()[0]!.id;
             component.resumeTimer(id);
             expect(component.timers()[0]?.status).toBe('finished');
+        });
+
+        it('zamknięcie okna bez zmiany szkicu na działającym nie cofa odliczania', () => {
+            const { fixture, component } = setupCooking();
+            addTimer(fixture, component, 10);
+            now += 3000;
+            tick?.();
+            fixture.detectChanges();
+            const startedAt = component.timers()[0]!.startedAt;
+            fixture.nativeElement.querySelector('.timer-chip-time').click();
+            fixture.detectChanges();
+            fixture.nativeElement.querySelector('button[aria-label="Zamknij okno timera"]').click();
+            fixture.detectChanges();
+            settleOverlay(fixture, component);
+            expect(component.timers()[0]?.startedAt).toBe(startedAt);
+            expect(component.remainingLabel(component.timers()[0]!)).toBe('00:07');
         });
     });
 });
