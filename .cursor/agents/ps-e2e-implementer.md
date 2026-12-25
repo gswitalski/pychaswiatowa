@@ -1,6 +1,6 @@
 ---
 name: ps-e2e-implementer
-model: inherit
+model: gpt-6.3-astra[]
 description: Pisze i uruchamia testy E2E Playwright dla PS-N lub pozycji z rejestru pokrycia.
 ---
 Wykonaj `ps-e2e` (sekcja „Zlecenie dla subagenta”, a dla ticketu `e2e-test`

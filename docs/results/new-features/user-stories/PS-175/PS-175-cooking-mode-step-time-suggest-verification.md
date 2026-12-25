@@ -49,24 +49,3 @@ Przeglądarka (orkiestrator): zalogowany `user` na `/recipes/40-zupa-ogorkowa/co
 | Przeglądarka | PASS |
 
 Orkiestrator uzupełnił brakujące przejście zalogowanego użytkownika. Status przeglądarki dla bieżącego diffa: PASS.
-
-## 2026-12-24 15:45 ps-e2e-implementer
-
-| Weryfikacja | Wynik |
-|---|---|
-| npm run test:e2e:typecheck | PASS |
-| playwright test e2e/specs/recipes/cooking-mode-step-time-suggest.spec.ts (chromium-desktop) | PASS |
-| playwright test e2e/specs/recipes/cooking-mode-step-time-suggest.spec.ts (chromium-mobile) | PASS |
-
-Hook `subagentStop` nie dopisał wpisu. Uzupełnione z raportu implementera (seria epiku PS-170).
-
-7 testów desktopowych i 6 mobilnych zaliczonych. GWT 1–12 pokryte. Przypadki parsera spoza tabeli E2E: Vitest / ręcznie. Brak `fixme`. Kontrola negatywna: 7/7.
-
-## 2026-12-24 19:53 ps-e2e (epik PS-170, przebieg końcowy)
-
-| Weryfikacja | Wynik |
-|---|---|
-| playwright test specy cooking-mode (desktop + `@mobile`) | FAIL |
-| playwright test --grep @smoke | PASS |
-
-Padł GWT 12 desktop: `start()` nie znalazł przycisku „Gotuj” w 20 s; snapshot pokazuje już otwarty tryb z kartą „10 minut”. Po jednej rundzie napraw nadal FAIL — `/ps-e2e-triage`.

@@ -49,24 +49,3 @@ Konto administratora nie było osobno klikane; historyjka nie zmienia działania
 | Przeglądarka | PASS |
 
 Przycisk „Gotuj” przeniesiony do lewej kolumny nagłówka szczegółów. Gość na `/explore/recipes/107-zapiekanka-ziemniaczana`: na 1280 px przycisk jest pod kategorią, a „Składniki” i „Kroki przygotowania” zaczynają się w jednym rzędzie; klik otwiera `/cooking`. Na 375 px przycisk jest pełnej szerokości nad Składnikami i nie nachodzi na zdjęcie.
-
-## 2026-12-24 11:20 ps-e2e-implementer
-
-| Weryfikacja | Wynik |
-|---|---|
-| npm run test:e2e:typecheck | PASS |
-| playwright test e2e/specs/recipes/cooking-mode-step-navigation.spec.ts (chromium-desktop) | PASS |
-| playwright test e2e/specs/recipes/cooking-mode-step-navigation.spec.ts (chromium-mobile) | PASS |
-
-Hook `subagentStop` nie dopisał wpisu. Uzupełnione z raportu implementera (seria epiku PS-170).
-
-13 testów desktopowych i 7 mobilnych zaliczonych; 1 `test.fixme` (GWT 9: API odmawia 403/404, UI pokazuje techniczny komunikat zamiast odmowy dostępu). Kontrola negatywna: 14/14. Stuby GA/Clickio. Rejestr: `pokryte` mimo jednego `fixme`.
-
-## 2026-12-24 19:53 ps-e2e (epik PS-170, przebieg końcowy)
-
-| Weryfikacja | Wynik |
-|---|---|
-| playwright test specy cooking-mode (desktop + `@mobile`) | FAIL |
-| playwright test --grep @smoke | PASS |
-
-Pełny zestaw: 138 passed, 1 skipped (`fixme` GWT 9), 2 failed (PS-175, PS-177). Po jednej rundzie napraw nadal FAIL — `/ps-e2e-triage`.

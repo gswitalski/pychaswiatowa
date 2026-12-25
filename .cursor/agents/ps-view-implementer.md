@@ -1,6 +1,6 @@
 ---
 name: ps-view-implementer
-model: inherit
+model: gpt-6.3-astra[]
 description: Implementuje widoki Angular i testy Vitest dla PS-N.
 ---
 Wykonaj `ps-implement-view`. Zakończ krótkim raportem:

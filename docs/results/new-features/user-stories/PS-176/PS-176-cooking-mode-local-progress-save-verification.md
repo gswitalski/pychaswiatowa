@@ -49,24 +49,3 @@ Przeglądarka (orkiestrator): zalogowany `user` na `/recipes/40-zupa-ogorkowa/co
 | Przeglądarka | PASS |
 
 Orkiestrator uzupełnił brakujące przejście ról zalogowanych. Status przeglądarki dla bieżącego diffa: PASS. Dźwięk, wibracja i zgaszony ekran pozostają `NIE_WYKONANO` z powodem jak wyżej.
-
-## 2026-12-24 16:10 ps-e2e-implementer
-
-| Weryfikacja | Wynik |
-|---|---|
-| npm run test:e2e:typecheck | PASS |
-| playwright test specy PS-176 (chromium-desktop) | PASS |
-| playwright test specy PS-176 (chromium-mobile) | PASS |
-
-Hook `subagentStop` nie dopisał wpisu. Uzupełnione z raportu implementera (seria epiku PS-170).
-
-14 testów desktopowych i 13 mobilnych zaliczonych. GWT 1–14 pokryte. Dźwięk, wibracja, zgaszony ekran i wpis GA w usłudze: ręcznie. Brak `fixme`. Kontrola negatywna: 11/11 nowych testów.
-
-## 2026-12-24 19:53 ps-e2e (epik PS-170, przebieg końcowy)
-
-| Weryfikacja | Wynik |
-|---|---|
-| playwright test specy cooking-mode (desktop + `@mobile`) | FAIL |
-| playwright test --grep @smoke | PASS |
-
-Pełny zestaw: 138 passed, 1 skipped, 2 failed (PS-175, PS-177). Po jednej rundzie napraw nadal FAIL — `/ps-e2e-triage`.
