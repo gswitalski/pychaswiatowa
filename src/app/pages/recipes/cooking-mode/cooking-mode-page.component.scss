@@ -3,20 +3,31 @@
 }
 
 .cooking-mode {
+    --page-padding: 2rem;
+    --side-padding: 1.25rem;
     position: fixed;
     inset: 0;
-    overflow: auto;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto auto auto;
-    gap: 2rem;
-    padding: max(2rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
-        max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding-inline: max(var(--side-padding), env(safe-area-inset-left))
+        max(var(--side-padding), env(safe-area-inset-right));
     background: var(--mat-sys-background);
     color: var(--mat-sys-on-background);
+}
+
+.cooking-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding-block: max(var(--page-padding), env(safe-area-inset-top)) 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 2rem;
 
     &:has(.wake-lock-status) {
-        grid-template-rows: auto auto 1fr auto auto auto;
+        grid-template-rows: auto auto 1fr;
     }
 }
 
@@ -58,7 +69,7 @@
 }
 
 .wake-lock-status {
-    margin: 0;
+    margin-block: 0;
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.95rem;
 }
@@ -233,14 +244,6 @@ h1 {
 }
 
 @media (min-width: 769px) {
-    .cooking-mode {
-        grid-template-rows: auto 1fr auto auto auto;
-
-        &:has(.wake-lock-status) {
-            grid-template-rows: auto auto 1fr auto auto auto;
-        }
-    }
-
     .cooking-header,
     .cooking-content,
     .tips,
@@ -298,6 +301,9 @@ h1 {
 }
 
 .step-actions {
+    flex: 0 0 auto;
+    background: var(--mat-sys-background);
+    padding-block: 1rem max(var(--page-padding), env(safe-area-inset-bottom));
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 1rem;
@@ -308,7 +314,9 @@ h1 {
 }
 
 .state {
-    align-self: center;
+    overflow: auto;
+    padding-block: max(var(--page-padding), env(safe-area-inset-top))
+        max(var(--page-padding), env(safe-area-inset-bottom));
     display: grid;
     justify-items: center;
     gap: 1rem;
@@ -426,9 +434,12 @@ h1 {
 
 @media (max-width: 600px) {
     .cooking-mode {
+        --page-padding: 1rem;
+        --side-padding: 1rem;
+    }
+
+    .cooking-scroll {
         gap: 1.25rem;
-        padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-            max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
     }
 
     .cooking-header {

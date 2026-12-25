@@ -106,6 +106,7 @@ export class CookingModePageComponent implements OnInit {
     private readonly progress = inject(CookingProgressService);
     private readonly document = inject(DOCUMENT);
     private readonly injector = inject(Injector);
+    private readonly scrollArea = viewChild<ElementRef<HTMLDivElement>>('scrollArea');
     private readonly ingredientsButton = viewChild('ingredientsButton', { read: ElementRef<HTMLButtonElement> });
     private requestId = 0;
     private recipePath = '';
@@ -401,6 +402,7 @@ export class CookingModePageComponent implements OnInit {
             this.timerDuration.set('');
             this.timerDurationError.set(null);
             this.initializeHistory();
+            this.scrollToTopAfterRender();
         });
     }
 
@@ -473,6 +475,16 @@ export class CookingModePageComponent implements OnInit {
         this.progress.setItem(this.recipe()!.id, index + 1);
         this.tipsExpanded.set(false);
         if (push) this.pushStep(index);
+        this.scrollToTopAfterRender();
+    }
+
+    private scrollToTopAfterRender(): void {
+        afterNextRender({
+            write: () => {
+                const area = this.scrollArea()?.nativeElement;
+                if (area) area.scrollTop = 0;
+            },
+        }, { injector: this.injector });
     }
 
     private setError(error: ApiError): void {

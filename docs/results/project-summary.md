@@ -98,3 +98,4 @@ powtórzyć `revoke`.
 | PS-176 | Lokalny zapis kroku i timerów w trybie gotowania | zakończone | dźwięk, wibracja i zgaszony ekran nie sprawdzone w automatycznej przeglądarce |
 | PS-177 | Pasek timerów na szczegółach przepisu | zakończone | dźwięk, wibracja i zgaszony ekran nie sprawdzone w automatycznej przeglądarce |
 | PS-179 | Ikona ukrywania składników w trybie gotowania | zakończone | pusty stan pokryty Vitest (brak takiego seeda); premium nieklikane osobno |
+| PS-180 | Przyklejone przyciski Wstecz i Dalej w trybie gotowania | zakończone | klawiatura telefonu nie sprawdzona w automatycznej przeglądarce; premium i admin nieklikane osobno |

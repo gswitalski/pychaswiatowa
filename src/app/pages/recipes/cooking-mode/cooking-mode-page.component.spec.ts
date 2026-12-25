@@ -1,5 +1,7 @@
 import 'zone.js';
 import 'zone.js/testing';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { BrowserDynamicTestingModule, platformBrowserDynamicTesting } from '@angular/platform-browser-dynamic/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -253,6 +255,72 @@ describe('CookingModePageComponent', () => {
         wakeLock.restore();
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
+    });
+
+    it.each([1280, 375])('oddziela pasek od krótkiej i długiej treści przy szerokości %i px', (width) => {
+        matchMedia.setMobile(width <= 768);
+        const steps = [
+            { type: 'item', content: 'Wymieszaj.' },
+            { type: 'item', content: 'Gotuj przez 20 minut. ' + 'Mieszaj. '.repeat(200) },
+        ];
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({ getRecipeById: vi.fn(() => of({ ...dto, steps })) }),
+        });
+        const fixture = TestBed.createComponent(CookingModePageComponent);
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        const area = root.querySelector<HTMLElement>('main > .cooking-scroll')!;
+        const nav = root.querySelector<HTMLElement>('main > nav[aria-label="Nawigacja kroków"]')!;
+        const buttons = nav.querySelectorAll('button');
+        expect(buttons).toHaveLength(2);
+        expect(buttons[0].textContent).toContain('Wstecz');
+        expect(buttons[1].textContent).toContain('Dalej');
+        expect(area.querySelector('.step-text')?.textContent).toBe(steps[0].content);
+        expect(area.querySelector('.ingredients-panel')?.tagName).toBe(width <= 768 ? 'DETAILS' : 'ASIDE');
+        buttons[1].click();
+        fixture.detectChanges();
+        expect(area.querySelector('.step-text')?.textContent).toContain(steps[1].content.trim());
+        expect(area.querySelector('.cooking-header')).toBeTruthy();
+        expect(area.querySelectorAll('.timers-panel')).toHaveLength(2);
+        expect(area.querySelector('.tips')).toBeTruthy();
+        expect(root.querySelector('main > .step-actions')).toBe(nav);
+    });
+
+    it('rezerwuje miejsce na pasek z dolnym safe-area poza przewijaną treścią', () => {
+        // Vitest nie wstrzykuje SCSS komponentu do jsdom; położenie sprawdzamy w przeglądarce.
+        const scss = readFileSync(join(import.meta.dirname, 'cooking-mode-page.component.scss'), 'utf8');
+        expect(scss).toMatch(/\.cooking-mode\s*\{[^}]*overflow:\s*hidden/);
+        expect(scss).toMatch(/\.cooking-scroll\s*\{[^}]*overflow:\s*auto/);
+        expect(scss).toMatch(/\.step-actions\s*\{[^}]*flex:\s*0 0 auto/);
+        expect(scss).toMatch(/\.step-actions\s*\{[^}]*padding-block:[^;]*env\(safe-area-inset-bottom\)/);
+    });
+
+    it('nie przewija po kliknięciu nieaktywnych przycisków na krańcach', () => {
+        const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+        TestBed.configureTestingModule({
+            imports: [CookingModePageComponent, NoopAnimationsModule],
+            providers: cookingProviders({}),
+        });
+        const fixture = TestBed.createComponent(CookingModePageComponent);
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        const area = root.querySelector<HTMLElement>('.cooking-scroll')!;
+        const [previous, next] = Array.from(root.querySelectorAll<HTMLButtonElement>('.step-actions button'));
+        area.scrollTop = 150;
+        expect(previous.disabled).toBe(true);
+        previous.click();
+        fixture.detectChanges();
+        expect(back).not.toHaveBeenCalled();
+        expect(area.scrollTop).toBe(150);
+        next.click();
+        fixture.detectChanges();
+        area.scrollTop = 240;
+        expect(next.disabled).toBe(true);
+        next.click();
+        fixture.detectChanges();
+        expect(area.scrollTop).toBe(240);
+        expect(fixture.componentInstance.currentNumber()).toBe(2);
     });
 
     it('ładuje prywatny przepis bez zapisywania wizyty i nawiguje krokami', () => {
@@ -1147,7 +1215,7 @@ describe('CookingModePageComponent', () => {
         expect(getRecipeById).toHaveBeenCalledWith(7, undefined, { recordVisit: false });
     });
 
-    it('nie żąda utrzymania podczas ładowania, po błędzie i przy pustych krokach', async () => {
+    it('nie pokazuje nawigacji ani nie żąda utrzymania podczas ładowania, po błędzie i przy pustych krokach', async () => {
         const loading = new Subject<typeof dto>();
         TestBed.configureTestingModule({
             imports: [CookingModePageComponent, NoopAnimationsModule],
@@ -1156,6 +1224,7 @@ describe('CookingModePageComponent', () => {
         const loadingFixture = TestBed.createComponent(CookingModePageComponent);
         loadingFixture.detectChanges();
         await flushWakeLock();
+        expect(loadingFixture.nativeElement.querySelector('.step-actions')).toBeNull();
         expect(wakeLock.request).not.toHaveBeenCalled();
         loadingFixture.destroy();
 
@@ -1170,6 +1239,7 @@ describe('CookingModePageComponent', () => {
         errorRequest.error({ status: 500, message: 'błąd' });
         errorFixture.detectChanges();
         await flushWakeLock();
+        expect(errorFixture.nativeElement.querySelector('.step-actions')).toBeNull();
         expect(wakeLock.request).not.toHaveBeenCalled();
         errorFixture.destroy();
 
@@ -1185,9 +1255,10 @@ describe('CookingModePageComponent', () => {
         });
         const emptyFixture = TestBed.createComponent(CookingModePageComponent);
         emptyFixture.detectChanges();
-        emptyRequest.next({ ...dto, steps: [] });
+        emptyRequest.next({ ...dto, steps: [dto.steps[0]] });
         emptyFixture.detectChanges();
         await flushWakeLock();
+        expect(emptyFixture.nativeElement.querySelector('.step-actions')).toBeNull();
         expect(wakeLock.request).not.toHaveBeenCalled();
         expect(navigateByUrl).toHaveBeenCalledWith('/recipes/7-zupa');
     });
@@ -1713,40 +1784,38 @@ describe('CookingModePageComponent', () => {
             expect(intervalSpy).toHaveBeenCalled();
         });
 
-        it('zostawia timer przy zmianie kroku przyciskami i historią', () => {
+        it('przewija do góry i zostawia timer przy zmianie kroku przyciskami i historią', () => {
             const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
             const { fixture, component } = setupCooking();
+            const root: HTMLElement = fixture.nativeElement;
+            const area = root.querySelector<HTMLElement>('.cooking-scroll')!;
+            const [previous, next] = Array.from(root.querySelectorAll<HTMLButtonElement>('.step-actions button'));
+            const first = history.state;
+            area.scrollTop = 200;
             addTimer(component, 'Sos', '30');
-            component.goNext();
             fixture.detectChanges();
+            expect(area.scrollTop).toBe(200);
+            next.click();
+            fixture.detectChanges();
+            const second = history.state;
             expect(component.currentNumber()).toBe(2);
+            expect(area.scrollTop).toBe(0);
             expect(fixture.nativeElement.textContent).toContain('Sos');
 
-            component.goBack();
-            window.dispatchEvent(
-                new PopStateEvent('popstate', {
-                    state: {
-                        cookingSession: (component as unknown as { sessionId: string }).sessionId,
-                        cookingIndex: 0,
-                    },
-                }),
-            );
+            previous.click();
+            expect(back).toHaveBeenCalledOnce();
+            for (const state of [first, second, first]) {
+                area.scrollTop = 300;
+                window.dispatchEvent(new PopStateEvent('popstate', { state }));
+                fixture.detectChanges();
+                expect(component.currentNumber()).toBe(state.cookingIndex + 1);
+                expect(area.scrollTop).toBe(0);
+            }
+            now += 2000;
+            tick?.();
             fixture.detectChanges();
-            expect(component.currentNumber()).toBe(1);
-            expect(component.timers()).toHaveLength(1);
-
-            window.dispatchEvent(
-                new PopStateEvent('popstate', {
-                    state: {
-                        cookingSession: (component as unknown as { sessionId: string }).sessionId,
-                        cookingIndex: 1,
-                    },
-                }),
-            );
-            fixture.detectChanges();
-            expect(component.currentNumber()).toBe(2);
             expect(component.timers()[0]?.status).toBe('running');
-            back.mockRestore();
+            expect(area.querySelector('.timer-item .timer-remaining')?.textContent).toBe('00:28');
         });
 
         it('pauzuje i wznawia od zapisanego pozostałego czasu', () => {
@@ -1890,6 +1959,8 @@ describe('CookingModePageComponent', () => {
             addTimer(component, 'Sos', '1');
             component.goNext();
             fixture.detectChanges();
+            const area: HTMLElement = fixture.nativeElement.querySelector('.cooking-scroll');
+            area.scrollTop = 360;
             const reset = fixture.nativeElement.querySelector('button[aria-label="Zacznij od nowa"]');
             reset.click();
             fixture.detectChanges();
@@ -1911,6 +1982,7 @@ describe('CookingModePageComponent', () => {
             expect(navigateByUrl).not.toHaveBeenCalled();
             expect(component.currentNumber()).toBe(2);
             expect(component.timers()[0].status).toBe('finished');
+            expect(area.scrollTop).toBe(360);
 
             reset.click();
             fixture.detectChanges();
@@ -1925,6 +1997,7 @@ describe('CookingModePageComponent', () => {
             expect(navigateByUrl).not.toHaveBeenCalled();
             expect(component.currentNumber()).toBe(1);
             expect(component.timers()).toHaveLength(0);
+            expect(area.scrollTop).toBe(0);
             expect(progress.state(8)).toMatchObject({ item: 2, timers: [{ name: 'Ryż' }] });
             expect(history.state.cookingIndex).toBe(0);
             reset.click();
@@ -2126,15 +2199,18 @@ describe('CookingModePageComponent', () => {
             expect(getRecipeById).toHaveBeenCalledTimes(3);
         });
 
-        it('odświeża krok, timer i reset z innej instancji przez storage bez nowego GET', () => {
+        it('odświeża krok, timer i reset przez storage bez przewijania i nowego GET', () => {
             const getRecipeById = vi.fn(() => of(dto));
             const { fixture, component } = setupCooking({ getRecipeById });
+            const area: HTMLElement = fixture.nativeElement.querySelector('.cooking-scroll');
+            area.scrollTop = 180;
             const other = TestBed.runInInjectionContext(() => new CookingProgressService());
             const sync = () => {
                 window.dispatchEvent(new StorageEvent('storage', {
                     key: COOKING_PROGRESS_KEY, newValue: localStorage.getItem(COOKING_PROGRESS_KEY),
                 }));
                 fixture.detectChanges();
+                expect(area.scrollTop).toBe(180);
             };
             other.setItem(7, 2);
             other.addTimer(7, 'Sos', 20000);
