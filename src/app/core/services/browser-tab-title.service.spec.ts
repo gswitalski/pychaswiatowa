@@ -60,4 +60,20 @@ describe('BrowserTabTitleService', () => {
 
         expect(setTitle).toHaveBeenLastCalledWith(BRAND_TITLE);
     });
+
+    it('zachowuje nazwę przepisu przy przejściu ze szczegółu na cooking i resetuje poza przepisem', () => {
+        const { events, setTitle, service } = setup();
+
+        events.next(new NavigationEnd(1, '/recipes/1-zurek', '/recipes/1-zurek'));
+        service.setRecipeTitle('Żurek');
+        events.next(new NavigationEnd(2, '/recipes/1-zurek/cooking', '/recipes/1-zurek/cooking'));
+        expect(setTitle).toHaveBeenLastCalledWith('Żurek');
+
+        events.next(new NavigationEnd(3, '/recipes/1-zurek', '/recipes/1-zurek'));
+        expect(setTitle).toHaveBeenLastCalledWith('Żurek');
+
+        events.next(new NavigationEnd(4, '/recipes/1-zurek/cooking', '/recipes/1-zurek/cooking'));
+        events.next(new NavigationEnd(5, '/recipes', '/recipes'));
+        expect(setTitle).toHaveBeenLastCalledWith(BRAND_TITLE);
+    });
 });
