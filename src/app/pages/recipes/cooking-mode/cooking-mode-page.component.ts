@@ -23,6 +23,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ExploreRecipesService } from '../../../core/services/explore-recipes.service';
+import { BrowserTabTitleService } from '../../../core/services/browser-tab-title.service';
 import { CookingProgressService, CookingTimer, CookingTimerStatus, TIMER_LIMIT } from '../../../core/services/cooking-progress.service';
 import { RecipesService } from '../services/recipes.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
@@ -107,6 +108,7 @@ export class CookingModePageComponent implements OnInit {
     private readonly exploreRecipesService = inject(ExploreRecipesService);
     private readonly supabase = inject(SupabaseService);
     private readonly slugService = inject(SlugService);
+    private readonly browserTabTitleService = inject(BrowserTabTitleService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly dialog = inject(MatDialog);
     private readonly progress = inject(CookingProgressService);
@@ -281,6 +283,7 @@ export class CookingModePageComponent implements OnInit {
                 const effectiveVariant = recipe.variant_resolution ? undefined : this.variant;
                 this.variant = effectiveVariant;
                 this.recipePath = `${isExplore ? '/explore/recipes' : '/recipes'}/${resolvedId}-${expectedSlug}`;
+                this.browserTabTitleService.setRecipeTitle(recipe.name);
                 if (slug !== expectedSlug || resolvedId !== id) {
                     void this.router.navigateByUrl(`${this.recipePath}/cooking${this.toQuery(
                         effectiveVariant ? { variant: effectiveVariant } : {},
@@ -613,6 +616,7 @@ export class CookingModePageComponent implements OnInit {
         this.releaseWakeLock();
         this.isLoading.set(false);
         this.error.set(error);
+        this.browserTabTitleService.setBrandTitle();
     }
 
     private toDetailError(error: ApiError): ApiError {

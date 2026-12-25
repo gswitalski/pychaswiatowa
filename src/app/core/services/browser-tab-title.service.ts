@@ -29,18 +29,31 @@ export class BrowserTabTitleService {
 
     private handleNavigation(url: string): void {
         const path = url.split('?')[0].split('#')[0];
-        const isRecipeDetail = this.isCanonicalRecipeDetail(path);
+        const recipePath = this.toRecipeTitlePath(path);
 
-        if (!isRecipeDetail) {
+        if (!recipePath) {
             this.lastRecipePath = null;
             this.setBrandTitle();
             return;
         }
 
-        if (this.lastRecipePath !== path) {
+        if (this.lastRecipePath !== recipePath) {
             this.setBrandTitle();
         }
-        this.lastRecipePath = path;
+        this.lastRecipePath = recipePath;
+    }
+
+    private toRecipeTitlePath(path: string): string | null {
+        const cookingMatch = path.match(
+            /^(\/(?:recipes|explore\/recipes)\/\d+(?:-[^/]+)?)\/cooking$/,
+        );
+        if (cookingMatch) {
+            return cookingMatch[1];
+        }
+        if (this.isCanonicalRecipeDetail(path)) {
+            return path;
+        }
+        return null;
     }
 
     private isCanonicalRecipeDetail(path: string): boolean {

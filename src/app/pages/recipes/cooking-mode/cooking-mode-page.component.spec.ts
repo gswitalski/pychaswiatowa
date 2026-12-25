@@ -11,6 +11,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CookingModePageComponent } from './cooking-mode-page.component';
+import { BrowserTabTitleService } from '../../../core/services/browser-tab-title.service';
 import { COOKING_PROGRESS_KEY, CookingProgressService } from '../../../core/services/cooking-progress.service';
 import { RecipesService } from '../services/recipes.service';
 import { ExploreRecipesService } from '../../../core/services/explore-recipes.service';
@@ -228,6 +229,7 @@ function cookingProviders(options: {
             useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session } }) } },
         },
         { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+        { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
     ];
 }
 
@@ -345,6 +347,7 @@ describe('CookingModePageComponent', () => {
                 { provide: ExploreRecipesService, useValue: { getExploreRecipeById: vi.fn() } },
                 { provide: SupabaseService, useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) } } },
                 { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
             ],
         });
 
@@ -385,6 +388,7 @@ describe('CookingModePageComponent', () => {
                 { provide: ExploreRecipesService, useValue: { getExploreRecipeById } },
                 { provide: SupabaseService, useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) } } },
                 { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
             ],
         });
         const fixture = TestBed.createComponent(CookingModePageComponent);
@@ -418,6 +422,7 @@ describe('CookingModePageComponent', () => {
                 { provide: ExploreRecipesService, useValue: { getExploreRecipeById: vi.fn(() => request.asObservable()) } },
                 { provide: SupabaseService, useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) } } },
                 { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
             ],
         });
         const fixture = TestBed.createComponent(CookingModePageComponent);
@@ -453,6 +458,7 @@ describe('CookingModePageComponent', () => {
                 { provide: ExploreRecipesService, useValue: { getExploreRecipeById: vi.fn(() => request.asObservable()) } },
                 { provide: SupabaseService, useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) } } },
                 { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
             ],
         });
         const fixture = TestBed.createComponent(CookingModePageComponent);
@@ -483,6 +489,7 @@ describe('CookingModePageComponent', () => {
                 { provide: ExploreRecipesService, useValue: { getExploreRecipeById: vi.fn(() => request.asObservable()) } },
                 { provide: SupabaseService, useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) } } },
                 { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
             ],
         });
         const fixture = TestBed.createComponent(CookingModePageComponent);
@@ -514,6 +521,7 @@ describe('CookingModePageComponent', () => {
                 { provide: ExploreRecipesService, useValue: { getExploreRecipeById: vi.fn(() => of(dto)) } },
                 { provide: SupabaseService, useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) } } },
                 { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
             ],
         });
         const fixture = TestBed.createComponent(CookingModePageComponent);
@@ -546,6 +554,7 @@ describe('CookingModePageComponent', () => {
                 { provide: ExploreRecipesService, useValue: { getExploreRecipeById: vi.fn() } },
                 { provide: SupabaseService, useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) } } },
                 { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
             ],
         });
         const fixture = TestBed.createComponent(CookingModePageComponent);
@@ -590,6 +599,7 @@ describe('CookingModePageComponent', () => {
                 { provide: ExploreRecipesService, useValue: { getExploreRecipeById: vi.fn() } },
                 { provide: SupabaseService, useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) } } },
                 { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
             ],
         });
         const fixture = TestBed.createComponent(CookingModePageComponent);
@@ -647,6 +657,7 @@ describe('CookingModePageComponent', () => {
                 { provide: ExploreRecipesService, useValue: { getExploreRecipeById: vi.fn() } },
                 { provide: SupabaseService, useValue: { auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) } } },
                 { provide: SlugService, useValue: { slugify: () => 'zupa' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
             ],
         });
         const fixture = TestBed.createComponent(CookingModePageComponent);
