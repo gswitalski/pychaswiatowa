@@ -1,0 +1,141 @@
+:host {
+    display: contents;
+}
+
+.timer-setup {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    padding:
+        max(1.25rem, env(safe-area-inset-top))
+        max(1.25rem, env(safe-area-inset-right))
+        max(1.25rem, env(safe-area-inset-bottom))
+        max(1.25rem, env(safe-area-inset-left));
+    background: var(--mat-sys-background);
+    color: var(--mat-sys-on-background);
+}
+
+.timer-setup-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+.timer-setup-close {
+    position: absolute;
+    top: max(0.5rem, env(safe-area-inset-top));
+    right: max(0.5rem, env(safe-area-inset-right));
+}
+
+.timer-setup-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    min-height: 0;
+}
+
+.timer-setup-time {
+    margin: 0;
+    padding: 0 0 0.35rem;
+    border: 0;
+    border-bottom: 2px solid var(--mat-sys-outline-variant);
+    background: transparent;
+    color: var(--mat-sys-on-background);
+    font: inherit;
+    font-size: clamp(3.5rem, 12vw, 5.5rem);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.timer-setup-time:focus-visible,
+.timer-setup-fields input:focus-visible,
+.timer-setup-play:focus-visible,
+.timer-setup-close:focus-visible,
+.timer-setup-actions button:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 3px;
+}
+
+.timer-setup-fields {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    font-size: clamp(2rem, 8vw, 3.5rem);
+    font-variant-numeric: tabular-nums;
+}
+
+.timer-setup-fields label {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    color: var(--mat-sys-on-surface-variant);
+}
+
+.timer-setup-fields input {
+    width: 6.5rem;
+    padding: 0.25rem 0.4rem;
+    border: 0;
+    border-bottom: 2px solid var(--mat-sys-outline-variant);
+    background: transparent;
+    color: var(--mat-sys-on-background);
+    font: inherit;
+    font-size: inherit;
+    text-align: center;
+}
+
+.timer-setup-increments {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+.timer-setup-increments button {
+    min-width: 4.75rem;
+    min-height: 2.75rem;
+    border-radius: 999px;
+}
+
+.timer-setup-error {
+    margin: 0;
+    color: var(--mat-sys-error);
+}
+
+.timer-setup-play {
+    width: 100%;
+    min-height: 3.5rem;
+    border-radius: 999px;
+}
+
+.timer-setup-play mat-icon {
+    font-size: 2rem;
+    width: 2rem;
+    height: 2rem;
+}
+
+.timer-setup-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.5rem;
+}
+
+.timer-setup-actions button {
+    width: 3.5rem;
+    height: 3.5rem;
+}
+
+.timer-setup-actions mat-icon {
+    font-size: 2rem;
+    width: 2rem;
+    height: 2rem;
+}

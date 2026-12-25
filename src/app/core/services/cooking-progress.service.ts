@@ -14,6 +14,7 @@ export interface CookingTimer {
     id: string;
     name: string;
     remainingMs: number;
+    durationMs: number;
     status: CookingTimerStatus;
     startedAt: number | null;
     finishedSignalPlayed: boolean;
@@ -33,6 +34,10 @@ function positiveInteger(value: unknown): value is number {
     return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
+function validDurationMs(value: unknown): boolean {
+    return value === undefined || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+}
+
 function validTimer(value: unknown): value is CookingTimer {
     if (!value || typeof value !== 'object') return false;
     const timer = value as Partial<CookingTimer>;
@@ -40,7 +45,8 @@ function validTimer(value: unknown): value is CookingTimer {
         typeof timer.id !== 'string' || !timer.id.trim() ||
         typeof timer.name !== 'string' || !timer.name.trim() ||
         typeof timer.finishedSignalPlayed !== 'boolean' ||
-        typeof timer.soundFailed !== 'boolean' || typeof timer.vibrationFailed !== 'boolean'
+        typeof timer.soundFailed !== 'boolean' || typeof timer.vibrationFailed !== 'boolean' ||
+        !validDurationMs(timer.durationMs)
     ) return false;
 
     if (timer.status === 'finished') return timer.remainingMs === 0 && timer.startedAt === null;
@@ -48,6 +54,13 @@ function validTimer(value: unknown): value is CookingTimer {
     if (timer.status === 'paused') return timer.startedAt === null;
     return timer.status === 'running' && typeof timer.startedAt === 'number' &&
         Number.isSafeInteger(timer.startedAt) && timer.startedAt >= 0;
+}
+
+function withDurationMs(timer: CookingTimer): CookingTimer {
+    if (typeof timer.durationMs === 'number' && Number.isSafeInteger(timer.durationMs) && timer.durationMs >= 0) {
+        return timer;
+    }
+    return { ...timer, durationMs: timer.remainingMs };
 }
 
 function parseProgress(raw: string | null): ProgressMap {
@@ -62,7 +75,7 @@ function parseProgress(raw: string | null): ProgressMap {
             const { item, timers } = entry as Partial<CookingProgress>;
             if (!positiveInteger(item) || !Array.isArray(timers) || timers.length > TIMER_LIMIT) continue;
             if (!timers.every(validTimer) || new Set(timers.map(timer => timer.id)).size !== timers.length) continue;
-            result[id] = { item, timers };
+            result[id] = { item, timers: timers.map(withDurationMs) };
         }
     } catch {
         return {};
@@ -139,6 +152,7 @@ export class CookingProgressService {
             name: name.trim() || `Krok ${state.item}`,
             status: 'running',
             remainingMs: durationMs,
+            durationMs,
             startedAt: now,
             finishedSignalPlayed: false,
             soundFailed: false,
@@ -166,6 +180,37 @@ export class CookingProgressService {
     removeTimer(recipeId: number, id: string): void {
         const state = this.state(recipeId);
         this.save(recipeId, { ...state, timers: state.timers.filter(timer => timer.id !== id) });
+    }
+
+    resetTimerDuration(recipeId: number, id: string): void {
+        this.updateTimer(recipeId, id, timer => {
+            if (timer.status !== 'paused') return timer;
+            const durationMs = positiveInteger(timer.durationMs) ? timer.durationMs : timer.remainingMs;
+            if (!positiveInteger(durationMs)) return timer;
+            return { ...timer, remainingMs: durationMs, durationMs, status: 'paused', startedAt: null };
+        });
+    }
+
+    setTimerRemaining(recipeId: number, id: string, remainingMs: number): boolean {
+        if (!positiveInteger(remainingMs)) return false;
+        this.tick();
+        const state = this.state(recipeId);
+        const previous = state.timers.find(timer => timer.id === id);
+        if (!previous) return false;
+        this.unlockTimerAudio();
+        const now = Date.now();
+        this.clock.set(now);
+        this.updateTimer(recipeId, id, timer => ({
+            ...timer,
+            remainingMs,
+            durationMs: remainingMs,
+            status: 'running',
+            startedAt: now,
+            finishedSignalPlayed: false,
+            soundFailed: false,
+            vibrationFailed: false,
+        }));
+        return true;
     }
 
     private updateTimer(recipeId: number, id: string, change: (timer: CookingTimer) => CookingTimer): void {
