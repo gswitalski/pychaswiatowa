@@ -1728,7 +1728,7 @@ describe('CookingModePageComponent', () => {
                 const card = cards()[0];
                 expect(card.textContent).toContain('10:00');
                 expect(card.querySelector('input')).toBeNull();
-                expect(card.querySelector('button')?.getAttribute('aria-label')).toBe('Ustaw timer: 10 minut');
+                expect(card.querySelector('button')?.getAttribute('aria-label')).toBe('Ustaw timer: Krok 1');
                 expect(component.timers()).toEqual([]);
                 expect(intervalSpy).not.toHaveBeenCalled();
                 start();
@@ -1809,6 +1809,37 @@ describe('CookingModePageComponent', () => {
                 expect(component.timers()[0]?.name).toBe('Krok 1');
                 expect(fixture.nativeElement.querySelector('.timer-chip-name')?.textContent?.trim()).toBe('Krok 1');
                 expect(fixture.nativeElement.querySelector('[name="timerName"]')).toBeNull();
+            });
+
+            it('pokazuje na karcie propozycji nazwę Krok N zamiast fragmentu czasu', () => {
+                const { fixture, component, cards, start } = setupSuggestions([
+                    'Gotuj 10 minut.',
+                    'Gotuj 10 minut, potem 5 minut.',
+                ]);
+                const firstCard = cards()[0];
+                expect(firstCard.querySelector('.timer-name')?.textContent).toContain('Krok 1');
+                expect(firstCard.querySelector('.timer-name')?.textContent).toContain('10:00');
+                expect(firstCard.textContent).not.toContain('10 minut');
+                expect(firstCard.querySelector('button')?.getAttribute('aria-label')).toBe('Ustaw timer: Krok 1');
+                start();
+                playOverlay(fixture, component);
+                expect(fixture.nativeElement.querySelector('.timer-chip-name')?.textContent?.trim()).toBe('Krok 1');
+                component.goNext();
+                fixture.detectChanges();
+                expect(cards()).toHaveLength(2);
+                const names = [...cards()].map((card) => card.querySelector('.timer-name')?.textContent ?? '');
+                expect(names[0]).toContain('Krok 2');
+                expect(names[0]).toContain('10:00');
+                expect(names[1]).toContain('Krok 2');
+                expect(names[1]).toContain('05:00');
+                expect(names.join(' ')).not.toContain('10 minut');
+                expect(names.join(' ')).not.toContain('5 minut');
+                expect(cards()[0].querySelector('button')?.getAttribute('aria-label')).toBe(
+                    'Ustaw timer: Krok 2, 10:00',
+                );
+                expect(cards()[1].querySelector('button')?.getAttribute('aria-label')).toBe(
+                    'Ustaw timer: Krok 2, 05:00',
+                );
             });
         });
 

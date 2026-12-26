@@ -187,12 +187,12 @@
                         @for (card of timerSuggestions(); track card.id) {
                             <li class="suggestion">
                                 <p class="timer-name" [id]="card.id">
-                                    {{ card.fragment }} · <strong class="timer-remaining">{{ card.timeLabel }}</strong>
+                                    Krok {{ currentNumber() }} · <strong class="timer-remaining">{{ card.timeLabel }}</strong>
                                 </p>
                                 <button
                                     mat-flat-button
                                     type="button"
-                                    [attr.aria-label]="'Ustaw timer: ' + card.fragment"
+                                    [attr.aria-label]="suggestedTimerAriaLabel(card)"
                                     [attr.aria-describedby]="timerLimitReached() ? 'timer-limit-message' : null"
                                     (click)="openSuggestedTimer(card)"
                                 >
