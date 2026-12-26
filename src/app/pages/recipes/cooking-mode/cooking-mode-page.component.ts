@@ -458,6 +458,14 @@ export class CookingModePageComponent implements OnInit {
         });
     }
 
+    suggestedTimerAriaLabel(card: TimerSuggestion): string {
+        const stepName = `Krok ${this.currentNumber()}`;
+        if (this.timerSuggestions().length <= 1) {
+            return `Ustaw timer: ${stepName}`;
+        }
+        return `Ustaw timer: ${stepName}, ${card.timeLabel}`;
+    }
+
     openSuggestedTimer(card: TimerSuggestion): void {
         this.retryWakeLockAfterInteraction();
         if (this.timerOverlay() || this.timerLimitReached()) return;
