@@ -36,6 +36,12 @@ const MAX_TOKENS = 4000;
 const TEMPERATURE = 0.3;
 const API_TIMEOUT_MS = 60_000;
 
+const UNICODE_FRACTION_VALUES: Record<string, number> = {
+    '½': 0.5,
+    '¼': 0.25,
+    '¾': 0.75,
+};
+
 // #endregion
 
 // #region --- Types ---
@@ -215,13 +221,40 @@ async function callOpenAI(
 
 // #endregion
 
+// #region --- Fraction expansion ---
+
+/**
+ * Replaces Unicode fractions ½/¼/¾ and mixed numbers (1½, 1 ½) with decimal
+ * amounts using a dot. Applied only to the model input; stored recipe text
+ * keeps Unicode.
+ */
+export function expandUnicodeFractionsInIngredientText(text: string): string {
+    if (!text) {
+        return text;
+    }
+
+    const withMixedNumbers = text.replace(
+        /(\d+)\s*([½¼¾])/g,
+        (_match, whole: string, fraction: string) => {
+            const fractionValue = UNICODE_FRACTION_VALUES[fraction];
+            return String(Number(whole) + fractionValue);
+        },
+    );
+
+    return withMixedNumbers.replace(/[½¼¾]/g, (fraction) => {
+        return String(UNICODE_FRACTION_VALUES[fraction]);
+    });
+}
+
+// #endregion
+
 // #region --- Prompts ---
 
 /**
  * System prompt for ingredient normalization.
  * Instructs LLM to normalize ingredient list to structured format for shopping lists.
  */
-function getNormalizedIngredientsSystemPrompt(
+export function getNormalizedIngredientsSystemPrompt(
     allowedUnits: string[],
     language: string,
 ): string {
@@ -248,6 +281,8 @@ KRYTYCZNE ZASADY NORMALIZACJI:
 
 2. ILOŚĆ (amount):
    - Konwertuj na liczby dziesiętne gdzie możliwe
+   - Znaki ½, ¼, ¾ oraz liczby mieszane 1½ / 1¼ / 1¾ (także ze spacją 1 ½) zamieniaj na ilość dziesiętną (0.5, 0.25, 0.75, 1.5…)
+   - Jednostka łyżeczka / łyżka zostaje; nie zamieniaj ich na ml
    - Konwersje masy: kg → g (1 kg = 1000 g, 5 dag = 50 g)
    - Konwersje objętości: l → ml (1 l = 1000 ml, 1 dl = 100 ml)
    - Jeśli ilość jest niejednoznaczna lub do smaku: amount = null
@@ -271,6 +306,18 @@ Wyjście: { "amount": 1000, "unit": "g", "name": "mąka" }
 
 Wejście: "2 łyżki cukru"
 Wyjście: { "amount": 2, "unit": "łyżka", "name": "cukier" }
+
+Wejście: "½ łyżeczki soli"
+Wyjście: { "amount": 0.5, "unit": "łyżeczka", "name": "sól" }
+
+Wejście: "¼ łyżeczki pieprzu"
+Wyjście: { "amount": 0.25, "unit": "łyżeczka", "name": "pieprz" }
+
+Wejście: "¾ łyżki octu"
+Wyjście: { "amount": 0.75, "unit": "łyżka", "name": "ocet" }
+
+Wejście: "1½ łyżki oleju"
+Wyjście: { "amount": 1.5, "unit": "łyżka", "name": "olej" }
 
 Wejście: "do smaku sól"
 Wyjście: { "amount": null, "unit": null, "name": "sól" }
@@ -345,9 +392,10 @@ export async function generateNormalizedIngredients(
         language,
     });
 
-    // Build ingredients text (only items, no headers)
+    // Build ingredients text (only items, no headers).
+    // Expand Unicode fractions for the model; stored recipe text stays unchanged.
     const ingredientsText = ingredientItems
-        .map(item => item.content)
+        .map(item => expandUnicodeFractionsInIngredientText(item.content))
         .join('\n');
 
     if (!ingredientsText.trim()) {
