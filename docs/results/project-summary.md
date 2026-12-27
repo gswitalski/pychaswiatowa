@@ -100,3 +100,4 @@ powtórzyć `revoke`.
 | PS-179 | Ikona ukrywania składników w trybie gotowania | zakończone | pusty stan pokryty Vitest (brak takiego seeda); premium nieklikane osobno |
 | PS-180 | Przyklejone przyciski Wstecz i Dalej w trybie gotowania | zakończone | klawiatura telefonu nie sprawdzona w automatycznej przeglądarce; premium i admin nieklikane osobno |
 | PS-181 | Poprawa wyglądu timera w trybie gotowania | zakończone | dźwięk, wibracja i zgaszony ekran nie sprawdzone w automatycznej przeglądarce; premium i admin nieklikane osobno |
+| PS-184 | Zachowanie łyżeczek i łyżek w szkicu AI z ułamkami Unicode | zakończone | zdjęcia, URL, wariant i wyszukiwanie admina nieklikane osobno; worker normalizacji lokalnie został PENDING |

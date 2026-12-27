@@ -141,6 +141,36 @@ Deno.test('getVariantInstructionSystemPrompt: stosuje zasady składników, jedno
     }
 });
 
+const SPOON_UNIT_PROMPT_FRAGMENTS = [
+    'Nie zamieniaj łyżeczki na 5 ml',
+    'pół łyżeczki na 2,5 ml',
+    '¼ łyżeczki na 1,25 ml',
+    'łyżki na 15 ml',
+    'Nie scalaj 3 łyżeczek w 1 łyżkę',
+    '½',
+    '¼',
+    '¾',
+    '1½ łyżeczki',
+    '1¾ łyżki',
+    'tsp/teaspoon',
+    'tbsp/tablespoon',
+    'Nie zamieniaj 5 ml na 1 łyżeczkę',
+    'ingredients_raw, steps_raw i tips_raw',
+] as const;
+
+Deno.test('getSystemPrompt i getVariantInstructionSystemPrompt: zachowują łyżeczki, łyżki i ułamki Unicode (PS-184)', () => {
+    const systemPrompt = getSystemPrompt('pl');
+    const variantPrompt = getVariantInstructionSystemPrompt('pl');
+
+    for (const fragment of SPOON_UNIT_PROMPT_FRAGMENTS) {
+        assertEquals(systemPrompt.includes(fragment), true);
+        assertEquals(variantPrompt.includes(fragment), true);
+    }
+
+    assertEquals(systemPrompt.includes('Objętości podawaj w mililitrach gdzie możliwe'), false);
+    assertEquals(variantPrompt.includes('Objętości podawaj w mililitrach gdzie możliwe'), false);
+});
+
 Deno.test({
     name: 'generateRecipeDraft: wariant wymaga flag i dziedziczy brakujące ze źródła',
     permissions: { env: true },

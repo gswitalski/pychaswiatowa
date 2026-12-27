@@ -75,7 +75,14 @@ function getIngredientAndStepRulesPrompt(): string {
    - Każdy składnik w osobnej linii (separator: \n)
    - Sekcje/nagłówki poprzedź znakiem # (np. "# Ciasto", "# Krem")
    - Przelicz wszystkie wagi na gramy: 1 kg → 1000 g, 5 dag → 50 g
-   - Objętości podawaj w mililitrach gdzie możliwe
+   - Gdy źródło podaje łyżeczkę albo łyżkę (także tsp/teaspoon albo tbsp/tablespoon), ZACHOWAJ tę jednostkę po polsku. Nie zamieniaj łyżeczki na 5 ml, pół łyżeczki na 2,5 ml, ¼ łyżeczki na 1,25 ml ani łyżki na 15 ml. Nie scalaj 3 łyżeczek w 1 łyżkę.
+   - Ułamki ½, ¼ i ¾ przy łyżeczce i łyżce zapisuj znakiem Unicode, także gdy źródło miało „pół”, „1/2” albo „0,5”. W szkicu nie używaj „1/2 łyżeczki” ani „pół łyżeczki”.
+   - Liczba mieszana bez spacji: „1½ łyżeczki”, „1¾ łyżki”.
+   - Inne ułamki (np. 1/3) zostaw zapisem dziesiętnym z przecinkiem albo zwykłym „1/3”. Ilość spoza ½/¼/¾, np. „0,3 łyżeczki”.
+   - Między ilością a jednostką zostaw spację. Odmieniaj naturalnie: „1 łyżeczka”, „½ łyżeczki”, „2 łyżeczki”, „5 łyżeczek” (tak samo przy łyżce).
+   - Ta sama zasada w ingredients_raw, steps_raw i tips_raw. Nie mieszaj łyżeczki w składnikach z 5 ml w kroku dla tej samej ilości ze źródła.
+   - Gdy źródło podało ml albo większą miarę (szklanka, filiżanka, litr), mililitry mogą zostać. Nie zamieniaj 5 ml na 1 łyżeczkę.
+   - Pozostałe objętości, których źródło nie podało łyżeczką ani łyżką, nadal podawaj w mililitrach gdzie możliwe.
    - Oddzielaj jednostki od liczb spacją: "500 g", "200 ml"
    - zawsze podawaj najpierw ilosc a potem nazwę składnika np "100 g mąki typ 450"
    - Przeanalizuj kroki wykonania i posortuj składniki w kolejności ich użycia
