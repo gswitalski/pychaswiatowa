@@ -15,6 +15,10 @@ import { MatDialog } from '@angular/material/dialog';
 
 import { ExploreRecipesService } from '../../../core/services/explore-recipes.service';
 import { RecipesService } from '../../recipes/services/recipes.service';
+import { AiRecipeDraftService } from '../../recipes/services/ai-recipe-draft.service';
+import { RecipeDraftStateService } from '../../recipes/services/recipe-draft-state.service';
+import { AiCreditsService } from '../../../core/services/ai-credits.service';
+import { AiCreditsExhaustedApiError } from '../../../core/models/ai-credits.model';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { AddToCookbookDialogComponent } from '../../../shared/components/add-to-cookbook-dialog/add-to-cookbook-dialog.component';
@@ -43,6 +47,10 @@ import {
     RecipeDetailHeaderMode,
     RecipeDetailViewComponent,
 } from '../../../shared/components/recipe-detail-view/recipe-detail-view.component';
+import {
+    AiCreditsExhaustedDialogComponent,
+    AiCreditsExhaustedDialogData,
+} from '../../../shared/components/ai-credits-exhausted-dialog/ai-credits-exhausted-dialog.component';
 
 /**
  * Stan komponentu szczegółów przepisu explore
@@ -77,6 +85,9 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
     private readonly router = inject(Router);
     private readonly exploreRecipesService = inject(ExploreRecipesService);
     private readonly recipesService = inject(RecipesService);
+    private readonly aiRecipeDraftService = inject(AiRecipeDraftService);
+    private readonly draftStateService = inject(RecipeDraftStateService);
+    private readonly creditsService = inject(AiCreditsService);
     private readonly supabase = inject(SupabaseService);
     private readonly authService = inject(AuthService);
     private readonly myPlanService = inject(MyPlanService);
@@ -100,6 +111,9 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
 
     /** Czy trwa dodawanie przepisu do planu */
     readonly isAddingToPlan = signal<boolean>(false);
+
+    /** Czy trwa korekta edytorska AI */
+    readonly isCorrecting = signal<boolean>(false);
 
     readonly recipe = computed(() => this.state().recipe);
     readonly isLoading = computed(() => this.state().isLoading);
@@ -348,6 +362,74 @@ export class ExploreRecipeDetailPageComponent implements OnInit {
         if (recipe && this.isOwner()) {
             this.router.navigate(['/recipes', recipe.id, 'edit']);
         }
+    }
+
+    async onEditorialCorrect(): Promise<void> {
+        const recipe = this.recipe();
+        if (!recipe?.id || !this.isOwner() || this.isCorrecting()) {
+            return;
+        }
+
+        if (this.hasKnownEmptyDraftCredits()) {
+            this.openDraftCreditsExhaustedDialog();
+            return;
+        }
+
+        this.isCorrecting.set(true);
+        try {
+            const response = await this.aiRecipeDraftService.correctRecipe(recipe.id);
+            this.creditsService.refreshCredits();
+            this.draftStateService.setDraft(
+                response.draft,
+                response.meta,
+                null,
+                null,
+                { recipeId: recipe.id },
+            );
+            await this.router.navigate(['/recipes', recipe.id, 'edit']);
+        } catch (error) {
+            if (error instanceof AiCreditsExhaustedApiError) {
+                this.openDraftCreditsExhaustedDialog(error);
+                this.creditsService.refreshCredits();
+                return;
+            }
+            this.snackBar.open(
+                error instanceof Error
+                    ? error.message
+                    : 'Nie udało się wykonać korekty edytorskiej. Spróbuj ponownie.',
+                'OK',
+                { duration: 5000 },
+            );
+        } finally {
+            this.isCorrecting.set(false);
+        }
+    }
+
+    private hasKnownEmptyDraftCredits(): boolean {
+        const credits = this.creditsService.credits();
+        if (!credits || credits.limitType === 'unlimited') {
+            return false;
+        }
+        return credits.draft.remaining === 0;
+    }
+
+    private openDraftCreditsExhaustedDialog(error?: AiCreditsExhaustedApiError): void {
+        const credits = this.creditsService.credits();
+        const details = error?.response.details;
+        const dialogData: AiCreditsExhaustedDialogData = {
+            creditType: details?.credit_type ?? 'draft',
+            limitType:
+                (details?.limit_type ?? credits?.limitType) === 'monthly' ? 'monthly' : 'lifetime',
+            nextResetAt: details?.next_reset_at
+                ? new Date(details.next_reset_at)
+                : (credits?.nextResetAt ?? null),
+        };
+        this.dialog.open(AiCreditsExhaustedDialogComponent, {
+            data: dialogData,
+            width: '480px',
+            maxWidth: 'calc(100vw - 32px)',
+            panelClass: 'mobile-fullscreen-dialog',
+        });
     }
 
     onDelete(): void {

@@ -1805,7 +1805,7 @@ export interface AiRecipeDraftMetaDto {
     warnings: string[];
     /** Pomijane, gdy żadne przesłane zdjęcie nie było nieczytelne. */
     image_warnings?: AiRecipeDraftImageWarningDto[];
-    /** Informacyjne podsumowanie zmian, wyłącznie dla source=variant_instruction. */
+    /** Informacyjne podsumowanie zmian dla source=variant_instruction oraz korekty edytorskiej. */
     changes_summary?: string[];
 }
 
@@ -1839,6 +1839,23 @@ export interface AiRecipeDraftResponseDto {
 export interface AiRecipeDraftUnprocessableEntityDto {
     message: string;
     reasons: string[];
+}
+
+/**
+ * Request DTO for editorial correction of a saved recipe variant.
+ * Recipe content is loaded on the server; the client may send an empty object.
+ */
+export interface AiRecipeEditorialCorrectionRequestDto {
+    language?: string;
+}
+
+/**
+ * Response DTO for successful editorial correction.
+ * Same draft shape as AI recipe draft; nothing is persisted.
+ */
+export interface AiRecipeEditorialCorrectionResponseDto {
+    draft: AiRecipeDraftDto;
+    meta: AiRecipeDraftMetaDto;
 }
 
 // #endregion

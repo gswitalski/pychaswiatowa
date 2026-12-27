@@ -19,12 +19,14 @@ import {
     deductCreditAfterSuccess,
     refundCreditAfterFailure,
 } from '../_shared/ai-credits.ts';
-import { generateRecipeDraft, generateRecipeImage, generateNormalizedIngredients } from './ai.service.ts';
+import { generateRecipeCorrection, generateRecipeDraft, generateRecipeImage, generateNormalizedIngredients } from './ai.service.ts';
 import { searchWebRecipeDraft } from './ai-web-recipe-search.ts';
 import { handleGetAiCredits } from './ai-credits.handlers.ts';
 import {
     AiNormalizedIngredientsRequestSchema,
     AiNormalizedIngredientsResponseDto,
+    AiRecipeCorrectIdSchema,
+    AiRecipeCorrectRequestSchema,
     AiRecipeDraftRequestSchema,
     AiRecipeDraftResponseDto,
     AiRecipeDraftUnprocessableEntityDto,
@@ -321,6 +323,71 @@ async function loadVariantSourceRecipe(
             isAirFryer: Boolean(recipe.is_air_fryer),
         },
     };
+}
+
+const CORRECTION_RECIPE_SELECT =
+    'id, user_id, deleted_at, name, variant_name, description, ingredients, steps, tips, category_name, tags, servings, prep_time_minutes, total_time_minutes, diet_type, cuisine, difficulty, is_termorobot, is_grill, is_air_fryer';
+
+async function loadCorrectionSourceRecipe(
+    recipeId: number,
+    userId: string,
+) {
+    const client = createServiceRoleClient();
+    const { data: recipe, error: recipeError } = await client
+        .from('recipe_details')
+        .select(CORRECTION_RECIPE_SELECT)
+        .eq('id', recipeId)
+        .eq('user_id', userId)
+        .is('deleted_at', null)
+        .maybeSingle();
+    if (recipeError) {
+        throw new ApplicationError('INTERNAL_ERROR', 'Failed to fetch source recipe');
+    }
+    if (!recipe) {
+        return { response: createNotFoundResponse('Recipe not found or you do not have access to it') };
+    }
+
+    const tags = Array.isArray(recipe.tags)
+        ? (recipe.tags as unknown[])
+            .filter((tag): tag is Record<string, unknown> => typeof tag === 'object' && tag !== null)
+            .map((tag) => String(tag.name ?? '').trim())
+            .filter(Boolean)
+        : [];
+
+    return {
+        recipe: {
+            name: recipe.name ?? '',
+            variantName: recipe.variant_name ?? null,
+            description: recipe.description ?? null,
+            ingredients: recipeContentToPrompt(recipe.ingredients),
+            steps: recipeContentToPrompt(recipe.steps),
+            tips: recipeContentToPrompt(recipe.tips),
+            categoryName: recipe.category_name ?? null,
+            tags,
+            servings: recipe.servings ?? null,
+            prepTimeMinutes: recipe.prep_time_minutes ?? null,
+            totalTimeMinutes: recipe.total_time_minutes ?? null,
+            dietType: recipe.diet_type ?? null,
+            cuisine: recipe.cuisine ?? null,
+            difficulty: recipe.difficulty ?? null,
+            isTermorobot: Boolean(recipe.is_termorobot),
+            isGrill: Boolean(recipe.is_grill),
+            isAirFryer: Boolean(recipe.is_air_fryer),
+        },
+    };
+}
+
+async function parseOptionalJsonBody(req: Request): Promise<{ ok: true; body: unknown } | { ok: false }> {
+    const rawBody = await req.text();
+    if (!rawBody.trim()) {
+        return { ok: true, body: {} };
+    }
+
+    try {
+        return { ok: true, body: JSON.parse(rawBody) };
+    } catch {
+        return { ok: false };
+    }
 }
 
 // #endregion
@@ -640,6 +707,156 @@ async function handlePostAiRecipesWebSearchDraft(req: Request): Promise<Response
         const result = await searchWebRecipeDraft(user.id, parsed.data.instruction);
         return createSuccessResponse<AiAdminWebRecipeSearchResponseDto>(result);
     } catch (error) {
+        return handleError(error);
+    }
+}
+
+/**
+ * Handles POST /ai/recipes/{id}/correct request.
+ * Runs editorial correction of the current saved variant without persisting it.
+ */
+async function handlePostAiRecipesCorrect(req: Request, rawRecipeId: string): Promise<Response> {
+    const startTime = Date.now();
+
+    try {
+        logger.info('Handling POST /ai/recipes/{id}/correct request');
+
+        const { user } = await getAuthenticatedContext(req);
+        const token = extractAuthToken(req);
+        const jwtPayload = extractAndValidateAppRole(token);
+
+        const idResult = AiRecipeCorrectIdSchema.safeParse(rawRecipeId);
+        if (!idResult.success) {
+            logger.warn('Editorial correction recipe id validation failed', {
+                userId: user.id,
+                errors: idResult.error.errors,
+            });
+            return createValidationErrorResponse(idResult.error);
+        }
+
+        const parsedBody = await parseOptionalJsonBody(req);
+        if (!parsedBody.ok) {
+            logger.warn('Invalid JSON in editorial correction request body', { userId: user.id });
+            return new Response(
+                JSON.stringify({
+                    code: 'VALIDATION_ERROR',
+                    message: 'Invalid JSON in request body',
+                }),
+                {
+                    status: 400,
+                    headers: { 'Content-Type': 'application/json' },
+                },
+            );
+        }
+
+        const bodyResult = AiRecipeCorrectRequestSchema.safeParse(parsedBody.body);
+        if (!bodyResult.success) {
+            logger.warn('Editorial correction request validation failed', {
+                userId: user.id,
+                errors: bodyResult.error.errors,
+            });
+            return createValidationErrorResponse(bodyResult.error);
+        }
+
+        const recipeId = idResult.data;
+        const access = await loadCorrectionSourceRecipe(recipeId, user.id);
+        if (access.response) {
+            logger.warn('Editorial correction source recipe not found', {
+                userId: user.id,
+                recipeId,
+            });
+            return access.response;
+        }
+
+        const supabaseAdmin = createServiceRoleClient();
+        await checkAndDeductCredits({
+            supabaseAdmin,
+            userId: user.id,
+            creditType: 'draft',
+            appRole: jwtPayload.app_role,
+        });
+
+        let result: Awaited<ReturnType<typeof generateRecipeCorrection>>;
+        try {
+            result = await generateRecipeCorrection({
+                userId: user.id,
+                sourceRecipe: access.recipe,
+                language: bodyResult.data.language?.trim() || 'pl',
+            });
+        } catch (error) {
+            await refundCreditAfterFailure({
+                supabaseAdmin,
+                userId: user.id,
+                creditType: 'draft',
+                appRole: jwtPayload.app_role,
+            });
+            throw error;
+        }
+
+        if (!result.success) {
+            await refundCreditAfterFailure({
+                supabaseAdmin,
+                userId: user.id,
+                creditType: 'draft',
+                appRole: jwtPayload.app_role,
+            });
+            logger.warn('Editorial correction rejected by model or validation', {
+                userId: user.id,
+                recipeId,
+                reasons: result.reasons,
+                duration: Date.now() - startTime,
+            });
+            return createUnprocessableEntityResponse({
+                message: 'The provided content does not describe a valid single recipe',
+                reasons: result.reasons,
+            });
+        }
+
+        try {
+            const stillOwned = await loadCorrectionSourceRecipe(recipeId, user.id);
+            if (stillOwned.response) {
+                await refundCreditAfterFailure({
+                    supabaseAdmin,
+                    userId: user.id,
+                    creditType: 'draft',
+                    appRole: jwtPayload.app_role,
+                });
+                logger.warn('Editorial correction source disappeared during generation', {
+                    userId: user.id,
+                    recipeId,
+                });
+                return stillOwned.response;
+            }
+        } catch (error) {
+            await refundCreditAfterFailure({
+                supabaseAdmin,
+                userId: user.id,
+                creditType: 'draft',
+                appRole: jwtPayload.app_role,
+            });
+            throw error;
+        }
+
+        deductCreditAfterSuccess({
+            userId: user.id,
+            creditType: 'draft',
+            appRole: jwtPayload.app_role,
+        });
+
+        logger.info('Editorial correction generated successfully', {
+            userId: user.id,
+            recipeId,
+            recipeName: result.data.draft.name,
+            changesSummaryCount: result.data.meta.changes_summary?.length ?? 0,
+            duration: Date.now() - startTime,
+        });
+
+        return createSuccessResponse<AiRecipeDraftResponseDto>(result.data);
+    } catch (error) {
+        logger.error('Error in handlePostAiRecipesCorrect', {
+            error: error instanceof Error ? error.message : 'Unknown error',
+            duration: Date.now() - startTime,
+        });
         return handleError(error);
     }
 }
@@ -1200,6 +1417,7 @@ async function handlePostAiRecipesNormalizedIngredients(req: Request): Promise<R
  * Supported routes:
  * - GET /ai/credits - Return the authenticated user's AI credit balance
  * - POST /ai/recipes/draft - Generate recipe draft from text, image, or URL
+ * - POST /ai/recipes/{id}/correct - Editorial correction of a saved recipe variant
  * - POST /ai/recipes/image - Generate preview image of a recipe dish (premium)
  * - POST /ai/recipes/normalized-ingredients - Normalize ingredients for shopping lists
  */
@@ -1237,6 +1455,15 @@ export async function aiRouter(req: Request): Promise<Response> {
     if (path === '/recipes/web-search-draft' || path === '/recipes/web-search-draft/') {
         if (method === 'POST') {
             return handlePostAiRecipesWebSearchDraft(req);
+        }
+        return createMethodNotAllowedResponse(['POST']);
+    }
+
+    // Route: POST /ai/recipes/{id}/correct (before /recipes/draft)
+    const correctionMatch = path.match(/^\/recipes\/([^/]+)\/correct\/?$/);
+    if (correctionMatch) {
+        if (method === 'POST') {
+            return handlePostAiRecipesCorrect(req, correctionMatch[1]);
         }
         return createMethodNotAllowedResponse(['POST']);
     }

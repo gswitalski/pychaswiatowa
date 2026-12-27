@@ -63,6 +63,7 @@ import { MeApiService } from '../../../core/services/me-api.service';
 import { of, switchMap } from 'rxjs';
 import {
     RecipeDraftStateService,
+    RecipeEditorialCorrectionContext,
     RecipeVariantDraftContext,
     RecipeWebSearchDraftContext,
 } from '../services/recipe-draft-state.service';
@@ -635,6 +636,11 @@ export class RecipeFormPageComponent implements OnInit {
             return;
         }
 
+        if (draftData.correctionContext) {
+            this.applyEditorialCorrectionDraft(draftData.draft, draftData.meta, draftData.correctionContext);
+            return;
+        }
+
         this.variantDraftContext.set(
             draftData.variantContext
                 ? {
@@ -653,6 +659,78 @@ export class RecipeFormPageComponent implements OnInit {
         this.isPrefilledFromDraft.set(true);
     }
 
+    private applyEditorialCorrectionDraft(
+        draft: AiRecipeDraftDto,
+        meta: AiRecipeDraftMetaDto,
+        correctionContext: RecipeEditorialCorrectionContext,
+    ): void {
+        if (!this.isEditMode() || this.recipeId() !== correctionContext.recipeId) {
+            return;
+        }
+
+        this.variantDraftContext.set(null);
+        this.form.patchValue({
+            description: draft.description || '',
+        });
+
+        this.replaceFormArrayLines(this.ingredientsArray, draft.ingredients_raw);
+        this.replaceFormArrayLines(this.stepsArray, draft.steps_raw);
+        this.replaceFormArrayLines(this.tipsArray, draft.tips_raw ?? '');
+
+        if (this.form.controls.servings.value == null && draft.servings != null) {
+            this.form.controls.servings.setValue(draft.servings);
+        }
+        if (this.form.controls.prepTimeMinutes.value == null && draft.prep_time_minutes != null) {
+            this.form.controls.prepTimeMinutes.setValue(draft.prep_time_minutes);
+        }
+        if (this.form.controls.totalTimeMinutes.value == null && draft.total_time_minutes != null) {
+            this.form.controls.totalTimeMinutes.setValue(draft.total_time_minutes);
+        }
+        if (this.form.controls.dietType.value == null && draft.diet_type != null) {
+            this.form.controls.dietType.setValue(draft.diet_type);
+        }
+        if (this.form.controls.cuisine.value == null && draft.cuisine != null) {
+            this.form.controls.cuisine.setValue(draft.cuisine);
+        }
+        if (this.form.controls.difficulty.value == null && draft.difficulty != null) {
+            this.form.controls.difficulty.setValue(draft.difficulty);
+        }
+        if (this.tagsArray.length === 0 && draft.tags?.length) {
+            const uniqueTags = [...new Set(draft.tags)];
+            uniqueTags.forEach((tag) => {
+                this.tagsArray.push(this.fb.control(tag, { nonNullable: true }));
+            });
+        }
+        if (this.form.controls.categoryId.value == null && draft.category_name) {
+            const loadedCategories = this.categories();
+            if (loadedCategories && loadedCategories.length > 0) {
+                this.applyDraftCategoryMapping(draft);
+            } else {
+                this.pendingDraft = draft;
+            }
+        }
+
+        this.setDraftChangesSummary(meta, undefined, true);
+        this.isPrefilledFromDraft.set(true);
+        this.form.markAsDirty();
+    }
+
+    private replaceFormArrayLines(
+        array: FormArray<FormControl<string>>,
+        raw: string | undefined,
+    ): void {
+        array.clear();
+        if (!raw || raw.trim().length === 0) {
+            return;
+        }
+        raw.split('\n')
+            .map((line) => line.trim())
+            .filter((line) => line.length > 0)
+            .forEach((line) => {
+                array.push(this.fb.control(line, { nonNullable: true }));
+            });
+    }
+
     dismissDraftImageWarnings(): void {
         this.draftImageWarnings.set([]);
     }
@@ -664,8 +742,9 @@ export class RecipeFormPageComponent implements OnInit {
     private setDraftChangesSummary(
         meta: AiRecipeDraftMetaDto,
         source: AiRecipeDraftSource | undefined,
+        forceShow = false,
     ): void {
-        if (source !== 'variant_instruction') {
+        if (!forceShow && source !== 'variant_instruction') {
             this.draftChangesSummary.set([]);
             return;
         }

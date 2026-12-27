@@ -114,6 +114,23 @@
                     >
                         <mat-icon>edit</mat-icon>
                     </button>
+                    @if (isOwner()) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            [disabled]="isCorrecting()"
+                            matTooltip="Korekta edytorska"
+                            aria-label="Korekta edytorska"
+                            [attr.aria-busy]="isCorrecting()"
+                            (click)="onEditorialCorrect()"
+                        >
+                            @if (isCorrecting()) {
+                                <mat-spinner diameter="24"></mat-spinner>
+                            } @else {
+                                <mat-icon>spellcheck</mat-icon>
+                            }
+                        </button>
+                    }
                     <button
                         mat-icon-button
                         matTooltip="Usuń przepis"

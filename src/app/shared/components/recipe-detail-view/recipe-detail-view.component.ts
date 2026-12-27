@@ -81,6 +81,7 @@ export class RecipeDetailViewComponent {
     readonly showAuthCtaOnError = input<boolean>(false);
     readonly backLabel = input<string>('Wróć');
     readonly isAddingToPlan = input<boolean>(false);
+    readonly isCorrecting = input<boolean>(false);
     readonly variantSelected = output<number>();
     readonly dismissVariantResolution = output<void>();
     private readonly pendingVariant = signal<number | null>(null);
@@ -89,6 +90,7 @@ export class RecipeDetailViewComponent {
     readonly addToCollection = output<void>();
     readonly addToCookbook = output<void>();
     readonly edit = output<void>();
+    readonly editorialCorrect = output<void>();
     readonly delete = output<void>();
     readonly back = output<void>();
     readonly login = output<void>();
@@ -190,6 +192,13 @@ export class RecipeDetailViewComponent {
 
     onEdit(): void {
         this.edit.emit();
+    }
+
+    onEditorialCorrect(): void {
+        if (this.isCorrecting()) {
+            return;
+        }
+        this.editorialCorrect.emit();
     }
 
     onDelete(): void {
