@@ -9,6 +9,8 @@ import {
     AiRecipeDraftUnprocessableEntityDto,
     AiAdminWebRecipeSearchRequestDto,
     AiAdminWebRecipeSearchResponseDto,
+    AiRecipeEditorialCorrectionRequestDto,
+    AiRecipeEditorialCorrectionResponseDto,
 } from '../../../../../shared/contracts/types';
 import { AiCreditsExhaustedApiError } from '../../../core/models/ai-credits.model';
 import { AI_DRAFT_IMAGES_UI_MESSAGES } from '../recipe-new-assist/ai-draft-images.messages';
@@ -142,6 +144,64 @@ export class AiRecipeDraftService {
                 error instanceof Error
                     ? error.message
                     : 'Wystąpił błąd podczas generowania przepisu. Spróbuj ponownie.',
+            );
+        }
+    }
+
+    /**
+     * Editorial correction of a saved recipe variant.
+     * Calls POST /ai/recipes/{id}/correct. Does not persist the recipe.
+     */
+    async correctRecipe(
+        recipeId: number,
+        request: AiRecipeEditorialCorrectionRequestDto = { language: 'pl' },
+    ): Promise<AiRecipeEditorialCorrectionResponseDto> {
+        if (!Number.isInteger(recipeId) || recipeId <= 0) {
+            throw new Error('Nieprawidłowy identyfikator przepisu.');
+        }
+
+        const {
+            data: { session },
+        } = await this.supabase.auth.getSession();
+
+        if (!session) {
+            throw new Error('Brak sesji użytkownika. Zaloguj się ponownie.');
+        }
+
+        const functionUrl = `${environment.supabase.url}/functions/v1/ai/recipes/${recipeId}/correct`;
+
+        try {
+            const response = await fetch(functionUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${session.access_token}`,
+                    apikey: environment.supabase.anonKey,
+                },
+                body: JSON.stringify(request),
+            });
+
+            if (!response.ok) {
+                await this.handleErrorResponse(response);
+            }
+
+            return (await response.json()) as AiRecipeEditorialCorrectionResponseDto;
+        } catch (error) {
+            if (
+                error instanceof AiDraftValidationError ||
+                error instanceof AiDraftRateLimitError ||
+                error instanceof AiDraftPayloadTooLargeError ||
+                error instanceof AiDraftUrlError ||
+                error instanceof AiCreditsExhaustedApiError
+            ) {
+                throw error;
+            }
+
+            console.error('AI editorial correction failed:', error);
+            throw new Error(
+                error instanceof Error
+                    ? error.message
+                    : 'Nie udało się wykonać korekty edytorskiej. Spróbuj ponownie.',
             );
         }
     }

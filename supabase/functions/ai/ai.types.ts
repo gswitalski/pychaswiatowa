@@ -273,6 +273,20 @@ export const AiRecipeDraftLlmResponseSchema = z.object({
     unreadable_images: z.unknown().optional(),
 });
 
+/**
+ * Path id for POST /ai/recipes/{id}/correct.
+ */
+export const AiRecipeCorrectIdSchema = z.string()
+    .regex(/^[1-9]\d*$/, 'Recipe ID must be a positive integer')
+    .transform((value) => Number(value));
+
+/**
+ * Optional body for editorial correction. Recipe content never comes from the client.
+ */
+export const AiRecipeCorrectRequestSchema = z.object({
+    language: z.string().optional(),
+}).strip();
+
 export const AiAdminWebRecipeSearchRequestSchema = z.object({
     instruction: z.string()
         .max(MAX_WEB_SEARCH_INSTRUCTION_LENGTH)
@@ -339,6 +353,8 @@ export interface AiRecipeDraftUnprocessableEntityDto {
 /** Type for LLM error response (invalid recipe) */
 export type AiRecipeDraftLlmErrorResponse = z.infer<typeof AiRecipeDraftErrorResponseSchema>;
 
+export type AiRecipeCorrectRequest = z.infer<typeof AiRecipeCorrectRequestSchema>;
+
 export type AiAdminWebRecipeSearchRequest = z.infer<typeof AiAdminWebRecipeSearchRequestSchema>;
 
 export interface AiAdminWebRecipeSearchImageDto {
@@ -365,6 +381,32 @@ export interface AiAdminWebRecipeSearchResponseDto {
 /**
  * Parameters for the generateRecipeDraft service function.
  */
+export interface EditorialCorrectionSourceRecipe {
+    name: string;
+    variantName: string | null;
+    description: string | null;
+    ingredients: Array<{ type: 'header' | 'item'; content: string }>;
+    steps: Array<{ type: 'header' | 'item'; content: string }>;
+    tips: Array<{ type: 'header' | 'item'; content: string }>;
+    categoryName: string | null;
+    tags: string[];
+    servings: number | null;
+    prepTimeMinutes: number | null;
+    totalTimeMinutes: number | null;
+    dietType: string | null;
+    cuisine: string | null;
+    difficulty: string | null;
+    isTermorobot: boolean;
+    isGrill: boolean;
+    isAirFryer: boolean;
+}
+
+export interface GenerateRecipeCorrectionParams {
+    userId: string;
+    sourceRecipe: EditorialCorrectionSourceRecipe;
+    language: string;
+}
+
 export interface GenerateRecipeDraftParams {
     userId: string;
     source: 'text' | 'image' | 'url' | 'variant_instruction';

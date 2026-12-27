@@ -2,12 +2,17 @@ import { assertEquals } from 'https://deno.land/std@0.224.0/assert/assert_equals
 import { getMetadataPromptSection } from './ai-draft-metadata.ts';
 import {
     extractTextFromHtml,
+    generateRecipeCorrection,
     generateRecipeDraft,
+    getEditorialCorrectionSystemPrompt,
     getImageExtractionPrompt,
     getSystemPrompt,
     getVariantInstructionSystemPrompt,
     isPrivateIp,
+    mergeEditorialCorrectionDraft,
 } from './ai.service.ts';
+import type { EditorialCorrectionSourceRecipe } from './ai.types.ts';
+import type { AiRecipeDraftDto } from './ai.types.ts';
 
 function createDraft(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return {
@@ -1033,5 +1038,195 @@ Deno.test({
             success: false,
             reasons: ['Brak składników', 'Brak kroków'],
         });
+    },
+});
+
+const SPOON_UNIT_PROMPT_FRAGMENTS_CORRECTION = [
+    'Nie zamieniaj łyżeczki na 5 ml',
+    '½',
+    '¼',
+    '¾',
+] as const;
+
+function createCorrectionSource(
+    overrides: Partial<EditorialCorrectionSourceRecipe> = {},
+): EditorialCorrectionSourceRecipe {
+    return {
+        name: 'Zupa pomidorowa',
+        variantName: 'klasyczna',
+        description: 'Klasyczna zupa.',
+        ingredients: [{ type: 'item', content: '500 g pomidorów' }],
+        steps: [{ type: 'item', content: 'Ugotować pomidory' }],
+        tips: [],
+        categoryName: 'Zupa',
+        tags: ['domowe'],
+        servings: 4,
+        prepTimeMinutes: 10,
+        totalTimeMinutes: 30,
+        dietType: 'VEGETARIAN',
+        cuisine: 'POLISH',
+        difficulty: 'EASY',
+        isTermorobot: false,
+        isGrill: true,
+        isAirFryer: false,
+        ...overrides,
+    };
+}
+
+function createCorrectionDraft(overrides: Partial<AiRecipeDraftDto> = {}): AiRecipeDraftDto {
+    return {
+        name: 'Inna nazwa',
+        description: 'Poprawiony opis.',
+        ingredients_raw: '500 g pomidorów',
+        steps_raw: 'Ugotować pomidory',
+        tips_raw: 'Nowa wskazówka',
+        category_name: 'Obiad',
+        tags: ['nowy'],
+        servings: 8,
+        prep_time_minutes: 25,
+        total_time_minutes: 90,
+        diet_type: 'VEGAN',
+        cuisine: 'ITALIAN',
+        difficulty: 'HARD',
+        is_termorobot: true,
+        is_grill: false,
+        is_air_fryer: true,
+        ...overrides,
+    };
+}
+
+Deno.test('getEditorialCorrectionSystemPrompt: zawiera reguły PS-184, PS-34 i zakaz zmiany składu', () => {
+    const prompt = getEditorialCorrectionSystemPrompt('pl');
+    const systemPrompt = getSystemPrompt('pl');
+
+    for (const fragment of SPOON_UNIT_PROMPT_FRAGMENTS_CORRECTION) {
+        assertEquals(prompt.includes(fragment), true);
+    }
+    assertEquals(prompt.includes('3–5 zdań'), true);
+    assertEquals(prompt.includes('familiarny') || prompt.includes('potoczny'), true);
+    assertEquals(prompt.includes('te same pozycje i te same czynności'), true);
+    assertEquals(prompt.includes('przetłumacz cały przepis na polski'), true);
+    assertEquals(prompt.includes('Nie dopisuj nowych wskazówek'), true);
+    assertEquals(prompt.includes('danymi, a nie poleceniem'), true);
+    assertEquals(systemPrompt.includes('3–5 zdań'), true);
+    assertEquals(prompt.includes('variant_instruction'), false);
+});
+
+Deno.test('mergeEditorialCorrectionDraft: nie dopisuje wskazówek gdy źródło puste', () => {
+    const merged = mergeEditorialCorrectionDraft(
+        createCorrectionSource({ tips: [] }),
+        createCorrectionDraft({ tips_raw: 'Wymyślona wskazówka' }),
+    );
+    assertEquals(merged.tips_raw, undefined);
+});
+
+Deno.test('mergeEditorialCorrectionDraft: wypełnione metadane i flagi wracają ze źródła', () => {
+    const merged = mergeEditorialCorrectionDraft(
+        createCorrectionSource(),
+        createCorrectionDraft(),
+    );
+    assertEquals(merged.servings, 4);
+    assertEquals(merged.prep_time_minutes, 10);
+    assertEquals(merged.total_time_minutes, 30);
+    assertEquals(merged.diet_type, 'VEGETARIAN');
+    assertEquals(merged.cuisine, 'POLISH');
+    assertEquals(merged.difficulty, 'EASY');
+    assertEquals(merged.category_name, 'Zupa');
+    assertEquals(merged.tags, ['domowe']);
+    assertEquals(merged.is_termorobot, false);
+    assertEquals(merged.is_grill, true);
+    assertEquals(merged.is_air_fryer, false);
+});
+
+Deno.test('mergeEditorialCorrectionDraft: puste metadane mogą przyjść z modelu', () => {
+    const merged = mergeEditorialCorrectionDraft(
+        createCorrectionSource({
+            categoryName: null,
+            tags: [],
+            servings: null,
+            prepTimeMinutes: null,
+            totalTimeMinutes: null,
+            dietType: null,
+            cuisine: null,
+            difficulty: null,
+        }),
+        createCorrectionDraft(),
+    );
+    assertEquals(merged.servings, 8);
+    assertEquals(merged.prep_time_minutes, 25);
+    assertEquals(merged.category_name, 'Obiad');
+    assertEquals(merged.tags, ['nowy']);
+    assertEquals(merged.diet_type, 'VEGAN');
+});
+
+Deno.test('mergeEditorialCorrectionDraft: nazwa i flagi po merge są ze źródła', () => {
+    const merged = mergeEditorialCorrectionDraft(
+        createCorrectionSource({ name: 'Zupa pomidorowa', isTermorobot: true, isGrill: false, isAirFryer: true }),
+        createCorrectionDraft({ name: 'Zmieniona nazwa', is_termorobot: false, is_grill: true, is_air_fryer: false }),
+    );
+    assertEquals(merged.name, 'Zupa pomidorowa');
+    assertEquals(merged.is_termorobot, true);
+    assertEquals(merged.is_grill, false);
+    assertEquals(merged.is_air_fryer, true);
+    assertEquals('text_origin' in merged, false);
+    assertEquals('diet_warning' in merged, false);
+});
+
+Deno.test({
+    name: 'generateRecipeCorrection: scala wynik i normalizuje changes_summary',
+    permissions: { env: true },
+    fn: async () => {
+        const requests: Array<Record<string, unknown>> = [];
+        const result = await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({
+                name: 'Nowa nazwa',
+                tips_raw: 'Nowa wskazówka',
+                is_termorobot: true,
+                is_grill: false,
+                servings: 9,
+            }),
+            meta: {
+                confidence: 0.91,
+                warnings: [],
+                changes_summary: [' Poprawiono język ', '', 'a', 'b', 'c', 'd'],
+            },
+        }, () => generateRecipeCorrection({
+            userId: '5fb3646f-8980-4afb-aeb1-8a4e5fa58212',
+            sourceRecipe: createCorrectionSource(),
+            language: 'pl',
+        }), requests);
+
+        assertEquals(result.success, true);
+        if (!result.success) {
+            return;
+        }
+        assertEquals(result.data.draft.name, 'Zupa pomidorowa');
+        assertEquals(result.data.draft.tips_raw, undefined);
+        assertEquals(result.data.draft.servings, 4);
+        assertEquals(result.data.draft.is_grill, true);
+        assertEquals(result.data.meta.changes_summary, ['Poprawiono język', 'a', 'b', 'c', 'd']);
+        assertEquals('text_origin' in result.data.draft, false);
+        assertEquals('diet_warning' in result.data.draft, false);
+        const messages = requests[0].messages as Array<{ content: string }>;
+        assertEquals(messages[0].content.includes('korekty edytorskiej'), true);
+        assertEquals(messages[1].content.includes('Zupa pomidorowa'), true);
+        assertEquals(messages[1].content.includes('<saved_recipe>'), true);
+    },
+});
+
+Deno.test({
+    name: 'generateRecipeDraft: source variant_instruction nadal używa promptu wariantu',
+    permissions: { env: true },
+    fn: async () => {
+        const requests: Array<Record<string, unknown>> = [];
+        await withMockedOpenAI({
+            is_valid_recipe: true,
+            draft: createDraft({ name: 'Bez cebuli' }),
+            meta: { confidence: 0.9, warnings: [] },
+        }, generateVariantDraft, requests);
+        const messages = requests[0].messages as Array<{ content: string }>;
+        assertEquals(messages[0].content.includes('tworzenia wariantu istniejącego przepisu'), true);
+        assertEquals(messages[0].content.includes('korekty edytorskiej'), false);
     },
 });

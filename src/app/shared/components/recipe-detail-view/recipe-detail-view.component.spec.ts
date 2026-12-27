@@ -487,4 +487,77 @@ describe('RecipeDetailViewComponent', () => {
         expect(detailsColumn?.textContent).toContain('Składniki');
         expect(button?.hasAttribute('disabled')).toBe(true);
     });
+
+    describe('PS-185 korekta edytorska', () => {
+        async function setupOwner(options: {
+            isOwner?: boolean;
+            headerMode?: 'guest' | 'addToCollection' | 'ownerActions';
+            isCorrecting?: boolean;
+        } = {}) {
+            return render(RecipeDetailViewComponent, {
+                imports: [NoopAnimationsModule],
+                providers: [
+                    { provide: RecipeNoteService, useValue: { setNote: vi.fn() } },
+                    { provide: UnsavedChangesService, useValue: { setDirty: vi.fn(), clear: vi.fn() } },
+                    { provide: MatDialog, useValue: { open: vi.fn() } },
+                    { provide: MatSnackBar, useValue: { open: vi.fn() } },
+                ],
+                componentInputs: {
+                    recipe: recipe(),
+                    isLoading: false,
+                    error: null,
+                    isAuthenticated: true,
+                    isOwner: options.isOwner ?? true,
+                    headerMode: options.headerMode ?? 'ownerActions',
+                    pageTitle: 'Zupa',
+                    showPageHeader: true,
+                    isCorrecting: options.isCorrecting ?? false,
+                },
+            });
+        }
+
+        it('GWT 1: właściciel przy ownerActions widzi przycisk obok edycji', async () => {
+            const { container } = await setupOwner();
+            const edit = container.querySelector('[aria-label="Edytuj przepis"]');
+            const correct = container.querySelector('[aria-label="Korekta edytorska"]');
+
+            expect(edit).toBeTruthy();
+            expect(correct).toBeTruthy();
+            expect(edit?.nextElementSibling).toBe(correct);
+        });
+
+        it('GWT 1: brak przycisku gdy isOwner false', async () => {
+            const { container } = await setupOwner({ isOwner: false });
+            expect(container.querySelector('[aria-label="Korekta edytorska"]')).toBeNull();
+        });
+
+        it('GWT 1: brak przycisku przy headerMode guest', async () => {
+            const { container } = await setupOwner({ headerMode: 'guest', isOwner: true });
+            expect(container.querySelector('[aria-label="Korekta edytorska"]')).toBeNull();
+        });
+
+        it('GWT 1: explore nie-właściciel nie widzi przycisku', async () => {
+            const { container } = await setupOwner({ headerMode: 'addToCollection', isOwner: false });
+            expect(container.querySelector('[aria-label="Korekta edytorska"]')).toBeNull();
+        });
+
+        it('GWT 2: loading pokazuje spinner i blokuje przycisk', async () => {
+            const { container, fixture } = await setupOwner({ isCorrecting: true });
+            const correct = container.querySelector<HTMLButtonElement>('[aria-label="Korekta edytorska"]');
+            const emit = vi.fn();
+            fixture.componentInstance.editorialCorrect.subscribe(emit);
+
+            expect(correct?.hasAttribute('disabled')).toBe(true);
+            expect(correct?.querySelector('mat-spinner')).toBeTruthy();
+            correct?.click();
+            expect(emit).not.toHaveBeenCalled();
+        });
+
+        it('GWT 12: szczegóły nie dostają nowej etykiety z korekty', async () => {
+            const { container } = await setupOwner();
+            expect(container.textContent).not.toContain('Korekta AI');
+            expect(container.querySelector('pych-recipe-text-ai-label')).toBeTruthy();
+        });
+    });
 });
+

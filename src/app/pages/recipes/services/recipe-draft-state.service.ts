@@ -20,6 +20,11 @@ export interface RecipeVariantDraftContext {
     instruction?: string;
 }
 
+/** Kontekst korekty edytorskiej zapisanego wariantu — bez tworzenia nowego wariantu. */
+export interface RecipeEditorialCorrectionContext {
+    recipeId: number;
+}
+
 /** Time-to-live for draft in milliseconds (10 minutes) */
 const DRAFT_TTL_MS = 10 * 60 * 1000;
 
@@ -70,11 +75,13 @@ export class RecipeDraftStateService {
         meta: AiRecipeDraftMetaDto,
         variantContext: RecipeVariantDraftContext | null = null,
         webSearchContext: RecipeWebSearchDraftContext | null = null,
+        correctionContext: RecipeEditorialCorrectionContext | null = null,
     ): void {
         this._draft.set(draft);
         this._meta.set(meta);
         this._variantContext.set(variantContext);
         this._webSearchContext.set(webSearchContext);
+        this._correctionContext.set(correctionContext);
         this._createdAt.set(Date.now());
     }
 
@@ -86,6 +93,7 @@ export class RecipeDraftStateService {
         this._meta.set(null);
         this._variantContext.set(null);
         this._webSearchContext.set(null);
+        this._correctionContext.set(null);
         this._createdAt.set(null);
     }
 
@@ -100,6 +108,7 @@ export class RecipeDraftStateService {
         meta: AiRecipeDraftMetaDto;
         variantContext: RecipeVariantDraftContext | null;
         webSearchContext: RecipeWebSearchDraftContext | null;
+        correctionContext: RecipeEditorialCorrectionContext | null;
     } | null {
         if (!this.isDraftValid()) {
             this.clearDraft();
@@ -110,12 +119,13 @@ export class RecipeDraftStateService {
         const meta = this._meta();
         const variantContext = this._variantContext();
         const webSearchContext = this._webSearchContext();
+        const correctionContext = this._correctionContext();
 
         // Clear after consuming
         this.clearDraft();
 
         if (draft && meta) {
-            return { draft, meta, variantContext, webSearchContext };
+            return { draft, meta, variantContext, webSearchContext, correctionContext };
         }
 
         return null;
@@ -123,6 +133,7 @@ export class RecipeDraftStateService {
 
     private readonly _variantContext = signal<RecipeVariantDraftContext | null>(null);
     private readonly _webSearchContext = signal<RecipeWebSearchDraftContext | null>(null);
+    private readonly _correctionContext = signal<RecipeEditorialCorrectionContext | null>(null);
 
     /**
      * Check if current draft is valid (exists and not expired)

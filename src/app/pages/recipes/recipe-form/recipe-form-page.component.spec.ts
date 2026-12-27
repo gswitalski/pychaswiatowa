@@ -282,3 +282,227 @@ describe('RecipeFormPageComponent — PS-164 pochodzenie zdjęcia przy tworzeniu
         expect(uploadRecipeImage).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('RecipeFormPageComponent — PS-185 korekta edytorska', () => {
+    const recipe = {
+        id: 7,
+        user_id: 'user-1',
+        name: 'Zupa rodzinna',
+        variant_name: 'Klasyczna',
+        description: 'Stary opis',
+        image_path: 'images/zupa.webp',
+        image_origin: 'photography',
+        visibility: 'PUBLIC',
+        category_id: 3,
+        category_name: 'Zupy',
+        ingredients: [{ type: 'item', content: 'woda' }],
+        steps: [{ type: 'item', content: 'Gotuj' }],
+        tips: [{ type: 'item', content: 'Podawaj ciepło' }],
+        tags: [{ name: 'obiad' }],
+        servings: 4,
+        is_termorobot: true,
+        is_grill: false,
+        is_air_fryer: true,
+        prep_time_minutes: 15,
+        total_time_minutes: 40,
+        diet_type: 'VEGETARIAN',
+        cuisine: 'POLISH',
+        difficulty: 'EASY',
+        in_my_plan: false,
+        collection_ids: [],
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        author: { id: 'user-1', username: 'autor' },
+        active_variant_count: 2,
+    };
+
+    const correctionDraft = {
+        name: 'Nowa nazwa AI',
+        description: 'Poprawiony opis',
+        ingredients_raw: '1 l wody',
+        steps_raw: 'Gotuj 20 minut',
+        tips_raw: 'Podawaj od razu',
+        category_name: 'Desery',
+        tags: ['nowy'],
+        servings: 8,
+        prep_time_minutes: 5,
+        total_time_minutes: 10,
+        diet_type: 'VEGAN',
+        cuisine: 'ITALIAN',
+        difficulty: 'HARD',
+        is_termorobot: false,
+        is_grill: true,
+        is_air_fryer: false,
+    };
+
+    function createEditComponent(options: {
+        consumeDraft?: () => unknown;
+        hasDraft?: boolean;
+        recipeOverrides?: Record<string, unknown>;
+        categories?: { id: number; name: string }[];
+    } = {}) {
+        const updateRecipe = vi.fn().mockReturnValue(of(undefined));
+        const getRecipeById = vi.fn().mockReturnValue(of({ ...recipe, ...options.recipeOverrides }));
+        const navigate = vi.fn();
+        const consumeDraft = vi.fn(options.consumeDraft ?? (() => null));
+        const injector = Injector.create({
+            providers: [
+                { provide: FormBuilder, useValue: new FormBuilder() },
+                { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '7' })) } },
+                { provide: Router, useValue: { navigate } },
+                { provide: MatDialog, useValue: {} },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
+                {
+                    provide: CategoriesService,
+                    useValue: {
+                        categories: signal(options.categories ?? [{ id: 3, name: 'Zupy' }, { id: 9, name: 'Desery' }]),
+                        loadCategories: () => of([]),
+                    },
+                },
+                { provide: AuthService, useValue: { isAuthenticated: () => true, appRole: () => 'user' } },
+                {
+                    provide: RecipesService,
+                    useValue: {
+                        getRecipeById,
+                        updateRecipe,
+                        renameRecipeVariant: vi.fn(),
+                    },
+                },
+                { provide: MeApiService, useValue: { getMe: () => of({ features: { recipe_variants: { enabled: true } } }) } },
+                {
+                    provide: RecipeDraftStateService,
+                    useValue: {
+                        hasDraft: () => options.hasDraft ?? false,
+                        consumeDraft,
+                        clearDraft: vi.fn(),
+                    },
+                },
+                { provide: AiRecipeImageService, useValue: {} },
+                { provide: AiCreditsService, useValue: { isExhausted: () => false, refreshCredits: vi.fn() } },
+                { provide: SlugService, useValue: { slugify: (value: string) => value } },
+                { provide: ImageCompressionService, useValue: {} },
+            ],
+        });
+        const component = runInInjectionContext(injector, () => new RecipeFormPageComponent());
+        component.ngOnInit();
+        return { component, updateRecipe, navigate, consumeDraft, getRecipeById };
+    }
+
+    it('GWT 5 i 3–4: nakłada treść AI, zachowuje pola poza AI i wypełnione metadane', () => {
+        const { component } = createEditComponent({
+            hasDraft: true,
+            consumeDraft: () => ({
+                draft: correctionDraft,
+                meta: { confidence: 1, warnings: [], changes_summary: ['Poprawiono opis', 'Poprawiono składniki'] },
+                variantContext: null,
+                webSearchContext: null,
+                correctionContext: { recipeId: 7 },
+            }),
+        });
+
+        expect(component.isEditMode()).toBe(true);
+        expect(component.isVariantReview()).toBe(false);
+        expect(component.form.controls.name.value).toBe('Zupa rodzinna');
+        expect(component.form.controls.variantName.value).toBe('Klasyczna');
+        expect(component.form.controls.visibility.value).toBe('PUBLIC');
+        expect(component.currentImageUrl()).toBe('images/zupa.webp');
+        expect(component.form.controls.isTermorobot.value).toBe(true);
+        expect(component.form.controls.isGrill.value).toBe(false);
+        expect(component.form.controls.isAirFryer.value).toBe(true);
+        expect(component.form.controls.description.value).toBe('Poprawiony opis');
+        expect(component.ingredientsArray.at(0).value).toBe('1 l wody');
+        expect(component.stepsArray.at(0).value).toBe('Gotuj 20 minut');
+        expect(component.tipsArray.at(0).value).toBe('Podawaj od razu');
+        expect(component.form.controls.servings.value).toBe(4);
+        expect(component.form.controls.prepTimeMinutes.value).toBe(15);
+        expect(component.form.controls.dietType.value).toBe('VEGETARIAN');
+        expect(component.form.controls.categoryId.value).toBe(3);
+        expect(component.tagsArray.at(0).value).toBe('obiad');
+        expect(component.visibleDraftChangesSummary()).toEqual(['Poprawiono opis', 'Poprawiono składniki']);
+    });
+
+    it('GWT 3–4: uzupełnia tylko puste metadane z draftu', () => {
+        const { component } = createEditComponent({
+            hasDraft: true,
+            recipeOverrides: {
+                servings: null,
+                prep_time_minutes: null,
+                total_time_minutes: null,
+                diet_type: null,
+                cuisine: null,
+                difficulty: null,
+                category_id: null,
+                tags: [],
+            },
+            consumeDraft: () => ({
+                draft: correctionDraft,
+                meta: { confidence: 1, warnings: [], changes_summary: [] },
+                variantContext: null,
+                webSearchContext: null,
+                correctionContext: { recipeId: 7 },
+            }),
+        });
+
+        expect(component.form.controls.servings.value).toBe(8);
+        expect(component.form.controls.prepTimeMinutes.value).toBe(5);
+        expect(component.form.controls.dietType.value).toBe('VEGAN');
+        expect(component.form.controls.categoryId.value).toBe(9);
+        expect(component.tagsArray.at(0).value).toBe('nowy');
+        expect(component.visibleDraftChangesSummary()).toEqual([]);
+        expect(component.form.controls.name.value).toBe('Zupa rodzinna');
+    });
+
+    it('GWT 7: Anuluj wraca do szczegółów bez updateRecipe', () => {
+        const { component, updateRecipe, navigate } = createEditComponent({
+            hasDraft: true,
+            consumeDraft: () => ({
+                draft: correctionDraft,
+                meta: { confidence: 1, warnings: [], changes_summary: ['Zmiana'] },
+                variantContext: null,
+                webSearchContext: null,
+                correctionContext: { recipeId: 7 },
+            }),
+        });
+
+        component.onCancel();
+
+        expect(updateRecipe).not.toHaveBeenCalled();
+        expect(navigate).toHaveBeenCalledWith(['/recipes', '7-Zupa rodzinna']);
+    });
+
+    it('GWT 6: Zapisz zmiany woła PUT istniejącej edycji', () => {
+        const { component, updateRecipe } = createEditComponent({
+            hasDraft: true,
+            consumeDraft: () => ({
+                draft: correctionDraft,
+                meta: { confidence: 1, warnings: [], changes_summary: ['Zmiana'] },
+                variantContext: null,
+                webSearchContext: null,
+                correctionContext: { recipeId: 7 },
+            }),
+        });
+
+        component.onSubmit();
+
+        expect(updateRecipe).toHaveBeenCalledTimes(1);
+        expect(updateRecipe).toHaveBeenCalledWith(
+            7,
+            expect.objectContaining({
+                name: 'Zupa rodzinna',
+                description: 'Poprawiony opis',
+                ingredients_raw: '1 l wody',
+            }),
+            null,
+        );
+    });
+
+    it('odświeżenie edycji bez stanu korekty zostawia treść z GET', () => {
+        const { component, getRecipeById } = createEditComponent({ hasDraft: false });
+
+        expect(getRecipeById).toHaveBeenCalledWith(7, undefined, { recordVisit: false });
+        expect(component.form.controls.description.value).toBe('Stary opis');
+        expect(component.ingredientsArray.at(0).value).toBe('woda');
+        expect(component.visibleDraftChangesSummary()).toEqual([]);
+    });
+});
+

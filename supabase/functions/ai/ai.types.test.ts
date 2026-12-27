@@ -1,5 +1,7 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/assert_equals.ts';
 import {
+    AiRecipeCorrectIdSchema,
+    AiRecipeCorrectRequestSchema,
     AiRecipeDraftLlmResponseSchema,
     AiRecipeDraftRequestSchema,
     AiRecipeImageRequestSchema,
@@ -290,4 +292,51 @@ Deno.test('AiRecipeDraftLlmResponseSchema: nadal odrzuca brak wymaganej treści'
 
         assertEquals(result.success, false);
     }
+});
+
+Deno.test('AiRecipeCorrectIdSchema: akceptuje dodatnią liczbę całkowitą', () => {
+    const result = AiRecipeCorrectIdSchema.safeParse('42');
+    assertEquals(result.success, true);
+    if (result.success) {
+        assertEquals(result.data, 42);
+    }
+});
+
+Deno.test('AiRecipeCorrectIdSchema: odrzuca złe id', () => {
+    for (const value of ['0', '-1', '1.5', 'abc', '', '01']) {
+        assertEquals(AiRecipeCorrectIdSchema.safeParse(value).success, false);
+    }
+});
+
+Deno.test('AiRecipeCorrectRequestSchema: akceptuje puste body i opcjonalny language', () => {
+    assertEquals(AiRecipeCorrectRequestSchema.safeParse({}).success, true);
+    const withLanguage = AiRecipeCorrectRequestSchema.safeParse({ language: 'pl' });
+    assertEquals(withLanguage.success, true);
+    if (withLanguage.success) {
+        assertEquals(withLanguage.data.language, 'pl');
+    }
+});
+
+Deno.test('AiRecipeCorrectRequestSchema: ignoruje treść przepisu z klienta i odrzuca zły language', () => {
+    const stripped = AiRecipeCorrectRequestSchema.safeParse({
+        language: 'pl',
+        name: 'Nie z klienta',
+        ingredients_raw: 'mąka',
+    });
+    assertEquals(stripped.success, true);
+    if (stripped.success) {
+        assertEquals('name' in stripped.data, false);
+        assertEquals('ingredients_raw' in stripped.data, false);
+    }
+    assertEquals(AiRecipeCorrectRequestSchema.safeParse({ language: 1 }).success, false);
+});
+
+Deno.test('AiRecipeDraftRequestSchema: source variant_instruction zostaje bez zmian kontraktu', () => {
+    const result = AiRecipeDraftRequestSchema.safeParse({
+        source: 'variant_instruction',
+        recipe_id: 7,
+        instruction: 'wersja bez cebuli',
+        output_format: 'pycha_recipe_draft_v1',
+    });
+    assertEquals(result.success, true);
 });

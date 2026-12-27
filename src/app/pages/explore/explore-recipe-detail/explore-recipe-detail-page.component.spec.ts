@@ -8,6 +8,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ExploreRecipeDetailPageComponent } from './explore-recipe-detail-page.component';
 import { ExploreRecipesService } from '../../../core/services/explore-recipes.service';
 import { RecipesService } from '../../recipes/services/recipes.service';
+import { AiRecipeDraftService } from '../../recipes/services/ai-recipe-draft.service';
+import { RecipeDraftStateService } from '../../recipes/services/recipe-draft-state.service';
+import { AiCreditsService } from '../../../core/services/ai-credits.service';
 import { SupabaseService } from '../../../core/services/supabase.service';
 import { MyPlanService } from '../../../core/services/my-plan.service';
 import { SlugService } from '../../../shared/services/slug.service';
@@ -152,5 +155,124 @@ describe('ExploreRecipeDetailPageComponent — tytuł karty', () => {
         expect(navigateByUrl).toHaveBeenCalledWith('/explore/recipes/1-zurek/cooking?variant=9', {
             state: { cookingOrigin: true },
         });
+    });
+});
+
+describe('ExploreRecipeDetailPageComponent — PS-185 korekta edytorska', () => {
+    beforeAll(() => {
+        TestBed.resetTestEnvironment();
+        TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
+    });
+
+    const draftResponse = {
+        draft: {
+            name: 'Żurek',
+            description: 'Poprawiony opis',
+            ingredients_raw: 'woda',
+            steps_raw: 'Gotuj',
+            category_name: null,
+            tags: [],
+            servings: null,
+            prep_time_minutes: null,
+            total_time_minutes: null,
+            diet_type: null,
+            cuisine: null,
+            difficulty: null,
+            is_termorobot: false,
+            is_grill: false,
+            is_air_fryer: false,
+        },
+        meta: { confidence: 1, warnings: [], changes_summary: ['Poprawiono opis'] },
+    };
+
+    function setup(options: { owner?: boolean; remaining?: number } = {}) {
+        const navigate = vi.fn().mockResolvedValue(true);
+        const setDraft = vi.fn();
+        const correctRecipe = vi.fn().mockResolvedValue(draftResponse);
+        const dialogOpen = vi.fn();
+        const snackOpen = vi.fn();
+
+        TestBed.configureTestingModule({
+            imports: [ExploreRecipeDetailPageComponent],
+            providers: [
+                {
+                    provide: ActivatedRoute,
+                    useValue: {
+                        snapshot: { queryParams: {}, paramMap: { get: () => null } },
+                        paramMap: new Subject(),
+                        queryParamMap: new Subject(),
+                    },
+                },
+                { provide: Router, useValue: { createUrlTree: vi.fn(), navigateByUrl: vi.fn(), navigate } },
+                { provide: ExploreRecipesService, useValue: { getExploreRecipeById: vi.fn() } },
+                { provide: RecipesService, useValue: { deleteRecipe: vi.fn() } },
+                { provide: AiRecipeDraftService, useValue: { correctRecipe } },
+                { provide: RecipeDraftStateService, useValue: { setDraft } },
+                {
+                    provide: AiCreditsService,
+                    useValue: {
+                        credits: () => ({
+                            limitType: 'lifetime',
+                            draft: { total: 3, used: 0, remaining: options.remaining ?? 2 },
+                            image: { total: 1, used: 0, remaining: 1 },
+                            nextResetAt: null,
+                            loading: false,
+                            error: false,
+                        }),
+                        refreshCredits: vi.fn(),
+                    },
+                },
+                { provide: SupabaseService, useValue: { auth: { getSession: vi.fn() } } },
+                { provide: MyPlanService, useValue: { planChanges: new Subject() } },
+                { provide: SlugService, useValue: { slugify: () => 'zurek' } },
+                { provide: BrowserTabTitleService, useValue: { setBrandTitle: vi.fn(), setRecipeTitle: vi.fn() } },
+                { provide: MatSnackBar, useValue: { open: snackOpen } },
+                { provide: MatDialog, useValue: { open: dialogOpen } },
+            ],
+        });
+
+        const component = TestBed.createComponent(ExploreRecipeDetailPageComponent).componentInstance;
+        component.currentUserId.set(options.owner === false ? 'other-user' : 'user-1');
+        component.isAuthenticated.set(true);
+        component.state.set({
+            recipe: recipe('Żurek'),
+            isLoading: false,
+            error: null,
+        });
+        return { component, navigate, setDraft, correctRecipe, dialogOpen, snackOpen };
+    }
+
+    it('GWT 1: nie-właściciel nie uruchamia korekty', async () => {
+        const { component, correctRecipe } = setup({ owner: false });
+
+        await component.onEditorialCorrect();
+
+        expect(correctRecipe).not.toHaveBeenCalled();
+        expect(component.headerMode()).toBe('addToCollection');
+    });
+
+    it('GWT 2: właściciel na explore zapisuje szkic korekty i przechodzi do edycji', async () => {
+        const { component, correctRecipe, setDraft, navigate } = setup({ owner: true });
+
+        await component.onEditorialCorrect();
+
+        expect(correctRecipe).toHaveBeenCalledWith(1);
+        expect(setDraft).toHaveBeenCalledWith(
+            draftResponse.draft,
+            draftResponse.meta,
+            null,
+            null,
+            { recipeId: 1 },
+        );
+        expect(navigate).toHaveBeenCalledWith(['/recipes', 1, 'edit']);
+    });
+
+    it('GWT 8: pusta pula na explore otwiera dialog bez API', async () => {
+        const { component, correctRecipe, dialogOpen } = setup({ remaining: 0 });
+
+        await component.onEditorialCorrect();
+
+        expect(correctRecipe).not.toHaveBeenCalled();
+        expect(dialogOpen).toHaveBeenCalledTimes(1);
     });
 });
