@@ -102,3 +102,4 @@ powtórzyć `revoke`.
 | PS-181 | Poprawa wyglądu timera w trybie gotowania | zakończone | dźwięk, wibracja i zgaszony ekran nie sprawdzone w automatycznej przeglądarce; premium i admin nieklikane osobno |
 | PS-184 | Zachowanie łyżeczek i łyżek w szkicu AI z ułamkami Unicode | zakończone | zdjęcia, URL, wariant i wyszukiwanie admina nieklikane osobno; worker normalizacji lokalnie został PENDING |
 | PS-185 | Korekta edytorska istniejącego przepisu | zakończone | konto premium jako inny użytkownik nieklikane osobno (uzupełnienie profilu); odmowę sprawdzono kontem administratora |
+| PS-186 | Przedrostek środowiska w tytule zakładki | zakończone | staging i produkcja na żywo nie sprawdzone lokalnie |

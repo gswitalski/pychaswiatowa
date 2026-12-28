@@ -85,6 +85,7 @@ jobs:
           cat > src/environments/environment.production.ts << EOF
           export const environment = {
               production: true,
+              staging: false,
               supabase: {
                   url: 'https://placeholder.supabase.co',
                   anonKey: 'placeholder-anon-key'
@@ -185,6 +186,7 @@ jobs:
           cat > src/environments/environment.production.ts << EOF
           export const environment = {
               production: true,
+              staging: false,
               supabase: {
                   url: '${{ secrets.SUPABASE_URL }}',
                   anonKey: '${{ secrets.SUPABASE_ANON_KEY }}'
