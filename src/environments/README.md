@@ -66,12 +66,17 @@ Jeśli potrzebujesz zbudować wersję produkcyjną lokalnie:
 
 W pipeline CI/CD plik produkcyjny jest tworzony dynamicznie z GitHub Secrets:
 
+Pole `staging` oznacza środowisko dla przedrostka tytułu karty przeglądarki:
+`false` lokalnie i na produkcji, `true` na stagingu. Brak pola jest traktowany
+jak `false`. Przedrostek lokalny (`L - `) zależy od hosta otwarcia, nie od tej flagi.
+
 ```yaml
 - name: Create production environment file
   run: |
     cat > src/environments/environment.production.ts << EOF
     export const environment = {
       production: true,
+      staging: false,
       supabase: {
         url: '\${{ secrets.SUPABASE_URL }}',
         anonKey: '\${{ secrets.SUPABASE_ANON_KEY }}'

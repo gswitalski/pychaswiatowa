@@ -14,6 +14,7 @@
 
 export const environment = {
     production: true,
+    staging: false,
     supabase: {
         url: 'YOUR_PRODUCTION_SUPABASE_URL',      // np. https://xxxxxxxxxxxxx.supabase.co
         anonKey: 'YOUR_PRODUCTION_SUPABASE_ANON_KEY'  // klucz anon/public z dashboard
